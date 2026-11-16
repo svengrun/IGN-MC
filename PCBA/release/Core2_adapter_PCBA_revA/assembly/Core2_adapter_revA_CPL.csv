@@ -1,0 +1,60 @@
+Designator,Device,Footprint,Mid X,Mid Y,Ref X,Ref Y,Pad X,Pad Y,Pins,Layer,Rotation,SMD,Comment,Name
+D10,core2_adapter_D,Diode_SMD:D_SOD-123,338.6mil,-496.1mil,338.6mil,-496.1mil,273.6mil,-496.1mil,2,T,0,Yes,1N4148W,1N4148W
+H5,core2_adapter_MountingHole,MountingHole:MountingHole_3.2mm_M3,-866.1mil,866.1mil,-866.1mil,866.1mil,-866.1mil,866.1mil,1,T,0,No,"Core2 M3 (-22,22)","Core2 M3 (-22,22)"
+R6,core2_adapter_R,Resistor_SMD:R_0603_1608Metric,-858.3mil,456.7mil,-858.3mil,456.7mil,-890.7mil,456.7mil,2,T,0,Yes,10k,10k
+C18,core2_adapter_C,Capacitor_SMD:C_0603_1608Metric,-322.8mil,-653.5mil,-322.8mil,-653.5mil,-353.3mil,-653.5mil,2,T,0,Yes,100nF,100nF
+C9,core2_adapter_C,Capacitor_SMD:C_0603_1608Metric,-858.3mil,653.5mil,-858.3mil,653.5mil,-888.8mil,653.5mil,2,T,0,Yes,100nF,100nF
+C20,core2_adapter_C,Capacitor_SMD:C_0603_1608Metric,417.3mil,-299.2mil,417.3mil,-299.2mil,386.8mil,-299.2mil,2,T,0,Yes,100nF,100nF
+C13,core2_adapter_C,Capacitor_SMD:C_0603_1608Metric,-322.8mil,653.5mil,-322.8mil,653.5mil,-353.3mil,653.5mil,2,T,0,Yes,100nF,100nF
+R5,core2_adapter_R,Resistor_SMD:R_0603_1608Metric,354.3mil,94.5mil,354.3mil,94.5mil,321.9mil,94.5mil,2,T,0,Yes,15k 1%,15k 1%
+U3,core2_adapter_TRS3221E,Package_SO:TSSOP-16_4.4x5mm_P0.65mm,-511.8mil,-417.3mil,-511.8mil,-417.3mil,-624.5mil,-327.8mil,16,T,0,Yes,TRS3221EIPWR,TRS3221EIPWR
+C10,core2_adapter_C,Capacitor_SMD:C_0603_1608Metric,-724.4mil,653.5mil,-724.4mil,653.5mil,-754.9mil,653.5mil,2,T,0,Yes,100nF,100nF
+U2,core2_adapter_TRS3221E,Package_SO:TSSOP-16_4.4x5mm_P0.65mm,-511.8mil,417.3mil,-511.8mil,417.3mil,-624.5mil,506.9mil,16,T,0,Yes,TRS3221EIPWR,TRS3221EIPWR
+R10,core2_adapter_R,Resistor_SMD:R_0603_1608Metric,-220.5mil,0mil,-220.5mil,0mil,-253mil,0mil,2,T,0,Yes,10k,10k
+R8,core2_adapter_R,Resistor_SMD:R_0603_1608Metric,-858.3mil,-456.7mil,-858.3mil,-456.7mil,-890.7mil,-456.7mil,2,T,0,Yes,10k,10k
+H2,core2_adapter_MountingHole,MountingHole:MountingHole_2.2mm_M2,-708.7mil,866.1mil,-708.7mil,866.1mil,-708.7mil,866.1mil,1,T,0,No,"Tab M2 (-18,22)","Tab M2 (-18,22)"
+R9,core2_adapter_R,Resistor_SMD:R_0603_1608Metric,-748mil,-456.7mil,-748mil,-456.7mil,-780.5mil,-456.7mil,2,T,0,Yes,10k,10k
+R7,core2_adapter_R,Resistor_SMD:R_0603_1608Metric,-748mil,456.7mil,-748mil,456.7mil,-780.5mil,456.7mil,2,T,0,Yes,10k,10k
+H3,core2_adapter_MountingHole,MountingHole:MountingHole_2.2mm_M2,708.7mil,-866.1mil,708.7mil,-866.1mil,708.7mil,-866.1mil,1,T,0,No,"Tab M2 (18,-22)","Tab M2 (18,-22)"
+D9,core2_adapter_D,Diode_SMD:D_SOD-123,338.6mil,496.1mil,338.6mil,496.1mil,273.6mil,496.1mil,2,T,0,Yes,1N4148W,1N4148W
+C16,core2_adapter_C,Capacitor_SMD:C_0603_1608Metric,-590.6mil,-653.5mil,-590.6mil,-653.5mil,-621.1mil,-653.5mil,2,T,0,Yes,100nF,100nF
+R4,core2_adapter_R,Resistor_SMD:R_0603_1608Metric,212.6mil,94.5mil,212.6mil,94.5mil,180.1mil,94.5mil,2,T,0,Yes,100k 1%,100k 1%
+D4,core2_adapter_BAT54S,Package_TO_SOT_SMD:SOT-23,354.3mil,-94.5mil,354.3mil,-94.5mil,317.4mil,-57.1mil,3,T,0,Yes,BAT54S,BAT54S
+H6,core2_adapter_MountingHole,MountingHole:MountingHole_3.2mm_M3,866.1mil,-866.1mil,866.1mil,-866.1mil,866.1mil,-866.1mil,1,T,0,No,"Core2 M3 (22,-22)","Core2 M3 (22,-22)"
+D6,core2_adapter_D_TVS,Diode_SMD:D_SOD-323,-220.5mil,417.3mil,-220.5mil,417.3mil,-261.8mil,417.3mil,2,T,0,Yes,PESD15VL1BA,PESD15VL1BA
+R13,core2_adapter_R,Resistor_SMD:R_1206_3216Metric,338.6mil,-645.7mil,338.6mil,-645.7mil,281mil,-645.7mil,2,T,0,Yes,2.2k 1206,2.2k 1206
+J2,core2_adapter_Conn_02x15_Odd_Even,core2_adapter:MBus_2x15_Core2,750mil,0mil,750mil,0mil,800mil,700mil,30,T,0,No,"2x15 male 2.54mm, Sullins PRPC015DAAN-RC","2x15 male 2.54mm, Sullins PRPC015DAAN-RC"
+R12,core2_adapter_R,Resistor_SMD:R_0603_1608Metric,212.6mil,299.2mil,212.6mil,299.2mil,180.1mil,299.2mil,2,T,0,Yes,4.7k,4.7k
+D5,core2_adapter_D_TVS,Diode_SMD:D_SOD-323,-220.5mil,527.6mil,-220.5mil,527.6mil,-261.8mil,527.6mil,2,T,0,Yes,PESD15VL1BA,PESD15VL1BA
+C19,core2_adapter_C,Capacitor_SMD:C_0603_1608Metric,417.3mil,299.2mil,417.3mil,299.2mil,386.8mil,299.2mil,2,T,0,Yes,100nF,100nF
+C14,core2_adapter_C,Capacitor_SMD:C_0603_1608Metric,-858.3mil,-653.5mil,-858.3mil,-653.5mil,-888.8mil,-653.5mil,2,T,0,Yes,100nF,100nF
+R11,core2_adapter_R,Resistor_SMD:R_1206_3216Metric,338.6mil,645.7mil,338.6mil,645.7mil,281mil,645.7mil,2,T,0,Yes,2.2k 1206,2.2k 1206
+C8,core2_adapter_C,Capacitor_SMD:C_0603_1608Metric,496.1mil,94.5mil,496.1mil,94.5mil,465.6mil,94.5mil,2,T,0,Yes,100nF,100nF
+C15,core2_adapter_C,Capacitor_SMD:C_0603_1608Metric,-724.4mil,-653.5mil,-724.4mil,-653.5mil,-754.9mil,-653.5mil,2,T,0,Yes,100nF,100nF
+C17,core2_adapter_C,Capacitor_SMD:C_0603_1608Metric,-456.7mil,-653.5mil,-456.7mil,-653.5mil,-487.2mil,-653.5mil,2,T,0,Yes,100nF,100nF
+C11,core2_adapter_C,Capacitor_SMD:C_0603_1608Metric,-590.6mil,653.5mil,-590.6mil,653.5mil,-621.1mil,653.5mil,2,T,0,Yes,100nF,100nF
+D7,core2_adapter_D_TVS,Diode_SMD:D_SOD-323,-220.5mil,-417.3mil,-220.5mil,-417.3mil,-261.8mil,-417.3mil,2,T,0,Yes,PESD15VL1BA,PESD15VL1BA
+H1,core2_adapter_MountingHole,MountingHole:MountingHole_2.2mm_M2,708.7mil,866.1mil,708.7mil,866.1mil,708.7mil,866.1mil,1,T,0,No,"Tab M2 (18,22)","Tab M2 (18,22)"
+C12,core2_adapter_C,Capacitor_SMD:C_0603_1608Metric,-456.7mil,653.5mil,-456.7mil,653.5mil,-487.2mil,653.5mil,2,T,0,Yes,100nF,100nF
+H4,core2_adapter_MountingHole,MountingHole:MountingHole_2.2mm_M2,-708.7mil,-866.1mil,-708.7mil,-866.1mil,-708.7mil,-866.1mil,1,T,0,No,"Tab M2 (-18,-22)","Tab M2 (-18,-22)"
+D8,core2_adapter_D_TVS,Diode_SMD:D_SOD-323,-220.5mil,-527.6mil,-220.5mil,-527.6mil,-261.8mil,-527.6mil,2,T,0,Yes,PESD15VL1BA,PESD15VL1BA
+R14,core2_adapter_R,Resistor_SMD:R_0603_1608Metric,212.6mil,-299.2mil,212.6mil,-299.2mil,180.1mil,-299.2mil,2,T,0,Yes,4.7k,4.7k
+D2,core2_adapter_D_Schottky,Diode_SMD:D_SMA,-405.5mil,-102.4mil,-405.5mil,-102.4mil,-405.5mil,-181.1mil,2,B,90,Yes,SS34 (40V 3A),SS34 (40V 3A)
+C6,core2_adapter_C,Capacitor_SMD:C_1206_3216Metric,-677.2mil,-578.7mil,-677.2mil,-578.7mil,-677.2mil,-520.7mil,2,B,270,Yes,22uF 10V X7R,22uF 10V X7R
+C7,core2_adapter_C,Capacitor_SMD:C_0805_2012Metric,-338.6mil,-669.3mil,-338.6mil,-669.3mil,-338.6mil,-706.7mil,2,B,90,Yes,10uF 10V X7R,10uF 10V X7R
+C3,core2_adapter_C,Capacitor_SMD:C_0603_1608Metric,-752mil,-291.3mil,-752mil,-291.3mil,-752mil,-260.8mil,2,B,270,Yes,100nF,100nF
+C2,core2_adapter_C,Capacitor_SMD:C_0603_1608Metric,-527.6mil,-216.5mil,-527.6mil,-216.5mil,-527.6mil,-186mil,2,B,270,Yes,100nF 50V X7R,100nF 50V X7R
+F1,core2_adapter_Polyfuse,Fuse:Fuse_1812_4532Metric,-405.5mil,153.5mil,-405.5mil,153.5mil,-405.5mil,237.7mil,2,B,270,Yes,"1.1A hold, 33V","1.1A hold, 33V"
+R3,core2_adapter_R,Resistor_SMD:R_0603_1608Metric,-765.7mil,-35.4mil,-765.7mil,-35.4mil,-733.3mil,-35.4mil,2,B,180,Yes,30.1k 1%,30.1k 1%
+C1,core2_adapter_C,Capacitor_SMD:C_1206_3216Metric,-405.5mil,-336.6mil,-405.5mil,-336.6mil,-405.5mil,-278.5mil,2,B,270,Yes,10uF 50V X7R,10uF 50V X7R
+U4,core2_adapter_H11L1,Package_DIP:SMDIP-6_W9.53mm,468.5mil,413.4mil,468.5mil,413.4mil,368.5mil,601mil,6,B,270,Yes,H11L1SR2M,H11L1SR2M
+D3,core2_adapter_D_Schottky,Diode_SMD:D_SMA,-464.6mil,-604.3mil,-464.6mil,-604.3mil,-464.6mil,-683.1mil,2,B,90,Yes,SS34 (40V 3A),SS34 (40V 3A)
+R1,core2_adapter_R,Resistor_SMD:R_0603_1608Metric,-598.4mil,-102.4mil,-598.4mil,-102.4mil,-565.9mil,-102.4mil,2,B,180,Yes,100k,100k
+L1,core2_adapter_L,L_Sunlord_SWPA4020,-629.9mil,-391.7mil,-629.9mil,-391.7mil,-629.9mil,-332.7mil,2,B,270,Yes,Sunlord SWPA4020S100MT,Sunlord SWPA4020S100MT
+U1,core2_adapter_AP63200WU,Package_TO_SOT_SMD:TSOT-23-6,-629.9mil,-216.5mil,-629.9mil,-216.5mil,-667.3mil,-171.8mil,6,B,270,Yes,AP63200WU-7,AP63200WU-7
+D1,core2_adapter_D_TVS,Diode_SMD:D_SMB,-633.9mil,86.6mil,-633.9mil,86.6mil,-549.2mil,86.6mil,2,B,180,Yes,SMBJ18CA,SMBJ18CA
+C5,core2_adapter_C,Capacitor_SMD:C_1206_3216Metric,-582.7mil,-578.7mil,-582.7mil,-578.7mil,-582.7mil,-520.7mil,2,B,270,Yes,22uF 10V X7R,22uF 10V X7R
+J1,core2_adapter_DA15_Female_MountingHoles,core2_adapter:DA15_Female_Vertical_Core2,0mil,0mil,0mil,0mil,55.9mil,381.7mil,17,B,0,No,"DA-15 female, vertical PCB, 4-40 screwlocks","DA-15 female, vertical PCB, 4-40 screwlocks"
+C4,core2_adapter_C,Capacitor_SMD:C_0603_1608Metric,-765.7mil,-102.4mil,-765.7mil,-102.4mil,-796.3mil,-102.4mil,2,B,0,Yes,100pF,100pF
+U5,core2_adapter_H11L1,Package_DIP:SMDIP-6_W9.53mm,468.5mil,-413.4mil,468.5mil,-413.4mil,568.5mil,-601mil,6,B,90,Yes,H11L1SR2M,H11L1SR2M
+R2,core2_adapter_R,Resistor_SMD:R_0603_1608Metric,-765.7mil,-171.7mil,-765.7mil,-171.7mil,-798.2mil,-171.7mil,2,B,0,Yes,169k 1%,169k 1%

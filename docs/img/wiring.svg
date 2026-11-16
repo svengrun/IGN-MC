@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" width="640" height="380" font-family="Helvetica, Arial, sans-serif">
+<defs>
+  <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#c0392b"/></marker>
+  <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#1f6fb4"/></marker>
+  <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#d35400"/></marker>
+</defs>
+<rect width="640" height="380" fill="#ffffff"/>
+<text x="320" y="28" text-anchor="middle" font-size="17" font-weight="bold" fill="#222">Wiring overview</text>
+<text x="320" y="48" text-anchor="middle" font-size="12" fill="#555">Numbers are DA-15 pins on IGN-MC. Arrows show the signal direction.</text>
+
+<!-- aircraft power -->
+<rect x="250" y="66" width="140" height="44" rx="6" fill="#fbeaea" stroke="#c0392b" stroke-width="1.5"/>
+<text x="320" y="85" text-anchor="middle" font-size="13" font-weight="bold" fill="#c0392b">Aircraft bus</text>
+<text x="320" y="101" text-anchor="middle" font-size="11" fill="#333">12 V system, fused</text>
+<line x1="300" y1="110" x2="300" y2="166" stroke="#c0392b" stroke-width="2" marker-end="url(#ar)"/>
+<text x="294" y="142" text-anchor="end" font-size="12" fill="#c0392b">+12 V  (5)</text>
+<line x1="340" y1="110" x2="340" y2="166" stroke="#333" stroke-width="2"/>
+<text x="346" y="142" font-size="12" fill="#333">(13)  Ground</text>
+
+<!-- IGN-MC -->
+<rect x="230" y="168" width="180" height="120" rx="8" fill="#eef2f6" stroke="#333" stroke-width="2"/>
+<text x="320" y="214" text-anchor="middle" font-size="16" font-weight="bold" fill="#222">IGN-MC</text>
+<text x="320" y="234" text-anchor="middle" font-size="11" fill="#555">Core2 + adapter board</text>
+<text x="320" y="250" text-anchor="middle" font-size="11" fill="#555">DA-15 connector</text>
+
+<!-- left P-Mag -->
+<rect x="20" y="168" width="130" height="120" rx="8" fill="#eaf2fa" stroke="#1f6fb4" stroke-width="2"/>
+<text x="85" y="214" text-anchor="middle" font-size="15" font-weight="bold" fill="#1f6fb4">Left P-Mag</text>
+<text x="85" y="234" text-anchor="middle" font-size="11" fill="#555">serial port + tach</text>
+<line x1="150" y1="190" x2="228" y2="190" stroke="#1f6fb4" stroke-width="2" marker-end="url(#ab)"/>
+<text x="189" y="184" text-anchor="middle" font-size="11" fill="#1f6fb4">serial out  (15)</text>
+<line x1="228" y1="226" x2="150" y2="226" stroke="#1f6fb4" stroke-width="2" marker-end="url(#ab)"/>
+<text x="189" y="220" text-anchor="middle" font-size="11" fill="#1f6fb4">serial in  (8)</text>
+<line x1="150" y1="262" x2="228" y2="262" stroke="#1f6fb4" stroke-width="2" stroke-dasharray="6 3" marker-end="url(#ab)"/>
+<text x="189" y="256" text-anchor="middle" font-size="11" fill="#1f6fb4">tach  (7)</text>
+
+<!-- right P-Mag -->
+<rect x="490" y="168" width="130" height="120" rx="8" fill="#fbf0e6" stroke="#d35400" stroke-width="2"/>
+<text x="555" y="214" text-anchor="middle" font-size="15" font-weight="bold" fill="#d35400">Right P-Mag</text>
+<text x="555" y="234" text-anchor="middle" font-size="11" fill="#555">serial port + tach</text>
+<line x1="490" y1="190" x2="412" y2="190" stroke="#d35400" stroke-width="2" marker-end="url(#ao)"/>
+<text x="451" y="184" text-anchor="middle" font-size="11" fill="#d35400">serial out  (6)</text>
+<line x1="412" y1="226" x2="490" y2="226" stroke="#d35400" stroke-width="2" marker-end="url(#ao)"/>
+<text x="451" y="220" text-anchor="middle" font-size="11" fill="#d35400">serial in  (14)</text>
+<line x1="490" y1="262" x2="412" y2="262" stroke="#d35400" stroke-width="2" stroke-dasharray="6 3" marker-end="url(#ao)"/>
+<text x="451" y="256" text-anchor="middle" font-size="11" fill="#d35400">tach  (4)</text>
+
+<!-- ground -->
+<line x1="85" y1="288" x2="85" y2="320" stroke="#333" stroke-width="1.5"/>
+<line x1="555" y1="288" x2="555" y2="320" stroke="#333" stroke-width="1.5"/>
+<line x1="320" y1="288" x2="320" y2="320" stroke="#333" stroke-width="1.5"/>
+<line x1="85" y1="320" x2="555" y2="320" stroke="#333" stroke-width="1.5"/>
+<text x="320" y="338" text-anchor="middle" font-size="11" fill="#333">common ground (13): the RS-232 ports are not isolated</text>
+<text x="320" y="362" text-anchor="middle" font-size="11" fill="#777">RS-232, 9600 baud. Tach: the ignition's tach output, through an optocoupler on the board.</text>
+</svg>

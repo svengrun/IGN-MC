@@ -1,0 +1,57 @@
+// SPDX-FileCopyrightText: 2026 Sven Gruenitz
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+#include <stdint.h>
+#include <vector>
+#include "GestureDetector.h"
+#include "Page.h"
+
+// Owns navigation between pages: swipe left/right, or one of the three touch
+// buttons below the screen, each of which opens its own page; and the page
+// indicator dots.
+// A page whose available() is false is skipped; if it's shown when it becomes
+// unavailable, the fallback page is shown instead.
+class PageManager : private GestureListener {
+public:
+  PageManager() : _gestures(*this) {}
+
+  void add(Page* page) { _pages.push_back(page); }   // pages must outlive the manager
+  int count() const { return (int)_pages.size(); }
+  Page* page(int i) const { return _pages[i]; }
+  void begin(Page* start = nullptr);                  // onBegin() all pages, show start (or page 0)
+  void update();                                      // call every loop after M5.update()
+  bool show(int index);          // false if not shown (unavailable or already shown)
+  bool show(Page* page);
+  // Shown when the current page becomes unavailable.
+  void setFallbackPage(Page* page) { _fallback = page; }
+  int  current() const { return _current; }
+  Page* currentPage() const { return _current >= 0 ? _pages[_current] : nullptr; }
+  void redraw();                 // re-enter the shown page (after something drew over it)
+  // Page opened by the left, middle and right touch button (nullptr = none).
+  void setButtonPages(Page* left, Page* middle, Page* right) {
+    _buttonPages[0] = left;
+    _buttonPages[1] = middle;
+    _buttonPages[2] = right;
+  }
+
+private:
+  bool onTouchDown(int x, int y) override;
+  void onDrag(int x, int y) override;
+  void onDragEnd(int x, int y) override;
+  void onTap(int x, int y) override;
+  void onSwipe(Swipe dir) override;
+
+  void enter(Page* page);
+  int  indexOf(Page* page) const;
+  void handleButtons();
+  void drawDots();
+  uint32_t availableMask() const;   // bit i = page i available
+
+  std::vector<Page*> _pages;
+  int _current = -1;
+  Page* _buttonPages[3] = {};
+  Page* _fallback = nullptr;
+  GestureDetector _gestures;
+  uint32_t _dotsMask = 0;        // availability the dots were drawn for
+};

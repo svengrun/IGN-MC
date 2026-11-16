@@ -1,0 +1,144 @@
+# IGN-MC: Ignition Monitor & Configurator
+
+A cockpit display and setup tool for two Emagair E-Mag / P-Mag electronic
+ignitions, built on an M5Stack Core2 (ESP32, 320x240 touch screen) and a small
+adapter board that connects it to both ignitions over RS-232 & tach signals.
+
+> **Not certified for use in aircraft.** IGN-MC is an experimental project.
+> It is not made, endorsed or supported by Emagair (or now Hartzell Aviation).
+> Use it at your own risk.
+
+## What it does
+
+- **Live data from both ignitions**: target advance, rpm (from the tach
+  inputs), the ignition's supply voltage and four coil bars (left and right,
+  cylinders 1/2 and 3/4).
+- **Timing divergence alarm (TDA)**: compares the left and right tach pulses
+  and shows how far the two ignitions' timing differs, in crank degrees, as a
+  bar and a number. Above 6 deg for 2 s it shows a red "CHECK IGNITION". It's
+  independent of rpm and acceleration, and tolerant of missed pulses and a
+  rough idle.
+- **Configuration**: reads constellation shift, max advance, max rpm, start
+  delay, tach pulses per revolution, prop angle and firmware revision from
+  both ignitions, and flags settings where left and right differ. Settings can
+  be written from the web page, only with the engine stopped and only while
+  the Config page is open on the device.
+- **Engine lock**: above 50 rpm the Config, Setup and Wi-Fi pages are blocked
+  and the display stays on the live data.
+- **Wi-Fi web page** (own access point `IGN-MC-XXXX` or your network,
+  `http://ign-mc.local`): live state, settings table with write and read-back
+  check, log viewer, firmware upload.
+- **Logging**: every byte to and from both ignitions plus one tach/TDA line a
+  second, to the SD card, USB and the web page.
+- **Firmware update** from the SD card, from the web page, or over USB with the
+  flasher script.
+- **Power**: runs on the aircraft bus (or USB on the bench). The Core2's
+  battery is removed for safety, so the unit switches off with aircraft power.
+
+## Hardware
+
+| Part | |
+|---|---|
+| M5Stack Core2 |
+| Core2 adapter PCBA rev A | Plugs into the Core2's M-Bus. Two RS-232 transceivers, two optocoupled tach inputs, a 5 V buck converter from the aircraft bus, bus-voltage sense. One DA-15 connector to the aircraft. |
+| Enclosure | 3D-printable panel adapter that holds the Core2 and the board |
+
+Everything needed to order and build the board (Gerbers, BOM, pick-and-place,
+schematic, EasyEDA source, ordering settings, DA-15 pinout, power limits) is in
+[`PCBA/release/Core2_adapter_PCBA_revA/`](PCBA/release/Core2_adapter_PCBA_revA/).
+The enclosure is in [`mech/`](mech/).
+
+## Getting the firmware
+
+- **Ready-made**: download the `.m5fw` file from the
+  [Releases](../../releases) page.
+- **Build it yourself**: install [PlatformIO](https://platformio.org/), then
+  in this folder run
+
+  ```
+  pio run
+  ```
+
+  The firmware lands in `firmware/ign-mc-<version>.m5fw`. The version is the
+  build time (`YYYY-MM-DD-HHMM`); the device shows it on the Setup page.
+
+## Installing it
+
+- **USB**: the flasher writes a `.m5fw` to every attached Core2 and checks the
+  version it runs afterwards. It sets up its own Python dependencies on the
+  first run. See [`flasher/README.md`](flasher/README.md).
+
+  ```
+  cd flasher
+  python3 flash_m5.py ../firmware/ign-mc-<version>.m5fw
+  ```
+
+- **SD card**: copy the `.m5fw` to the card's root folder, then on the device
+  open Setup, pick the file and tap Install.
+- **Web page**: Firmware section, choose the file, Upload.
+
+The SD card and web updates need the engine stopped.
+
+NOTE: The first ever flash of a M5Stack Core2 needs to be done via USB.
+
+## Using it
+
+The full user manual is [`docs/manual.md`](docs/manual.md); each release also
+has it as a PDF.
+
+Swipe left and right to change pages, or use the three touch buttons below the
+screen: left = Brightness, middle = live data, right = Config. Setup and Wi-Fi
+are reached by swiping.
+
+| Page | |
+|---|---|
+| Brightness | Backlight level |
+| E-Mag | Live data and the TDA |
+| Config | Settings of both ignitions, side by side |
+| Setup | Firmware update from SD, log switches, touch sound |
+| Wi-Fi | Off / access point / client, QR code to join or open the page |
+
+## Repository layout
+
+```
+src/main.cpp          pin config, wiring of the parts, setup() / loop()
+lib/                  one library per concern:
+  Emag/               ignition protocol (no Arduino dependencies), settings poller
+  Tach/               tach capture, TDA math and monitor, engine lock
+  UI/                 pages, navigation, gestures, widgets
+  Web/  Net/          web server and page, Wi-Fi modes
+  Logging/  Storage/  RS-232 log, SD card, firmware install
+  Rs232/  Power/  Brightness/
+tools/                build script, P-Mag simulator, TDA bench test,
+                      screenshots over USB, manual PDF build
+docs/                 user manual (Markdown, drawings, screenshots)
+flasher/              USB flasher
+PCBA/release/         adapter board release files
+mech/                 enclosure (STEP files and the scripts that generate them)
+```
+
+## Tests and tools
+
+- **Host tests** (run on a computer, no hardware needed):
+
+  ```
+  c++ -std=c++17 -Ilib/Tach/src lib/Tach/test/host_test.cpp lib/Tach/src/TdaCalc.cpp -o /tmp/tda_test && /tmp/tda_test
+  c++ -std=c++17 -Ilib/Emag/src lib/Emag/test/host_test.cpp lib/Emag/src/EmagProtocol.cpp -o /tmp/emag_test && /tmp/emag_test
+  ```
+
+- **P-Mag simulator** (`tools/pmag_sim.py`): one simulated ignition on a
+  serial port or a virtual port, for testing without an engine.
+- **TDA bench test** (`tools/tda_bench.py`): drives a Rigol DG 900 Pro series two-channel signal
+  generator as left and right tach and checks the device's readings.
+- **GitHub Actions** builds the firmware and runs the host tests on every
+  push. Pushing a tag `fw-YYYY-MM-DD-HHMM` publishes a release with that
+  firmware.
+
+## License
+
+- Software: GPL-3.0-or-later
+- Hardware (board and enclosure): CERN-OHL-S-2.0
+- Documentation: CC BY-SA 4.0
+
+Details in [`LICENSING.md`](LICENSING.md); third-party components in
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

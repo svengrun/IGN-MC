@@ -1,0 +1,116 @@
+# IGN-MC Core2 adapter PCBA, rev A
+
+An adapter board that plugs into the M-Bus of an M5Stack Core2 and connects it
+to two Emagair E-Mag / P-Mag ignitions through one DA-15 connector:
+
+- two RS-232 ports (TI TRS3221E, not isolated, shared ground)
+- two tach inputs (H11L1 optocouplers)
+- a 5 V buck converter (AP63200) that powers the Core2 from the aircraft bus
+- a bus-voltage sense line for the Core2
+
+These files are the ones used for the first production run (JLCPCB, Oct 2026).
+
+## Board
+
+| | |
+|---|---|
+| Size | 50 x 50 mm, 2 mm corner chamfers |
+| Layers | 2 |
+| Thickness | 1.6 mm |
+| Material | FR-4, TG135 |
+| Copper | 1 oz outer |
+| Finish | HASL (with lead) |
+| Colour | green mask, white silkscreen (ink-jet) |
+| Vias | 0.3 mm hole, epoxy filled and capped |
+| Holes | 4 x M2 (mounting tabs), 2 x M3 (Core2 screws) |
+| Assembly | SMT on both sides |
+| Hand soldered | J1 (DA-15), J2 (M-Bus header) |
+
+## Folder contents
+
+| Folder | File | Use |
+|---|---|---|
+| `fabrication/` | `Core2_adapter_revA_gerber.zip` | Gerbers and drill files (EasyEDA Pro 3.2.209). Upload as is to JLCPCB or another fab. |
+| `assembly/` | `Core2_adapter_revA_BOM.csv` | Parts list with LCSC numbers. The `Assembly` column says what is SMT-placed and what is hand soldered. |
+| `assembly/` | `Core2_adapter_revA_CPL.csv` | Pick-and-place: positions in mil, origin at the board centre, layer T/B. |
+| `assembly/` | `preview_top.png`, `preview_bottom.png` | JLCPCB placement previews from the real order. Use them to check part rotations. |
+| `schematic/` | `Core2_adapter_revA_schematic.pdf` | Schematic, one A3 page. The notes block on it predates the layout; where it differs, this README is correct. |
+| `source/` | `Core2_adapter_PCBA_revA.epro2` | EasyEDA Pro project, exported 2026-11-10. Open it with File > Open > EasyEDA Pro project. Gerbers exported from it match the ordered set: same 122 holes and the same geometry on every layer. |
+| `3d/` | `Core2_adapter_revA_board.step` | Bare board (outline, holes, copper) for enclosure design. The project has no 3D models for the parts. |
+
+## Enclosure
+
+The 3D-printable panel adapter that holds the Core2 and this board is in
+`mech/` at the top of the repository: `Core2_Panel_Adapter_rev20.step` to
+print, `..._references.step` with the Core2, board and DA-15 as reference
+bodies only (don't print it), and `core2_adapter20.py` / `stepgen.py`, which
+generate both.
+
+## Ordering (JLCPCB)
+
+1. Upload the Gerber zip. The first run used these settings:
+   - Board: 2 layers, FR-4 TG135, 1.6 mm, 1 oz.
+   - Finish and colour: HASL with lead, green mask, white silkscreen.
+   - Vias: epoxy filled and capped.
+   - Tests: flying-probe test and 4-wire Kelvin test.
+   - Marking: "Remove Mark", so no order number is printed on the board.
+   - Size: the board was ordered as 70 x 70 mm. JLCPCB added 10 mm edge rails so the 50 x 50 mm board can be assembled. The placement previews show the rails.
+2. Turn on PCB Assembly for **both sides**, then upload the BOM and CPL.
+   The first run used these assembly settings:
+   - Standard PCBA, panel 1 x 1.
+   - Edge rails and fiducials added by JLCPCB; boards depanelled and rails removed before delivery.
+   - High-temperature solder paste, standard stencil.
+   - Parts placement confirmed before production.
+   - No baking, board cleaning, conformal coating, photo confirmation, assembly flying-probe test or function test.
+   - "Complete file, just proceed with my own files".
+3. Leave out J1 and J2 when the parts are matched. Solder them by hand afterwards.
+4. Check the placement previews, especially D1–D10, U1–U5 and polarised parts.
+
+### Hand-soldered parts
+- **J1:** NorComp 172-015-213R011. DA-15 female, vertical PCB mount, 4-40 screwlocks (Digi-Key).
+- **J2:** Sullins PRPC015DAAN-RC. 2x15 male header, 2.54 mm. It mates with the Core2 M-Bus.
+
+## DA-15 pinout (female, on the unit)
+
+RX = the unit receives from the ignition, TX = the unit sends to the ignition.
+
+| Pin | Signal | Core2 GPIO |
+|---|---|---|
+| 5 | +12 V aircraft | sensed on G35 |
+| 13 | Ground (power, RS-232 and tach share it) | GND |
+| 15 / 8 | RX / TX, left ignition | G13 / G14 |
+| 6 / 14 | RX / TX, right ignition | G19 / G27 |
+| 7 | Tach, left | G32 |
+| 4 | Tach, right | G33 |
+| 1–3, 9–12 | spare | |
+
+Other Core2 pins:
+- **G25 = RS-232 transmit enable** (10k pull-down). The transmitters stay off until the firmware drives it high.
+- **Rule for the firmware:** keep the Core2's own 5 V M-Bus output off, because this board feeds that bus.
+
+## Power input
+
+| | |
+|---|---|
+| Continuous input | 7–18 V. Made for 12 V aircraft systems (9–16 V). |
+| Below ~6.5 V | the 5 V output drops |
+| Above ~20 V | the SMBJ18CA TVS (D1) conducts and F1 (1.1 A polyfuse) trips. **Not for 24/28 V systems.** |
+| Reverse polarity | protected to −40 V (SS34) |
+| Buck output | ~5.3 V. It reaches the M-Bus 5 V pin through a Schottky diode, about 4.9 V there. |
+| Board logic | runs from the Core2 3.3 V rail, so it keeps working on the Core2 battery |
+
+## Known issues
+
+- **Schematic PDF notes are out of date:**
+  - "layout pending": the layout is done.
+  - "9-16 V": the safe input range is the one in Power input above.
+  - "H11L1 gets pockets": the enclosure no longer has them.
+  - Also outdated: the board height relative to the Core2 face.
+  - The circuit drawn is the one built.
+- **Supplier field:** the BOM has no Digi-Key part number for J1. Search for
+  the manufacturer number.
+
+## Firmware
+
+The firmware for the Core2 is in the same IGN-MC repository (`src/`, `lib/`;
+PlatformIO, M5Unified).

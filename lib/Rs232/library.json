@@ -1,0 +1,6 @@
+{
+  "name": "Rs232",
+  "version": "1.0.0",
+  "frameworks": "arduino",
+  "platforms": "espressif32"
+}

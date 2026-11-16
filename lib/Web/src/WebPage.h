@@ -1,0 +1,138 @@
+// SPDX-FileCopyrightText: 2026 Sven Gruenitz
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+// The web page served at "/": one self-contained HTML file, no internet needed.
+// Polls /api/state and /api/log; see WebUi.h for the API.
+#include <pgmspace.h>
+
+static const char WEB_PAGE[] PROGMEM = R"HTML(<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IGN-MC</title>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--tx:#1d1d1b;--mut:#6b6b66;--bd:#d9d8d2;--acc:#2a62b8;--ok:#2e7d32;--warn:#a86a00;--bad:#c62828;--okbg:#e5f3e6;--badbg:#fbe9e9;--in:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#161615;--card:#22221f;--tx:#ecebe6;--mut:#a3a29b;--bd:#3c3b37;--acc:#6ea2ef;--ok:#7bc67e;--warn:#e0a640;--bad:#ef7070;--okbg:#1f3321;--badbg:#3a1f1f;--in:#2b2b28}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:12px 16px 40px}
+h1{font-size:20px;font-weight:600;margin:4px 0}h2{font-size:16px;font-weight:600;margin:0 0 8px}
+section{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;margin:12px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
+.badge{font-size:13px;padding:3px 10px;border-radius:8px;background:var(--bg);color:var(--mut)}
+.badge.ok{background:var(--okbg);color:var(--ok)}.badge.bad{background:var(--badbg);color:var(--bad)}
+.mut{color:var(--mut);font-size:13px}.msg{font-size:14px;min-height:20px;margin-top:8px}
+.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}.msg.warn{color:var(--warn)}
+button{font:inherit;font-size:14px;padding:6px 14px;border-radius:8px;border:1px solid var(--bd);background:var(--in);color:var(--tx);cursor:pointer}
+button:disabled{opacity:.5;cursor:default}button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+input,select{font:inherit;font-size:14px;padding:5px 8px;border-radius:8px;border:1px solid var(--bd);background:var(--in);color:var(--tx)}
+table{width:100%;border-collapse:collapse;table-layout:fixed}td{padding:6px 4px;border-top:1px solid var(--bd)}
+tr:first-child td{border-top:0;color:var(--mut);font-size:13px}td select{width:100%}
+select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.bar{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin-top:8px}.bar div{height:100%;width:0;background:var(--acc)}
+#log{height:320px;overflow:auto;background:var(--bg);border-radius:8px;padding:6px 8px;margin:0;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
+.banner{background:var(--badbg);color:var(--bad);border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:14px}
+</style></head><body><main>
+<div class="row sp"><h1>IGN-MC</h1><div class="row"><span id="eng" class="badge">…</span><span id="info" class="badge"></span></div></div>
+
+<section><div class="row sp"><h2>Settings</h2><span id="cfgAge" class="mut"></span></div>
+<div id="lockBan" class="banner" hidden>Engine turning above 50 rpm: settings and firmware updates are blocked.</div>
+<div id="cfgOn" class="msg" style="margin:0 0 8px"></div>
+<table id="tbl"><tr><td style="width:34%">Setting</td><td>Left</td><td>Right</td></tr></table>
+<div class="row" style="margin-top:10px"><button id="write" class="pri">Write changes</button><button id="copy">Copy left to right</button><button id="undo">Undo edits</button></div>
+<div class="mut" style="margin-top:6px">Values are read from the ignitions. Edited fields are outlined until written and read back. Red = left and right differ.</div>
+<div id="cfgMsg" class="msg"></div></section>
+
+<section><h2>Firmware</h2>
+<div class="row"><input id="file" type="file"><button id="inst" class="pri">Install</button></div>
+<div class="bar"><div id="prog"></div></div><div id="fwMsg" class="msg"></div></section>
+
+<section><div class="row sp"><h2>Log</h2><div class="row"><button id="pause">Pause</button><button id="clr">Clear view</button><button id="dl">Download</button></div></div>
+<pre id="log"></pre></section>
+
+<section><h2>Wi-Fi client</h2>
+<div class="mut" id="wifiNow" style="margin-bottom:8px"></div>
+<div class="row"><input id="ssid" placeholder="Network name" size="16"><input id="wpass" type="password" placeholder="Password" size="14"><button id="wsave">Save</button><button id="wcli">Save and switch to client</button></div>
+<div id="wMsg" class="msg"></div></section>
+</main><script>
+const $=id=>document.getElementById(id);
+const F=[
+ {k:'c',name:'Constellation shift',opts:r(-9,9).map(v=>[v,v+' · '+(v*1.4).toFixed(1)+'°'])},
+ {k:'n',name:'Max advance',opts:r(14,35).map(v=>[v,v+' · '+(v*1.4).toFixed(1)+'°'])},
+ {k:'m',name:'Max RPM',opts:r(0,16).map(v=>[v,v+' · '+v*256+' rpm'])},
+ {k:'d',name:'Start delay',opts:r(0,8).map(v=>[v,''+v])},
+ {k:'t',name:'Tach ppr',opts:r(1,2).map(v=>[v,''+v])}];
+function r(a,b){const o=[];for(let v=a;v<=b;v++)o.push(v);return o}
+let st=null,edit=[{},{}],sel={},writing=false;
+function msg(id,t,c){const e=$(id);e.textContent=t||'';e.className='msg '+(c||'')}
+async function post(url,body){const r=await fetch(url,{method:'POST',body});
+ if(!r.ok)throw new Error(await r.text()||('Error '+r.status));return r}
+
+const tbl=$('tbl');
+for(const f of F){const tr=tbl.insertRow();tr.insertCell().textContent=f.name;sel[f.k]=[0,1].map(s=>{
+ const e=document.createElement('select');e.onchange=()=>{const v=+e.value;
+  if(st&&cur(s,f.k)===v)delete edit[s][f.k];else edit[s][f.k]=v;paint()};tr.insertCell().appendChild(e);return e})}
+const pr=tbl.insertRow();pr.insertCell().textContent='Prop angle';const prop=[pr.insertCell(),pr.insertCell()];
+const lr=tbl.insertRow();lr.insertCell().textContent='LED mode';const led=[lr.insertCell(),lr.insertCell()];
+const LED=['Kill','Mode','Diag','Sens'];
+const fr=tbl.insertRow();fr.insertCell().textContent='P-Mag firmware';const fw=[fr.insertCell(),fr.insertCell()];
+function cur(s,k){const d=st&&st.cfg.sides[s];return d&&d.live?d[k]:null}
+function fill(e,f,v){const want=f.opts.map(o=>o[0]);let opts=f.opts.slice();
+ if(v===null)opts=[['','--']];else if(!want.includes(v))opts=[[v,v+' (invalid)']].concat(opts);
+ const key=opts.map(o=>o[0]).join(',');if(e.dataset.k!==key){e.innerHTML='';for(const[o,l]of opts){const x=document.createElement('option');x.value=o;x.textContent=l;e.appendChild(x)}e.dataset.k=key}
+ e.value=v===null?'':v}
+function paint(){if(!st)return;const c=st.cfg,blocked=st.locked||!c.on;
+ for(const f of F)for(const s of[0,1]){const e=sel[f.k][s],rv=cur(s,f.k),ed=f.k in edit[s];
+  fill(e,f,ed?edit[s][f.k]:rv);e.disabled=blocked||rv===null||writing;e.classList.toggle('edit',ed);
+  const o=cur(1-s,f.k);e.classList.toggle('diff',!ed&&rv!==null&&o!==null&&rv!==o)}
+ for(const s of[0,1]){const p=cur(s,'p');prop[s].textContent=p===null?'--':p.toFixed(1)+'°';
+  const l=cur(s,'l');led[s].textContent=l===null?'--':(LED[l]||l+' (invalid)');
+  const d=st&&st.cfg.sides[s],u=d?d.u:null;fw[s].textContent=u===null?'--':u<=32?u+' (not supported)':''+u;fw[s].style.color=u!==null&&u<=32?'var(--bad)':''}
+ const any=Object.keys(edit[0]).length+Object.keys(edit[1]).length>0;
+ $('write').disabled=blocked||!any||writing;$('copy').disabled=blocked||writing;$('undo').disabled=!any||writing;
+ $('lockBan').hidden=!st.locked;const on=$('cfgOn');on.hidden=st.locked;
+ on.textContent=c.on?'The device shows its Config page: settings can be changed.':'To change settings, open the Config page on the device itself.';
+ on.className=c.on?'msg ok':'mut';
+ $('cfgAge').textContent=c.on?(c.sides.every(x=>x.live)?'live from both ignitions':c.sides.some(x=>x.live)?'one side not answering':'no answer from the ignitions'):''}
+function side(s){const o={};for(const f of F){const v=f.k in edit[s]?edit[s][f.k]:cur(s,f.k);if(v===null)return null;o[f.k]=v}return o}
+$('write').onclick=async()=>{const p=new URLSearchParams();
+ for(const s of[0,1]){if(!Object.keys(edit[s]).length)continue;const v=side(s);if(!v){msg('cfgMsg','A side has no values yet','bad');return}
+  const pre=s?'r':'l';p.append(pre,'1');for(const k in v)p.append(pre+k,v[k])}
+ try{await post('/api/config',p);writing=true;msg('cfgMsg','Writing','warn')}catch(e){msg('cfgMsg',e.message,'bad')}paint()};
+$('copy').onclick=()=>{for(const f of F){const v=f.k in edit[0]?edit[0][f.k]:cur(0,f.k);if(v===null)continue;
+ if(cur(1,f.k)===v)delete edit[1][f.k];else edit[1][f.k]=v}paint()};
+$('undo').onclick=()=>{edit=[{},{}];msg('cfgMsg','');paint()};
+
+async function poll(){try{const r=await fetch('/api/state');st=await r.json();const c=st.cfg;
+ $('eng').textContent=st.locked?'Engine turning':'Engine stopped';$('eng').className='badge '+(st.locked?'bad':'ok');
+ $('info').textContent='FW '+st.fw+(st.bus!==undefined?' · bus '+st.bus.toFixed(1)+' V':'');
+ if(writing&&(c.w==='done'||c.w==='failed'||c.w==='idle')){writing=false;
+  if(c.w==='done'){edit=[{},{}];msg('cfgMsg',c.msg,'ok')}else msg('cfgMsg',c.msg||'Write stopped','bad')}
+ else if(writing)msg('cfgMsg',c.msg,'warn');
+ $('wifiNow').textContent=['Wi-Fi off','Access point mode','Client mode'][st.wifi.mode]+(st.wifi.ssid?' · saved network: '+st.wifi.ssid:' · no client network saved');
+ paint()}catch(e){$('eng').textContent='Device not reachable';$('eng').className='badge bad'}setTimeout(poll,700)}
+poll();
+
+$('inst').onclick=()=>{const f=$('file').files[0];if(!f){msg('fwMsg','Choose a .m5fw file first','bad');return}
+ if(!/\.(m5fw|bin)$/i.test(f.name)){msg('fwMsg','Not a firmware file: choose a .m5fw file','bad');return}
+ const x=new XMLHttpRequest();x.open('POST','/api/update');x.setRequestHeader('X-Size',f.size);
+ x.upload.onprogress=e=>{if(e.lengthComputable)$('prog').style.width=(e.loaded*100/e.total)+'%'};
+ x.onload=()=>{if(x.status===200){msg('fwMsg','Installed. The device restarts; reloading in 10 s','ok');setTimeout(()=>location.reload(),10000)}
+  else{msg('fwMsg',x.responseText||'Update failed','bad');$('prog').style.width='0'}$('inst').disabled=false};
+ x.onerror=()=>{msg('fwMsg','Connection lost during the update','bad');$('inst').disabled=false};
+ const d=new FormData();d.append('fw',f,f.name);$('inst').disabled=true;msg('fwMsg','Uploading '+f.name,'warn');x.send(d)};
+
+let next=0,paused=false,all='';const log=$('log');
+async function logPoll(){if(!paused){try{const r=await fetch('/api/log?from='+next);const t=await r.text();
+ const n=r.headers.get('X-Next');if(n!==null)next=+n;if(t){const add=t.replace(/\r/g,'');all+=add;if(all.length>2e6)all=all.slice(-1.5e6);
+  const atEnd=log.scrollTop+log.clientHeight>=log.scrollHeight-20;log.textContent+=add;
+  if(log.textContent.length>4e5)log.textContent=log.textContent.slice(-3e5);if(atEnd)log.scrollTop=log.scrollHeight}}catch(e){}}
+ setTimeout(logPoll,500)}
+logPoll();
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume':'Pause'};
+$('clr').onclick=()=>{log.textContent=''};
+$('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([all],{type:'text/plain'}));a.download='ign-mc-log.txt';a.click()};
+
+async function wifi(cli){const p=new URLSearchParams({ssid:$('ssid').value,pass:$('wpass').value});if(cli)p.append('client','1');
+ try{await post('/api/wifi',p);msg('wMsg',cli?'Saved. The device joins '+$('ssid').value+'; reconnect there (ign-mc.local)':'Saved','ok')}catch(e){msg('wMsg',e.message,'bad')}}
+$('wsave').onclick=()=>wifi(false);$('wcli').onclick=()=>wifi(true);
+</script></body></html>)HTML";

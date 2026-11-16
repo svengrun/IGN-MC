@@ -1,0 +1,129 @@
+# Build the firmware and run the host tests on every push and pull request.
+# A tag fw-YYYY-MM-DD-HHMM also publishes a GitHub Release with the .m5fw,
+# and the firmware then reports that version (IGN_MC_FW_VERSION, tools/m5fw.py).
+# The user manual (docs/manual.md) is built as a PDF and attached to the release too.
+name: Build
+
+# Changes only to docs, licenses or hardware files don't start a build. Tags
+# always do: GitHub doesn't apply path filters to tag pushes.
+on:
+  push:
+    branches: [main]
+    tags: ["fw-*"]
+    paths-ignore:
+      - "**.md"
+      - "LICENSE"
+      - "LICENSES/**"
+      - "PCBA/**"
+      - "mech/**.step"
+      - ".gitignore"
+      - ".vscode/**"
+  pull_request:
+    paths-ignore:
+      - "**.md"
+      - "LICENSE"
+      - "LICENSES/**"
+      - "PCBA/**"
+      - "mech/**.step"
+      - ".gitignore"
+      - ".vscode/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            .pio/libdeps
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install platformio
+
+      - name: Release version from the tag
+        if: startsWith(github.ref, 'refs/tags/fw-')
+        run: echo "IGN_MC_FW_VERSION=${GITHUB_REF_NAME#fw-}" >> "$GITHUB_ENV"
+
+      - name: Build firmware
+        run: pio run
+
+      - name: Host test, TDA
+        run: |
+          c++ -std=c++17 -Wall -Ilib/Tach/src lib/Tach/test/host_test.cpp lib/Tach/src/TdaCalc.cpp -o tda_test
+          ./tda_test
+
+      - name: Host test, protocol
+        run: |
+          c++ -std=c++17 -Wall -Ilib/Emag/src lib/Emag/test/host_test.cpp lib/Emag/src/EmagProtocol.cpp -o emag_test
+          ./emag_test
+
+      - name: Python scripts compile
+        run: python -m py_compile flasher/flash_m5.py tools/pmag_sim.py tools/tda_bench.py tools/screenshot.py mech/*.py
+
+      - name: Firmware file
+        id: fw
+        run: |
+          f=$(ls firmware/ign-mc-*.m5fw)
+          echo "file=$f" >> "$GITHUB_OUTPUT"
+          echo "name=$(basename "$f" .m5fw)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.fw.outputs.name }}
+          path: ${{ steps.fw.outputs.file }}
+          if-no-files-found: error
+
+  manual:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pandoc
+        run: sudo apt-get update -q && sudo apt-get install -y -q pandoc
+
+      - name: Release version from the tag
+        if: startsWith(github.ref, 'refs/tags/fw-')
+        run: echo "IGN_MC_FW_VERSION=${GITHUB_REF_NAME#fw-}" >> "$GITHUB_ENV"
+
+      - name: Build the manual
+        run: tools/build_manual.sh dist/IGN-MC-manual.pdf
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IGN-MC-manual
+          path: dist/IGN-MC-manual.pdf
+          if-no-files-found: error
+
+  release:
+    needs: [build, manual]
+    if: startsWith(github.ref, 'refs/tags/fw-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/*.m5fw dist/*.pdf \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "IGN-MC firmware ${GITHUB_REF_NAME#fw-}" \
+            --generate-notes

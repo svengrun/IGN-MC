@@ -1,0 +1,331 @@
+// SPDX-FileCopyrightText: 2026 Sven Gruenitz
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "EmagPage.h"
+#include <M5Unified.h>
+#include "Geometry.h"
+#include <math.h>
+
+namespace {
+constexpr uint32_t SIDE_GAP_MS   = 500;    // never talk to both ignitions at once
+constexpr uint32_t SETUP_GAP_MS  = 100;    // "/*" then "/I1" (stream start)
+constexpr uint32_t NO_DATA_MS    = 3000;
+constexpr uint32_t DRAW_EVERY_MS = 200;
+// Coil data is unreliable above ~1800 rpm but shown in colour up to here.
+constexpr uint16_t COIL_DIM_RPM  = 2000;
+// Coil bars are hidden once every live side is above BARS_OFF_RPM and come
+// back when one drops below BARS_ON_RPM, so the layout doesn't flip-flop.
+constexpr uint16_t BARS_OFF_RPM  = 2000;
+constexpr uint16_t BARS_ON_RPM   = 1600;
+
+constexpr int ADV_Y     = 46;
+constexpr int RPM_Y     = 100;
+
+// Rpm shown in steps of RPM_STEP. The shown value changes only once the
+// reading is more than RPM_HOLD away from it, so a reading sitting on a step
+// boundary (2304 / 2306) doesn't flip between 2300 and 2310.
+constexpr int RPM_STEP = 10;
+constexpr int RPM_HOLD = 7;
+
+void holdRpm(int& shown, float rpm) {
+  const int r = (int)(rpm + 0.5f);
+  if (r == 0) shown = 0;                                  // stopped: show 0 at once
+  else if (abs(r - shown) > RPM_HOLD) shown = (r + RPM_STEP / 2) / RPM_STEP * RPM_STEP;
+}
+
+// Tach rpm; 0 without pulses (engine stopped or no tach signal).
+float tachRpm(const TachInput* t) { return t->active() ? t->rpm() : 0.0f; }
+constexpr int VOLT_Y    = 144;
+// TDA row (replaces the old per-side status line): text, then a horizontal
+// bar, zero in the middle. It grows toward the side that leads.
+constexpr int TDA_TEXT_Y = 181;
+constexpr int TDA_BAR_Y  = 200;
+constexpr int TDA_BAR_H  = 14;
+constexpr int TDA_MARGIN = 8;
+constexpr float TDA_RANGE_DEG = 10.0f;   // bar end = 10 deg
+
+// Value area: with coil bars it ends at x = 220, without it uses the full width.
+struct Columns {
+  int                colX[2];     // value column centres
+  int                boxX[2];     // advance boxes
+  int                boxW;
+  int                width;       // value area width
+  const lgfx::IFont* advFont;
+  const lgfx::IFont* valFont;
+  int                advPad, valPad;
+};
+const Columns WITH_BARS = {{55, 165}, {2, 112}, 106, 220,
+                          &fonts::FreeSansBold18pt7b, &fonts::FreeSans12pt7b, 100, 80};
+const Columns FULL      = {{80, 240}, {2, 162}, 156, 320,
+                          &fonts::FreeSansBold24pt7b, &fonts::FreeSans18pt7b, 150, 120};
+
+// Coil bars: L 1/2, L 3/4, R 1/2, R 3/4. Displayed value = raw * 2, scale 0..100.
+constexpr int BAR_X[4]   = {228, 248, 278, 298};
+constexpr int BAR_W      = 16;
+constexpr int BAR_TOP    = 16;
+constexpr int BAR_BOTTOM = 204;
+constexpr int BAR_MAX    = 100;   // raw x 2; raw 50 and up fill the bar
+
+// share = percent of the bar height. The scale is non-linear: each band is
+// linear inside, but the green band gets far more height than its value range.
+struct Band { int lo, hi; int share; uint8_t r, g, b; };
+// red < 25, yellow 25..35, green 35..75, yellow 75..95, red > 95 (raw x 2).
+// Green = raw 17.5..37.5, the usual "good" range for the coil data;
+// yellow 5 raw below and 10 raw above it, red beyond. A live P-Mag capture
+// ran at raw 18..31, mostly 21..25. Where a failing coil reads is not known.
+constexpr Band BANDS[] = {
+  { 0,  25,      15, 255,   0, 0},
+  {25,  35,      17, 255, 220, 0},
+  {35,  75,      36,   0, 220, 0},
+  {75,  95,      17, 255, 220, 0},
+  {95, BAR_MAX,  15, 255,   0, 0},
+};
+
+int barY(int v) {
+  if (v <= 0) return BAR_BOTTOM;
+  const int h = BAR_BOTTOM - BAR_TOP;
+  int pct100 = 0;   // height below v, in 1/100 percent
+  for (const Band& b : BANDS) {
+    if (v >= b.hi) { pct100 += b.share * 100; continue; }
+    pct100 += b.share * 100 * (v - b.lo) / (b.hi - b.lo);
+    break;
+  }
+  return BAR_BOTTOM - h * pct100 / 10000;
+}
+
+// The green band's ends count as green; the outer yellow ends as yellow.
+uint16_t bandColor(int v) {
+  const Band& b = v < BANDS[0].hi ? BANDS[0] : v < BANDS[1].hi ? BANDS[1]
+                : v <= BANDS[2].hi ? BANDS[2] : v <= BANDS[3].hi ? BANDS[3] : BANDS[4];
+  return M5.Display.color565(b.r, b.g, b.b);
+}
+
+void label(const char* s, int x, int y) {
+  M5.Display.setFont(&fonts::Font2);
+  M5.Display.setTextSize(1);
+  M5.Display.setTextDatum(middle_center);
+  M5.Display.setTextPadding(0);
+  M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
+  M5.Display.drawString(s, x, y);
+}
+}  // namespace
+
+void EmagPage::onEnter() {
+  _stopRightPending = false;   // back within 500 ms: the right stream just stays on
+  for (Side& s : _sides) {
+    s.ign->port().flushInput();
+    s.live = false;
+    s.f = Emag::StreamFrame();
+  }
+  _bars = true;
+  drawStatic();
+  _step = 0;
+  _enterMs = millis();
+  _lastDraw = 0;
+}
+
+void EmagPage::background() {
+  _tda.update();
+  if (_stopRightPending && millis() - _leaveMs >= SIDE_GAP_MS) {
+    _stopRightPending = false;
+    _sides[1].ign->setStreamMode(Emag::StreamMode::Off);
+  }
+}
+
+// The right side is stopped 500 ms later from background(): waiting here would
+// stall loop() for longer than the TDA's 0.5 s restart limit.
+void EmagPage::onLeave() {
+  _sides[0].ign->setStreamMode(Emag::StreamMode::Off);
+  _leaveMs = millis();
+  _stopRightPending = true;
+}
+
+// Left: "/*", 100 ms, "/I1". Right: the same, 500 ms later. Everything starts
+// 500 ms after entering, so the previous page's last command (often to the
+// right side) is never followed closely by one to the left side.
+void EmagPage::runStartup() {
+  static constexpr uint32_t AT[4] = {SIDE_GAP_MS, SIDE_GAP_MS + SETUP_GAP_MS,
+                                     2 * SIDE_GAP_MS, 2 * SIDE_GAP_MS + SETUP_GAP_MS};
+  while (_step < 4 && millis() - _enterMs >= AT[_step]) {
+    EmagIgnition* ign = _sides[_step / 2].ign;
+    if (_step % 2 == 0) ign->send(Emag::bypassSetup());
+    else                ign->setStreamMode(Emag::StreamMode::Hex);
+    _step++;
+  }
+}
+
+void EmagPage::readSide(Side& s) {
+  for (int i = 0; i < 20; i++) {   // bounded so one chatty port can't stall the UI
+    EmagIgnition::Event e = s.ign->poll();
+    if (e == EmagIgnition::Event::None) break;
+    if (e == EmagIgnition::Event::Frame) s.f = s.ign->frame();
+  }
+  uint32_t last = s.ign->lastFrameMs();
+  s.live = last != 0 && millis() - last < NO_DATA_MS;
+  holdRpm(s.shownRpm, tachRpm(s.tach));   // per reading, not per redraw
+}
+
+// Bars stay while any side with a tach signal is below the threshold. Without
+// a tach signal the current layout is kept.
+bool EmagPage::wantBars() const {
+  bool anyLive = false, anyLow = false;
+  // Shown: keep while some side is at or below 2000. Hidden: return below 1600.
+  uint16_t limit = _bars ? BARS_OFF_RPM + 1 : BARS_ON_RPM;
+  for (const Side& s : _sides) {
+    if (!s.tach->active()) continue;
+    anyLive = true;
+    if (s.tach->rpm() < limit) anyLow = true;
+  }
+  return anyLive ? anyLow : _bars;
+}
+
+void EmagPage::update() {
+  runStartup();
+  for (Side& s : _sides) readSide(s);
+
+  if (millis() - _lastDraw < DRAW_EVERY_MS) return;
+  _lastDraw = millis();
+
+  bool bars = wantBars();
+  if (bars != _bars) {
+    _bars = bars;
+    M5.Display.fillRect(0, 0, Layout::SCREEN_W, Layout::CONTENT_H, TFT_BLACK);
+    drawStatic();
+  }
+  drawSide(0);
+  drawSide(1);
+  drawTda();
+}
+
+void EmagPage::drawStatic() {
+  const Columns& L = _bars ? WITH_BARS : FULL;
+  const int mid = L.width / 2;
+  label("L ADV", L.colX[0], 8);
+  label("R ADV", L.colX[1], 8);
+  M5.Display.drawRoundRect(L.boxX[0], 18, L.boxW, 56, 6, TFT_DARKGREY);
+  M5.Display.drawRoundRect(L.boxX[1], 18, L.boxW, 56, 6, TFT_DARKGREY);
+  label("RPM", mid, RPM_Y);
+  M5.Display.drawFastHLine(4, 122, L.width - 8, TFT_DARKGREY);
+  label("V", mid, VOLT_Y);
+  M5.Display.drawFastHLine(4, 166, L.width - 8, TFT_DARKGREY);
+
+  // TDA bar ticks: centre, and the alarm limit on both sides.
+  const int x0 = TDA_MARGIN, x1 = L.width - TDA_MARGIN, cx = (x0 + x1) / 2;
+  const float pxPerDeg = (x1 - x0) / 2 / TDA_RANGE_DEG;
+  const int lim = (int)(_tda.calc().config().limitDeg * pxPerDeg + 0.5f);
+  for (int x : {cx, cx - lim, cx + lim}) {
+    uint16_t col = x == cx ? (uint16_t)TFT_WHITE : (uint16_t)TFT_RED;
+    M5.Display.drawFastVLine(x, TDA_BAR_Y - 3, 2, col);
+    M5.Display.drawFastVLine(x, TDA_BAR_Y + TDA_BAR_H + 1, 2, col);
+  }
+  if (!_bars) return;
+  label("L", (BAR_X[0] + BAR_X[1] + BAR_W) / 2, 216);
+  label("R", (BAR_X[2] + BAR_X[3] + BAR_W) / 2, 216);
+  for (int i = 0; i < 4; i++) drawBar(BAR_X[i], 0, false, false);
+}
+
+void EmagPage::drawSide(int i) {
+  const Columns& L = _bars ? WITH_BARS : FULL;
+  const Side& s = _sides[i];
+  const Emag::StreamFrame& f = s.f;
+  const int x = L.colX[i];
+  char buf[12];
+
+  M5.Display.setTextDatum(middle_center);
+  M5.Display.setTextSize(1);
+  M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
+
+  M5.Display.setFont(L.advFont);
+  M5.Display.setTextPadding(L.advPad);
+  if (s.live) snprintf(buf, sizeof(buf), "%.1f", f.targetAdvanceDeg());
+  M5.Display.drawString(s.live ? buf : "--", x, ADV_Y);
+
+  M5.Display.setFont(L.valFont);
+  M5.Display.setTextPadding(L.valPad);
+  const float rpm = tachRpm(s.tach);
+  snprintf(buf, sizeof(buf), "%d", s.shownRpm);
+  M5.Display.drawString(buf, x, RPM_Y);
+
+  bool haveVolts = s.live && f.count >= 6;
+  if (haveVolts) snprintf(buf, sizeof(buf), "%.1f", f.pMagVolts());
+  M5.Display.drawString(haveVolts ? buf : "--", x, VOLT_Y);
+
+  if (!_bars) return;
+  bool coils = s.live && f.hasCoils();
+  bool dim = rpm > COIL_DIM_RPM;
+  drawBar(BAR_X[i * 2],     f.coil1 * 2, coils && f.coil1 > 0, dim);
+  drawBar(BAR_X[i * 2 + 1], f.coil2 * 2, coils && f.coil2 > 0, dim);
+}
+
+// Band background above the bar, solid bar below; no overlap, so no flicker.
+void EmagPage::drawBar(int x, int value, bool valid, bool dim) {
+  if (value > BAR_MAX) value = BAR_MAX;
+  int top = valid ? barY(value) : BAR_BOTTOM + 1;
+
+  for (const Band& b : BANDS) {
+    int y1 = barY(b.hi), y2 = barY(b.lo);
+    if (y2 > top) y2 = top;
+    if (y1 < y2)
+      M5.Display.fillRect(x, y1, BAR_W, y2 - y1,
+                          M5.Display.color565(b.r / 5, b.g / 5, b.b / 5));
+  }
+  if (valid)
+    M5.Display.fillRect(x, top, BAR_W, BAR_BOTTOM - top + 1,
+                        dim ? (uint16_t)TFT_DARKGREY : bandColor(value));
+}
+
+// One text line and the bar. Green below the clear level, yellow up to the
+// limit, red above it; the alarm turns the text line into a red banner.
+void EmagPage::drawTda() {
+  using State = TdaCalc::State;
+  const TdaCalc& t = _tda.calc();
+  const TdaCalc::Config& cfg = t.config();
+  const Columns& L = _bars ? WITH_BARS : FULL;
+  const int x0 = TDA_MARGIN, x1 = L.width - TDA_MARGIN, cx = (x0 + x1) / 2;
+  const float deg = t.divergenceDeg();
+  const float a = fabsf(deg);
+
+  char buf[40];
+  uint16_t fg = TFT_DARKGREY, bg = TFT_BLACK;
+  switch (t.state()) {
+    case State::NoSignal:  snprintf(buf, sizeof(buf), "TDA  no tach signal"); break;
+    case State::Low:       snprintf(buf, sizeof(buf), "TDA  off below %d rpm", (int)cfg.armRpm); break;
+    case State::RpmDiffer: snprintf(buf, sizeof(buf), "TDA  left/right rpm differ"); fg = TFT_RED; break;
+    case State::Settling:  snprintf(buf, sizeof(buf), "TDA  settling"); break;
+    case State::LeftLost:  snprintf(buf, sizeof(buf), "TDA  LEFT tach lost");  fg = TFT_RED; break;
+    case State::RightLost: snprintf(buf, sizeof(buf), "TDA  RIGHT tach lost"); fg = TFT_RED; break;
+    case State::PprMismatch: snprintf(buf, sizeof(buf), "TDA tach ppr L%u R%u differ", t.pprLeft(), t.pprRight());
+                             fg = TFT_RED; break;
+    case State::Ok:
+      if (a < 0.05f) snprintf(buf, sizeof(buf), "TDA 0.0 deg");
+      else snprintf(buf, sizeof(buf), _bars ? "TDA %.1f  %s leads" : "TDA %.1f deg  %s leads",
+                    a, deg > 0 ? "LEFT" : "RIGHT");   // shorter beside the coil bars, to fit
+      fg = a < cfg.clearDeg ? (uint16_t)TFT_GREEN : a <= cfg.limitDeg ? (uint16_t)TFT_YELLOW
+                                                                      : (uint16_t)TFT_RED;
+      break;
+    case State::Alarm:
+      snprintf(buf, sizeof(buf), _bars ? "%.1f  CHECK IGNITION" : "TDA %.1f deg  CHECK IGNITION", a);
+      fg = TFT_WHITE; bg = TFT_RED;
+      break;
+  }
+  M5.Display.setFont(&fonts::FreeSans9pt7b);
+  M5.Display.setTextSize(1);
+  M5.Display.setTextDatum(middle_center);
+  M5.Display.setTextColor(fg, bg);
+  M5.Display.setTextPadding(x1 - x0);
+  M5.Display.drawString(buf, cx, TDA_TEXT_Y);
+  M5.Display.setTextPadding(0);
+
+  // Bar: the filled part [f0, f1) and the dark track around it, no overlap.
+  const bool show = t.armed();
+  const float pxPerDeg = (x1 - x0) / 2 / TDA_RANGE_DEG;
+  int len = show ? (int)(fminf(a, TDA_RANGE_DEG) * pxPerDeg + 0.5f) : 0;
+  int f0 = deg > 0 ? cx - len : cx, f1 = deg > 0 ? cx : cx + len;   // LEFT leads = to the left
+  if (show && len == 0) { f0 = cx - 1; f1 = cx + 1; }                // a sliver at zero
+  const uint16_t track = M5.Display.color565(40, 40, 40);
+  const uint16_t fill = a < cfg.clearDeg ? (uint16_t)TFT_GREEN
+                      : a <= cfg.limitDeg ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_RED;
+  if (f0 > x0) M5.Display.fillRect(x0, TDA_BAR_Y, f0 - x0, TDA_BAR_H, track);
+  if (f1 > f0) M5.Display.fillRect(f0, TDA_BAR_Y, f1 - f0, TDA_BAR_H, fill);
+  if (x1 > f1) M5.Display.fillRect(f1, TDA_BAR_Y, x1 - f1, TDA_BAR_H, track);
+}

@@ -1,0 +1,33 @@
+# Build the user manual PDF when only the manual changes (build.yml skips
+# Markdown-only pushes). The PDF is kept as a run artifact.
+name: Manual
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "tools/build_manual.sh"
+      - ".github/workflows/manual.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  manual:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pandoc
+        run: sudo apt-get update -q && sudo apt-get install -y -q pandoc
+
+      - name: Build the manual
+        run: tools/build_manual.sh dist/IGN-MC-manual.pdf
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IGN-MC-manual
+          path: dist/IGN-MC-manual.pdf
+          if-no-files-found: error

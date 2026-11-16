@@ -1,0 +1,377 @@
+---
+title: "IGN-MC User Manual"
+subtitle: "Ignition Monitor & Configurator for two P-Mag / E-Mag ignitions"
+---
+
+<!--
+Editing this manual:
+- Text: plain Markdown. GitHub shows it formatted; CI turns it into a PDF (tools/build_manual.sh).
+- Drawings: docs/img/*.svg, plain SVG text. Edit in a text editor or any SVG editor.
+- Screenshots: docs/img/screen_*.png, taken from the Core2 over USB with
+  tools/screenshot.py (see "Updating the screenshots" at the end).
+-->
+
+# 1. What IGN-MC does
+
+> **Not certified for use in aircraft.** IGN-MC is an experimental project.
+> It is not made, endorsed or supported by the maker of the ignitions.
+> It does not replace the instruments and checks your aircraft requires.
+> Use it at your own risk.
+
+IGN-MC is a cockpit display and setup tool for two electronic ignitions
+(left and right). It connects to both ignitions over RS-232 and to their tach
+outputs, and shows:
+
+- **Live data** from both ignitions: rpm, target advance, the ignition's
+  supply voltage and four coil bars.
+- **Timing divergence alarm (TDA):** compares the left and right tach pulses
+  and shows how far the two ignitions' timing differs, in crank degrees. If
+  they differ by more than 6° for 2 seconds it shows a red **CHECK IGNITION**.
+- **Configuration** of both ignitions side by side, with differences between
+  left and right marked in red. Settings can be changed from the web page,
+  only with the engine stopped.
+- **Logging** of all data to an SD card, USB and the web page.
+
+Safety rules built into the unit:
+
+- **Engine lock:** while either tach reads more than 50 rpm, the Config, Setup
+  and Wi-Fi pages are blocked and the unit shows the live data. Settings can't
+  be read or written and firmware can't be installed with the engine running.
+- Settings are only written while the **Config page is open on the unit
+  itself**. The web page can't open it.
+- Every setting is read back and checked before it is stored in the ignition.
+- The two RS-232 transmitters are switched off in hardware by default; only
+  the firmware turns them on, after the startup check.
+
+# 2. Hardware
+
+## 2.1 The unit
+
+IGN-MC is an M5Stack Core2 (a small computer with a 320 × 240 touch screen)
+with an adapter board on its back. The Core2's battery is removed, so the unit
+runs only while it has aircraft or USB power. The adapter board
+has the DA-15 connector, two RS-232 ports, two tach inputs and a power supply
+that runs the Core2 from the aircraft bus.
+
+## 2.2 Buttons and ports
+
+![Core2 buttons and ports](img/core2_buttons.svg)
+
+| | Where | Use |
+|---|---|---|
+| Power | Left side, upper part | Press to switch on. Hold for 6 s to switch off. |
+| USB-C | Left side, below the power button | Power on the bench, firmware install from a computer, USB log. |
+| microSD card slot | Bottom side, left of centre | Log files and firmware files (`.m5fw`). FAT16/32 or exFAT. |
+| Reset (RST) | Bottom side, near the right end | Press to restart. Settings stay as they were. |
+| Touch buttons | The three red dots below the screen | Left = Brightness, middle = E-Mag (live data), right = Config |
+
+The touch buttons are part of the touch screen, not mechanical buttons.
+
+## 2.3 DA-15 connector
+
+![DA-15 pin-out](img/da15_pinout.svg)
+
+| Pin | Signal | Direction |
+|---|---|---|
+| 5 | +12 V aircraft power | in |
+| 13 | Ground (power, RS-232 and tach share it) | |
+| 15 | RX left: serial data from the left ignition | in |
+| 8 | TX left: serial data to the left ignition | out |
+| 7 | Tach left | in |
+| 6 | RX right: serial data from the right ignition | in |
+| 14 | TX right: serial data to the right ignition | out |
+| 4 | Tach right | in |
+| 1–3, 9–12 | not connected | |
+
+The drawing shows the unit's socket from the front. The solder side of the
+mating plug looks the same, so you can wire the plug from it.
+
+Note: This unit is pin-to-pin compatible with an EI Commander, making it an
+easy drop-in replacement.
+
+## 2.4 Wiring
+
+![Wiring overview](img/wiring.svg)
+
+- The RS-232 ports are **not isolated**: both ignitions and the aircraft power
+  share one ground (pin 13).
+- RS-232: 9600 baud, 8 data bits, no parity, 1 stop bit.
+- Tach inputs: the ignitions' tach outputs (12 V pulses). They go through
+  optocouplers on the board.
+
+## 2.5 Power
+
+| | |
+|---|---|
+| Input | 7–18 V, made for 12 V aircraft systems. **Not for 24/28 V systems.** |
+| Protection | Reverse polarity up to −40 V. Above about 20 V a protection diode conducts and a 1.1 A self-resetting fuse trips. |
+| Battery | None: the Core2's battery is removed for safety. |
+
+**Automatic power-on:** when external power (aircraft bus or USB) is applied,
+the unit automatically turns on.
+
+**Power-off:** the unit switches off as soon as aircraft power (and USB) goes
+away.
+
+# 3. Startup
+
+<div class="pair">
+<figure><img src="img/screen_boot.png" alt="Startup screen"><figcaption>Startup: checking the tach</figcaption></figure>
+<figure><img src="img/screen_boot_paused.png" alt="Startup paused"><figcaption>Startup paused by a touch</figcaption></figure>
+</div>
+
+After switching on, the unit shows **Checking tach...** for 1.5 seconds, also
+with the engine running, so there is always time to pause the startup. Then:
+
+- If a tach reads more than 50 rpm, the unit starts on the **E-Mag** page
+  (engine running).
+- Otherwise it starts on the **Config** page.
+
+**Pausing the startup:** touch the screen anywhere while it says "Touch to
+pause startup." The screen then shows **Startup paused** and "Touch to
+resume." While paused, the unit sends nothing to the ignitions (its RS-232
+transmitters stay switched off). Touch again to continue; the tach check then
+runs again.
+
+**Ignition start-up delay:** after power-up the ignitions may not answer for
+10–15 seconds. The unit keeps trying every 3 seconds; the values appear as soon
+as an ignition answers. Until then that side shows `--`.
+
+# 4. Pages
+
+Swipe left or right to go to the next or previous page, or use the touch
+buttons below the screen. The dots at the bottom show which page is open.
+
+| Page | Touch button | Reached |
+|---|---|---|
+| Brightness | left | always |
+| E-Mag (live data) | middle | always |
+| Config | right | engine stopped only |
+| Setup | — | swipe, engine stopped only |
+| Wi-Fi | — | swipe, engine stopped only |
+
+A short click sounds when a touch does something, and a low tone when the
+control can't be used right now (switch off on the Setup page).
+
+## 4.1 Brightness
+
+![Brightness page](img/screen_brightness.png)
+
+Drag the slider or tap **−** / **+** to set the screen brightness (5–100 %).
+The setting is kept after power-off.
+
+## 4.2 E-Mag: live data
+
+<div class="pair">
+<figure><img src="img/screen_emag.png" alt="E-Mag page with coil bars"><figcaption>E-Mag page with coil bars</figcaption></figure>
+<figure><img src="img/screen_emag_large.png" alt="E-Mag page above 2000 rpm"><figcaption>Above 2000 rpm: no coil bars, larger values</figcaption></figure>
+</div>
+
+Left part, left ignition on the left and right ignition on the right:
+
+| Value | Meaning |
+|---|---|
+| L ADV / R ADV | Target advance in degrees, from the ignition |
+| RPM | From the tach input, in steps of 10 rpm. 0 without tach pulses. |
+| V | The ignition's supply voltage as it reports it (see below) |
+
+A side shows `--` if its ignition hasn't sent data for 3 seconds.
+
+**Coil bars** (right side): two for the left ignition (L), two for the right
+(R), cylinders 1/2 and 3/4. Each bar shows a coil
+reading from the ignition. Green is the normal range, yellow and red are
+outside it. The readings are only meaningful at lower rpm: above 2000 rpm a
+side's bars turn grey.
+
+When all sides with a tach signal are above 2000 rpm, the bars are hidden and
+the values are shown larger. They come back below 1600 rpm.
+
+**About the volts:** below about 1900 rpm the value follows the ignition's
+supply (the aircraft bus at low rpm, its own generator above). Above about
+1900 rpm the reported value drops to 7–10 V and rises again with rpm. This
+comes from the ignition and doesn't mean the supply has failed.
+
+### TDA (timing divergence alarm)
+
+The bottom line shows the TDA: how far the left and right ignitions' timing
+differs, in crank degrees, as a number and a bar. The bar's zero is in the
+middle and it grows toward the side that fires earlier ("leads"). Full scale
+is ±10°, the red ticks mark ±6°.
+
+Examples, as shown with the coil bars (without them the text also says "deg"):
+
+| Display | Meaning |
+|---|---|
+| ![](img/tda_ok.png) | **Green:** less than 4° apart. Here the left ignition fires 1.5° earlier. |
+| ![](img/tda_warn.png) | **Yellow:** 4–6° apart. |
+| ![](img/tda_alarm.png) | **CHECK IGNITION:** more than 6° for 2 seconds. Clears below 4°. A reading above 6° that hasn't lasted 2 s yet shows in red without the banner. |
+| ![](img/tda_low.png) | **Grey**: the TDA works from 450 rpm. |
+| ![](img/tda_nosignal.png) | **Grey**: no tach pulses on either side (engine stopped). |
+| ![](img/tda_lost.png) | **Red**: one tach has no pulses while the other side runs (here the right). Check that tach wire. |
+| ![](img/tda_differ.png) | **Red**: the two tachs read more than 10 % apart (here 1200 / 1400 rpm), so no comparison. |
+
+Two more texts can appear: grey "TDA settling" for 1 second after the TDA
+arms, and red "TDA tach ppr L2 R1 differ" when the ignitions are set to
+different tach pulses per revolution.
+
+**Mag check:** when one ignition is switched off, its tach pulses come about
+15–18° earlier than those of the running one. The TDA then shows a large
+divergence and **CHECK IGNITION** within 2 seconds. This is expected during a
+mag check.
+
+## 4.3 Config
+
+![Config page](img/screen_config.png)
+
+Shows the settings of both ignitions side by side, read from the ignitions:
+
+| Row | Meaning |
+|---|---|
+| Shift deg | Constellation shift (timing offset) in degrees |
+| Max adv deg | Maximum advance in degrees |
+| Max RPM | Rpm limit setting |
+| Prop angle | Propeller position in degrees, updated about once a second |
+
+A value is red when left and right differ. Prop angles are red when they are
+more than 2° apart. `--` means that side hasn't answered for 3 seconds.
+
+The page is only available with the engine stopped (tach below 50 rpm). While
+it is open, settings can be changed from the web page; the title then shows
+"Writing", followed by "Written" or "Write failed".
+
+## 4.4 Setup
+
+![Setup page](img/screen_setup.png)
+
+- **Firmware (\*.m5fw):** the `.m5fw` files in the SD card's root folder,
+  newest first. Card size and format are shown at the top right; "No SD card"
+  in red if there is none. Pick a file with the arrows, then **Install
+  selected** (see 6. Firmware update).
+- **Running:** the firmware version installed.
+- **Log to SD card:** writes one log file per power-on to the SD card. The file
+  name (green) or the problem (red) is shown at the right.
+- **Log to USB serial:** sends the same log over the USB cable.
+- **Touch sound:** the click and refuse tones.
+
+The SD card is checked every second while the page is open, so you can insert
+or remove it.
+
+## 4.5 Wi-Fi
+
+![Wi-Fi page](img/screen_wifi.png)
+
+| Mode | |
+|---|---|
+| Off | Default. |
+| AP | The unit makes its own network "IGN-MC-XXXX". The page shows the password and a QR code to join it. |
+| Client | The unit joins your network. Set the network up on the web page first (in AP mode). |
+
+The page shows the network, the address of the web page (also as a QR code)
+and how many devices are connected. The name `ign-mc.local` also works on most
+computers and phones. Wi-Fi stays on with the engine running.
+
+# 5. Web page
+
+Open the address shown on the Wi-Fi page in a browser. The web page needs no
+internet connection and has no password; settings can only change while the
+Config page is open on the unit.
+
+- **Status:** engine stopped or turning, and whether the unit shows its Config
+  page.
+- **Settings:** the settings of both ignitions (constellation shift, max
+  advance, max rpm, start delay, tach pulses per revolution, LED mode and
+  ignition firmware). Edit a value, then **Write changes**. **Copy left to
+  right** copies all left values to the right. **Undo edits** goes back to the
+  values read. Edited fields are outlined until they have been written and
+  read back. Red means left and right differ.
+- **Firmware:** choose a `.m5fw` file and **Install**.
+- **Log:** the live log. **Pause**, **Clear view** and **Download**.
+- **Wi-Fi client:** enter your network's name and password, then **Save** or
+  **Save and switch to client**.
+
+## 5.1 How a settings write works
+
+1. Both ignitions must have answered recently and all values must have been
+   read in the last 15 seconds. The engine must be stopped.
+2. For each ignition, every value is sent and read back. A value that doesn't
+   read back correctly is sent again, up to three times.
+3. Only when all values of a side match are they stored permanently in the
+   ignition. If one doesn't match, nothing is stored for that side and the page
+   says which value failed, for example "Left max adv not confirmed: nothing
+   stored".
+4. The second ignition is written 1 second after the first.
+5. Everything is read back once more: "Written and read back", or which value
+   differs.
+
+# 6. Firmware update
+
+The version installed is shown on the Setup page ("Running:"). New versions
+come as `.m5fw` files.
+
+| Method | How |
+|---|---|
+| SD card | Copy the `.m5fw` to the card's root folder. On the Setup page pick it and tap **Install selected**, then **Install**. |
+| Web page | Firmware section: choose the file, **Install**. |
+| USB | With a computer: `flasher/flash_m5.py` (see `flasher/README.md`). The first install on a new Core2 must be done this way. |
+
+SD card and web updates need the engine stopped. Keep the power on until the
+unit restarts. If anything goes
+wrong, the installed firmware stays and keeps working.
+
+# 7. Logging
+
+Each log line starts with a type and the seconds since power-on:
+
+| Line | Meaning |
+|---|---|
+| `LS:` / `LR:` | Sent to / received from the left ignition |
+| `RS:` / `RR:` | Sent to / received from the right ignition |
+| `TD:` | Tach and TDA, once a second while the engine turns, e.g. `TD: 123.456 L1800 R1805 TDA +1.2 Ok` (+ = left leads) |
+| `SYS:` | Unit messages, web log only (Wi-Fi events, firmware updates) |
+
+On the SD card each power-on gets its own file, `LOG0001.TXT`, `LOG0002.TXT`
+and so on.
+
+# 8. Messages and what to do
+
+| Message | Meaning | What to do |
+|---|---|---|
+| **CHECK IGNITION** | The ignitions' timing differs by more than 6° | Expected during a mag check. Otherwise follow your aircraft's procedures for an ignition problem. |
+| `--` on a side | No data from that ignition for 3 s | Check the wiring. After power-up, wait up to 15 s. |
+| TDA LEFT / RIGHT tach lost | No tach pulses from one side | Check that tach wire. |
+| Config page not available | Engine running (tach above 50 rpm) | Stop the engine. |
+| No SD card / SD error | Card missing or unreadable | Insert the card, or format it (FAT32 or exFAT). |
+
+# 9. Specifications
+
+| | |
+|---|---|
+| Display | 2.0" 320 × 240 colour touch screen |
+| Power input | 7–18 V (12 V aircraft systems) |
+| Battery | None (removed) |
+| Ignition ports | 2 × RS-232, 9600 baud, not isolated |
+| Tach inputs | 2, optocoupled |
+| TDA | ±10° display, alarm above 6° for 2 s, armed from 450 rpm |
+| Engine lock | Config, Setup and Wi-Fi blocked above 50 rpm |
+| Wi-Fi | Off, own access point (WPA2) or client; web page on port 80 |
+| SD card | microSD, FAT16/32 or exFAT |
+
+# Appendix: updating this manual
+
+- **Text:** edit `docs/manual.md`.
+- **Drawings:** edit `docs/img/*.svg`.
+- **Screenshots:** connect the Core2 over USB, open the page on the device,
+  then run
+
+  ```
+  ~/.platformio/penv/bin/python tools/screenshot.py --series docs/img
+  ```
+
+  and type the file name for each page (for example `screen_config`).
+  Opening the USB port restarts the Core2 once; the script then stays
+  connected. Instead of touching the screen, a USB line `page 1` .. `page 5`
+  opens a page (blocked pages stay blocked).
+- The Wi-Fi screenshot shows the access point password and QR code: blur
+  them before committing.
+- **PDF:** `tools/build_manual.sh` makes `docs/manual.pdf`. GitHub Actions
+  builds it on every change and attaches it to each firmware release.

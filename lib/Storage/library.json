@@ -1,0 +1,7 @@
+{
+  "name": "Storage",
+  "version": "1.0.0",
+  "frameworks": "arduino",
+  "platforms": "espressif32",
+  "dependencies": [{ "name": "SdFat" }]
+}
