@@ -41,7 +41,7 @@ PCBA/release/*
 /Top+null+*.png
 /Bottom+null+*.png
 
-# Backups and superseded enclosure revisions (rev 20 is current)
+# Backups and superseded enclosure revisions (rev 21 is current, rev 20 kept)
 *.old
 mech/Core2_Panel_Adapter_rev1[0-9]*.step
 mech/core2_adapter1[0-9].py
