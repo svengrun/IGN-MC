@@ -48,3 +48,6 @@ mech/core2_adapter1[0-9].py
 
 # Captured logs (SD card, simulator, bench)
 logs/
+
+# Mechanical: union_step.py's own Python environment
+mech/.venv/

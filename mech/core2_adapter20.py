@@ -124,3 +124,5 @@ if __name__ == '__main__':
     print(f"parts space behind board: {Z_BOARD0-BACK} mm (back wall top {BACK})")
     write('Core2_Panel_Adapter_rev20.step', part, 'Core2 panel adapter rev 20')
     write('Core2_Panel_Adapter_rev20_references.step', refs, 'Core2 panel adapter rev 20 references')
+    from union_step import print_files                  # one fused solid for the slicer: _print.step / .stl
+    print_files('Core2_Panel_Adapter_rev20.step')
