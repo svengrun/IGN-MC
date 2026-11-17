@@ -105,7 +105,7 @@ easy drop-in replacement.
 |---|---|
 | Input | 7–18 V, made for 12 V aircraft systems. **Not for 24/28 V systems.** |
 | Protection | Reverse polarity up to −40 V. Above about 20 V a protection diode conducts and a 1.1 A self-resetting fuse trips. |
-| Battery | None: the Core2's battery is removed for safety. |
+| Battery | None: the Core2's battery is removed for safety and the firmware does not support it. Back-up power can be provided via the USB C port. |
 
 **Automatic power-on:** when external power (aircraft bus or USB) is applied,
 the unit automatically turns on.
