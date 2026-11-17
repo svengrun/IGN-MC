@@ -41,10 +41,12 @@ PCBA/release/*
 /Top+null+*.png
 /Bottom+null+*.png
 
-# Backups and superseded enclosure revisions (rev 21 is current, rev 20 kept)
+# Backups and superseded enclosure revisions (rev 21 is current; older ones stay local only)
 *.old
 mech/Core2_Panel_Adapter_rev1[0-9]*.step
 mech/core2_adapter1[0-9].py
+mech/Core2_Panel_Adapter_rev20*
+mech/core2_adapter20.py
 
 # Captured logs (SD card, simulator, bench)
 logs/

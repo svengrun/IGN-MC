@@ -41,10 +41,11 @@ These files are the ones used for the first production run (JLCPCB, Oct 2026).
 ## Enclosure
 
 The 3D-printable panel adapter that holds the Core2 and this board is in
-`mech/` at the top of the repository: `Core2_Panel_Adapter_rev20.step` to
-print, `..._references.step` with the Core2, board and DA-15 as reference
-bodies only (don't print it), and `core2_adapter20.py` / `stepgen.py`, which
-generate both.
+`mech/` at the top of the repository: `Core2_Panel_Adapter_rev21_print.step`
+/ `.stl` to print (one fused solid), `Core2_Panel_Adapter_rev21.step` with the
+separate bodies, `..._references.step` with the Core2, board and DA-15 as
+reference bodies only (don't print it), and `core2_adapter21.py` /
+`stepgen.py` / `union_step.py`, which generate them.
 
 ## Ordering (JLCPCB)
 

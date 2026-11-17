@@ -8,7 +8,7 @@ merges the coplanar faces at the seams, checks the result and writes
 
 Needs build123d, in its own environment (git-ignored):
   python3 -m venv mech/.venv && mech/.venv/bin/pip install build123d
-  mech/.venv/bin/python mech/union_step.py mech/Core2_Panel_Adapter_rev20.step
+  mech/.venv/bin/python mech/union_step.py mech/Core2_Panel_Adapter_rev21.step
 The generators call it at the end (print_files() below runs it in that environment).
 --top-fillet R rounds the outer edge of the top face (the frame's outer top edge) by R mm.
 """
