@@ -97,7 +97,7 @@ Other Core2 pins:
 | Above ~20 V | the SMBJ18CA TVS (D1) conducts and F1 (1.1 A polyfuse) trips. **Not for 24/28 V systems.** |
 | Reverse polarity | protected to −40 V (SS34) |
 | Buck output | ~5.3 V. It reaches the M-Bus 5 V pin through a Schottky diode, about 4.9 V there. |
-| Board logic | runs from the Core2 3.3 V rail, so it keeps working on the Core2 battery |
+| Board logic | runs from the Core2 3.3 V rail |
 
 ## Known issues
 
