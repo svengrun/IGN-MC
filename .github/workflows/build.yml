@@ -36,14 +36,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
       - name: Cache PlatformIO
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.platformio
@@ -80,7 +80,7 @@ jobs:
           echo "file=$f" >> "$GITHUB_OUTPUT"
           echo "name=$(basename "$f" .m5fw)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.fw.outputs.name }}
           path: ${{ steps.fw.outputs.file }}
@@ -89,7 +89,7 @@ jobs:
   manual:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install pandoc
         run: sudo apt-get update -q && sudo apt-get install -y -q pandoc
@@ -101,7 +101,7 @@ jobs:
       - name: Build the manual
         run: tools/build_manual.sh dist/IGN-MC-manual.pdf
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: IGN-MC-manual
           path: dist/IGN-MC-manual.pdf
@@ -114,7 +114,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
