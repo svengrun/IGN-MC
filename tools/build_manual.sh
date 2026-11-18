@@ -2,12 +2,15 @@
 # SPDX-FileCopyrightText: 2026 Sven Gruenitz
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Builds the user manual: docs/manual.md -> HTML (pandoc) -> PDF (headless Chrome).
-#   tools/build_manual.sh [out.pdf]        default docs/manual.pdf
+# Builds a manual: docs/<name>.md -> HTML (pandoc) -> PDF (headless Chrome).
+#   tools/build_manual.sh [out.pdf] [source.md]   default docs/manual.pdf from docs/manual.md
+#   tools/build_manual.sh dist/IGN-MC-assembly.pdf docs/assembly.md
 # Env: PANDOC, CHROME (paths, if not on PATH), IGN_MC_FW_VERSION (shown on the title page).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-out=${1:-docs/manual.pdf}
+src=${2:-docs/manual.md}
+[ -f "$src" ] || { echo "$src not found" >&2; exit 1; }
+out=${1:-${src%.md}.pdf}
 mkdir -p "$(dirname "$out")"
 out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
 pandoc=${PANDOC:-pandoc}
@@ -24,9 +27,11 @@ fi
 date="$(date +%Y-%m-%d)"
 [ -n "${IGN_MC_FW_VERSION:-}" ] && date="For firmware ${IGN_MC_FW_VERSION}"
 
-html=docs/manual.html
-"$pandoc" docs/manual.md --standalone --toc --toc-depth=2 --css manual.css \
-  --metadata date="$date" --metadata pagetitle="IGN-MC User Manual" -o "$html"
+# The HTML goes next to the source so the relative paths to img/ and manual.css work.
+html="${src%.md}.html"
+title="$(sed -n 's/^title: *"\(.*\)"$/\1/p' "$src" | head -1)"
+"$pandoc" "$src" --standalone --toc --toc-depth=2 --css manual.css \
+  --metadata date="$date" --metadata pagetitle="${title:-IGN-MC}" -o "$html"
 rm -f "$out"                     # so an old PDF can't pass the check below
 log="$(mktemp)"
 trap 'rm -f "$log" "$html"' EXIT
@@ -34,4 +39,4 @@ trap 'rm -f "$log" "$html"' EXIT
   --print-to-pdf="$out" "file://$PWD/$html" 2>"$log" || true
 [ -s "$out" ] || { cat "$log" >&2; echo "PDF not written" >&2; exit 1; }
 rm -f "$html"
-echo "Manual: $out"
+echo "$(basename "$src"): $out"

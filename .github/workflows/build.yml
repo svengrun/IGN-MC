@@ -1,7 +1,8 @@
 # Build the firmware and run the host tests on every push and pull request.
 # A tag fw-YYYY-MM-DD-HHMM also publishes a GitHub Release with the .m5fw,
 # and the firmware then reports that version (IGN_MC_FW_VERSION, tools/m5fw.py).
-# The user manual (docs/manual.md) is built as a PDF and attached to the release too.
+# The user manual (docs/manual.md) and the assembly guide (docs/assembly.md) are built
+# as PDFs and attached to the release too.
 name: Build
 
 # Changes only to docs, licenses or hardware files don't start a build. Tags
@@ -72,7 +73,7 @@ jobs:
           ./emag_test
 
       - name: Python scripts compile
-        run: python -m py_compile flasher/flash_m5.py tools/pmag_sim.py tools/tda_bench.py tools/screenshot.py mech/*.py
+        run: python -m py_compile flasher/flash_m5.py tools/pmag_sim.py tools/tda_bench.py tools/screenshot.py tools/asm_drawings.py mech/*.py
 
       - name: Firmware file
         id: fw
@@ -99,13 +100,28 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/fw-')
         run: echo "IGN_MC_FW_VERSION=${GITHUB_REF_NAME#fw-}" >> "$GITHUB_ENV"
 
+      - name: Assembly drawings up to date
+        # docs/img/asm_*.svg must be what tools/asm_drawings.py makes now.
+        run: |
+          mkdir -p /tmp/asm && python3 tools/asm_drawings.py /tmp/asm
+          for f in /tmp/asm/*.svg; do diff -q "$f" "docs/img/$(basename "$f")"; done
+
       - name: Build the manual
         run: tools/build_manual.sh dist/IGN-MC-manual.pdf
+
+      - name: Build the assembly guide
+        run: tools/build_manual.sh dist/IGN-MC-assembly.pdf docs/assembly.md
 
       - uses: actions/upload-artifact@v7
         with:
           name: IGN-MC-manual
           path: dist/IGN-MC-manual.pdf
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: IGN-MC-assembly
+          path: dist/IGN-MC-assembly.pdf
           if-no-files-found: error
 
   release:

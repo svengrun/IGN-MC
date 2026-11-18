@@ -1,6 +1,8 @@
 # Build output
 docs/manual.pdf
 docs/manual.html
+docs/assembly.pdf
+docs/assembly.html
 dist/
 .pio/
 src/FwVersion.h

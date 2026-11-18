@@ -1,5 +1,5 @@
-# Build the user manual PDF when only the manual changes (build.yml skips
-# Markdown-only pushes). The PDF is kept as a run artifact.
+# Build the user manual and assembly guide PDFs when only the docs change
+# (build.yml skips Markdown-only pushes). The PDFs are kept as run artifacts.
 name: Manual
 
 on:
@@ -8,6 +8,7 @@ on:
     paths:
       - "docs/**"
       - "tools/build_manual.sh"
+      - "tools/asm_drawings.py"
       - ".github/workflows/manual.yml"
   workflow_dispatch:
 
@@ -23,11 +24,26 @@ jobs:
       - name: Install pandoc
         run: sudo apt-get update -q && sudo apt-get install -y -q pandoc
 
+      - name: Assembly drawings up to date
+        # docs/img/asm_*.svg must be what tools/asm_drawings.py makes now.
+        run: |
+          mkdir -p /tmp/asm && python3 tools/asm_drawings.py /tmp/asm
+          for f in /tmp/asm/*.svg; do diff -q "$f" "docs/img/$(basename "$f")"; done
+
       - name: Build the manual
         run: tools/build_manual.sh dist/IGN-MC-manual.pdf
+
+      - name: Build the assembly guide
+        run: tools/build_manual.sh dist/IGN-MC-assembly.pdf docs/assembly.md
 
       - uses: actions/upload-artifact@v7
         with:
           name: IGN-MC-manual
           path: dist/IGN-MC-manual.pdf
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: IGN-MC-assembly
+          path: dist/IGN-MC-assembly.pdf
           if-no-files-found: error

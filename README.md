@@ -50,7 +50,8 @@ The enclosure is in [`mech/`](mech/).
 
 How to put it all together (inserts, soldering J1 and J2, fitting the Core2,
 first firmware install, panel mounting) is in the assembly and installation
-guide, [`docs/assembly.md`](docs/assembly.md) (draft).
+guide, [`docs/assembly.md`](docs/assembly.md) (draft); each release also
+has it as a PDF.
 
 ## Getting the firmware
 
