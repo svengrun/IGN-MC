@@ -48,6 +48,10 @@ schematic, EasyEDA source, ordering settings, DA-15 pinout, power limits) is in
 [`PCBA/release/Core2_adapter_PCBA_revA/`](PCBA/release/Core2_adapter_PCBA_revA/).
 The enclosure is in [`mech/`](mech/).
 
+How to put it all together (inserts, soldering J1 and J2, fitting the Core2,
+first firmware install, panel mounting) is in the assembly and installation
+guide, [`docs/assembly.md`](docs/assembly.md) (draft).
+
 ## Getting the firmware
 
 - **Ready-made**: download the `.m5fw` file from the
@@ -110,8 +114,8 @@ lib/                  one library per concern:
   Logging/  Storage/  RS-232 log, SD card, firmware install
   Rs232/  Power/  Brightness/
 tools/                build script, P-Mag simulator, TDA bench test,
-                      screenshots over USB, manual PDF build
-docs/                 user manual (Markdown, drawings, screenshots)
+                      screenshots over USB, manual PDF build, assembly drawings
+docs/                 user manual and assembly guide (Markdown, drawings, screenshots)
 flasher/              USB flasher
 PCBA/release/         adapter board release files
 mech/                 enclosure (STEP files and the scripts that generate them)

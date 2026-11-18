@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 640" width="800" height="640" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="ar-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/></marker><marker id="ar-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f6fb4"/></marker><marker id="ar-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e8b57"/></marker><marker id="ar-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#c7d0da"/><line x1="0" y1="0" x2="0" y2="6" stroke="#8592a0" stroke-width="1.1"/></pattern><pattern id="knurl" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><rect width="5" height="5" fill="#d6a929"/><line x1="0" y1="0" x2="0" y2="5" stroke="#8a6a10" stroke-width="1"/></pattern></defs>
+<rect width="800" height="640" fill="#ffffff"/>
+<text x="400.0" y="28.0" font-size="17" text-anchor="middle" font-weight="bold" fill="#222" ><tspan x="400.0" dy="0.0">Step 3: Fit the DA-15 (J1) using the frame as the jig</tspan></text>
+<text x="400.0" y="48.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#555" ><tspan x="400.0" dy="0.0">Side view, frame cut through the middle. Solder only after the board sits flat and the jackposts are in.</tspan></text>
+<rect x="148.8" y="417.2" width="302.4" height="40.8" rx="0.0" fill="#eef1f4" stroke="none" stroke-width="0" />
+<rect x="180.3" y="458.0" width="239.4" height="12.0" rx="0.0" fill="#eef1f4" stroke="none" stroke-width="0" />
+<rect x="420.0" y="426.8" width="31.2" height="31.2" rx="0.0" fill="#d3dae2" stroke="#8592a0" stroke-width="1" />
+<rect x="148.8" y="426.8" width="31.2" height="31.2" rx="0.0" fill="#d3dae2" stroke="#8592a0" stroke-width="1" />
+<polygon points="486.0,470.0 409.9,470.0 409.9,465.2 415.0,465.2 415.0,462.8 419.7,462.8 419.7,458.0 451.2,458.0 451.2,417.2 486.0,417.2" fill="url(#hatch)" stroke="#4d5966" stroke-width="1.3" stroke-linejoin="round" />
+<polygon points="390.1,470.0 377.7,470.0 377.7,462.8 385.0,462.8 385.0,465.2 390.1,465.2" fill="url(#hatch)" stroke="#4d5966" stroke-width="1.3" stroke-linejoin="round" />
+<polygon points="114.0,470.0 190.1,470.0 190.1,465.2 185.0,465.2 185.0,462.8 180.3,462.8 180.3,458.0 148.8,458.0 148.8,417.2 114.0,417.2" fill="url(#hatch)" stroke="#4d5966" stroke-width="1.3" stroke-linejoin="round" />
+<polygon points="209.9,470.0 222.3,470.0 222.3,462.8 215.0,462.8 215.0,465.2 209.9,465.2" fill="url(#hatch)" stroke="#4d5966" stroke-width="1.3" stroke-linejoin="round" />
+<text x="106.0" y="447.6" font-size="13" text-anchor="end" font-weight="bold" fill="#222" ><tspan x="106.0" dy="0.0">Frame</tspan></text>
+<text x="106.0" y="463.6" font-size="11" text-anchor="end" font-weight="normal" fill="#555" ><tspan x="106.0" dy="0.0">(lying on its back)</tspan></text>
+<text x="435.6" y="420.8" font-size="10" text-anchor="middle" font-weight="normal" fill="#555" ><tspan x="435.6" dy="0.0">support</tspan></text>
+<rect x="226.2" y="360.8" width="147.6" height="43.2" rx="0.0" fill="#bcc3ca" stroke="#59616a" stroke-width="1.3" />
+<rect x="182.6" y="354.8" width="234.9" height="6.0" rx="0.0" fill="#bcc3ca" stroke="#59616a" stroke-width="1.3" />
+<rect x="385.7" y="339.8" width="28.6" height="15.0" rx="0.0" fill="#a7afb7" stroke="#59616a" stroke-width="1.1" />
+<rect x="185.8" y="339.8" width="28.6" height="15.0" rx="0.0" fill="#a7afb7" stroke="#59616a" stroke-width="1.1" />
+<rect x="216.9" y="324.8" width="166.2" height="30.0" rx="0.0" fill="#2a2a2a" stroke="#000" stroke-width="1.2" />
+<rect x="239.8" y="302.0" width="4.0" height="22.8" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.6" />
+<rect x="256.4" y="302.0" width="4.0" height="22.8" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.6" />
+<rect x="273.1" y="302.0" width="4.0" height="22.8" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.6" />
+<rect x="289.7" y="302.0" width="4.0" height="22.8" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.6" />
+<rect x="306.3" y="302.0" width="4.0" height="22.8" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.6" />
+<rect x="322.9" y="302.0" width="4.0" height="22.8" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.6" />
+<rect x="339.6" y="302.0" width="4.0" height="22.8" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.6" />
+<rect x="356.2" y="302.0" width="4.0" height="22.8" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.6" />
+<text x="174.4" y="354.0" font-size="13" text-anchor="end" font-weight="bold" fill="#222" ><tspan x="174.4" dy="0.0">DA-15 (J1)</tspan></text>
+<text x="174.4" y="370.0" font-size="11" text-anchor="end" font-weight="normal" fill="#555" ><tspan x="174.4" dy="0.0">shell down, pins up</tspan></text>
+<rect x="150.0" y="249.2" width="300.0" height="9.6" rx="0.0" fill="#2f7d4a" stroke="#1c4f2e" stroke-width="1.3" />
+<rect x="210.3" y="258.8" width="53.4" height="21.6" rx="0.0" fill="#fbfbf7" stroke="#888" stroke-width="1.2" />
+<rect x="216.3" y="276.4" width="3.0" height="5.0" rx="0.0" fill="#bbb" stroke="#777" stroke-width="0.6" />
+<rect x="231.5" y="276.4" width="3.0" height="5.0" rx="0.0" fill="#bbb" stroke="#777" stroke-width="0.6" />
+<rect x="246.8" y="276.4" width="3.0" height="5.0" rx="0.0" fill="#bbb" stroke="#777" stroke-width="0.6" />
+<rect x="336.3" y="258.8" width="53.4" height="21.6" rx="0.0" fill="#fbfbf7" stroke="#888" stroke-width="1.2" />
+<rect x="342.3" y="276.4" width="3.0" height="5.0" rx="0.0" fill="#bbb" stroke="#777" stroke-width="0.6" />
+<rect x="357.5" y="276.4" width="3.0" height="5.0" rx="0.0" fill="#bbb" stroke="#777" stroke-width="0.6" />
+<rect x="372.8" y="276.4" width="3.0" height="5.0" rx="0.0" fill="#bbb" stroke="#777" stroke-width="0.6" />
+<rect x="185.7" y="234.2" width="228.6" height="15.0" rx="0.0" fill="#2a2a2a" stroke="#000" stroke-width="1" />
+<rect x="191.8" y="199.2" width="3.0" height="68.3" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.5" />
+<rect x="207.1" y="199.2" width="3.0" height="68.3" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.5" />
+<rect x="222.3" y="199.2" width="3.0" height="68.3" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.5" />
+<rect x="237.5" y="199.2" width="3.0" height="68.3" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.5" />
+<rect x="252.8" y="199.2" width="3.0" height="68.3" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.5" />
+<rect x="268.0" y="199.2" width="3.0" height="68.3" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.5" />
+<rect x="283.3" y="199.2" width="3.0" height="68.3" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.5" />
+<rect x="298.5" y="199.2" width="3.0" height="68.3" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.5" />
+<rect x="313.7" y="199.2" width="3.0" height="68.3" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.5" />
+<rect x="329.0" y="199.2" width="3.0" height="68.3" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.5" />
+<rect x="344.2" y="199.2" width="3.0" height="68.3" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.5" />
+<rect x="359.5" y="199.2" width="3.0" height="68.3" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.5" />
+<rect x="374.7" y="199.2" width="3.0" height="68.3" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.5" />
+<rect x="389.9" y="199.2" width="3.0" height="68.3" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.5" />
+<rect x="405.2" y="199.2" width="3.0" height="68.3" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.5" />
+<text x="142.0" y="258.0" font-size="13" text-anchor="end" font-weight="bold" fill="#222" ><tspan x="142.0" dy="0.0">Board (PCBA)</tspan></text>
+<text x="142.0" y="274.0" font-size="11" text-anchor="end" font-weight="normal" fill="#c0392b" ><tspan x="142.0" dy="0.0">optocouplers</tspan><tspan x="142.0" dy="14.3">(2 large white parts)</tspan><tspan x="142.0" dy="14.3">face DOWN</tspan></text>
+<text x="300.0" y="191.2" font-size="11" text-anchor="middle" font-weight="normal" fill="#555" ><tspan x="300.0" dy="0.0">M-Bus header from step 2 (on top)</tspan></text>
+<rect x="383.5" y="548.0" width="33.0" height="28.8" rx="0.0" fill="#a7afb7" stroke="#59616a" stroke-width="1.2" />
+<rect x="391.4" y="519.8" width="17.0" height="28.2" rx="0.0" fill="#bcc3ca" stroke="#59616a" stroke-width="1" />
+<line x1="391.4" y1="522.8" x2="408.5" y2="520.8" stroke="#59616a" stroke-width="0.7" stroke-linecap="round" />
+<line x1="391.4" y1="527.8" x2="408.5" y2="525.8" stroke="#59616a" stroke-width="0.7" stroke-linecap="round" />
+<line x1="391.4" y1="532.8" x2="408.5" y2="530.8" stroke="#59616a" stroke-width="0.7" stroke-linecap="round" />
+<line x1="391.4" y1="537.8" x2="408.5" y2="535.8" stroke="#59616a" stroke-width="0.7" stroke-linecap="round" />
+<line x1="391.4" y1="542.8" x2="408.5" y2="540.8" stroke="#59616a" stroke-width="0.7" stroke-linecap="round" />
+<line x1="400.0" y1="515.8" x2="400.0" y2="339.8" stroke="#1f6fb4" stroke-width="1" stroke-linecap="round" stroke-dasharray="6 4" />
+<rect x="183.5" y="548.0" width="33.0" height="28.8" rx="0.0" fill="#a7afb7" stroke="#59616a" stroke-width="1.2" />
+<rect x="191.5" y="519.8" width="17.0" height="28.2" rx="0.0" fill="#bcc3ca" stroke="#59616a" stroke-width="1" />
+<line x1="191.5" y1="522.8" x2="208.6" y2="520.8" stroke="#59616a" stroke-width="0.7" stroke-linecap="round" />
+<line x1="191.5" y1="527.8" x2="208.6" y2="525.8" stroke="#59616a" stroke-width="0.7" stroke-linecap="round" />
+<line x1="191.5" y1="532.8" x2="208.6" y2="530.8" stroke="#59616a" stroke-width="0.7" stroke-linecap="round" />
+<line x1="191.5" y1="537.8" x2="208.6" y2="535.8" stroke="#59616a" stroke-width="0.7" stroke-linecap="round" />
+<line x1="191.5" y1="542.8" x2="208.6" y2="540.8" stroke="#59616a" stroke-width="0.7" stroke-linecap="round" />
+<line x1="200.0" y1="515.8" x2="200.0" y2="339.8" stroke="#1f6fb4" stroke-width="1" stroke-linecap="round" stroke-dasharray="6 4" />
+<text x="300.0" y="594.8" font-size="12" text-anchor="middle" font-weight="bold" fill="#222" ><tspan x="300.0" dy="0.0">4-40 jackposts (2×), screwed in from the back</tspan></text>
+<line x1="468.0" y1="260.0" x2="468.0" y2="296.0" stroke="#333" stroke-width="2" stroke-linecap="round" marker-end="url(#ar-dark)" />
+<line x1="468.0" y1="365.0" x2="468.0" y2="407.0" stroke="#333" stroke-width="2" stroke-linecap="round" marker-end="url(#ar-dark)" />
+<line x1="433.0" y1="566.0" x2="433.0" y2="479.0" stroke="#333" stroke-width="2" stroke-linecap="round" marker-end="url(#ar-dark)" />
+<line x1="167.0" y1="566.0" x2="167.0" y2="479.0" stroke="#333" stroke-width="2" stroke-linecap="round" marker-end="url(#ar-dark)" />
+<circle cx="389.8" cy="380.0" r="11.0" fill="#1f6fb4" stroke="none" stroke-width="0" />
+<text x="389.8" y="384.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#fff" ><tspan x="389.8" dy="0.0">1</tspan></text>
+<circle cx="466.0" cy="254.0" r="11.0" fill="#1f6fb4" stroke="none" stroke-width="0" />
+<text x="466.0" y="258.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#fff" ><tspan x="466.0" dy="0.0">2</tspan></text>
+<circle cx="502.0" cy="426.8" r="11.0" fill="#1f6fb4" stroke="none" stroke-width="0" />
+<text x="502.0" y="431.3" font-size="13" text-anchor="middle" font-weight="bold" fill="#fff" ><tspan x="502.0" dy="0.0">3</tspan></text>
+<circle cx="167.5" cy="562.4" r="11.0" fill="#1f6fb4" stroke="none" stroke-width="0" />
+<text x="167.5" y="566.9" font-size="13" text-anchor="middle" font-weight="bold" fill="#fff" ><tspan x="167.5" dy="0.0">4</tspan></text>
+<circle cx="200.9" cy="314.0" r="11.0" fill="#1f6fb4" stroke="none" stroke-width="0" />
+<text x="200.9" y="318.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#fff" ><tspan x="200.9" dy="0.0">5</tspan></text>
+<circle cx="559.0" cy="93.0" r="11.0" fill="#1f6fb4" stroke="none" stroke-width="0" />
+<text x="559.0" y="97.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#fff" ><tspan x="559.0" dy="0.0">1</tspan></text>
+<text x="578.0" y="97.0" font-size="12" text-anchor="start" font-weight="normal" fill="#222" ><tspan x="578.0" dy="0.0">DA-15 into the frame from the open</tspan><tspan x="578.0" dy="15.5">side: the shell goes through the</tspan><tspan x="578.0" dy="15.5">D-shaped window and the flange lies</tspan><tspan x="578.0" dy="15.5">in its pocket. It fits one way round</tspan><tspan x="578.0" dy="15.5">only (see below). Never force it.</tspan></text>
+<circle cx="559.0" cy="183.5" r="11.0" fill="#1f6fb4" stroke="none" stroke-width="0" />
+<text x="559.0" y="188.0" font-size="13" text-anchor="middle" font-weight="bold" fill="#fff" ><tspan x="559.0" dy="0.0">2</tspan></text>
+<text x="578.0" y="187.5" font-size="12" text-anchor="start" font-weight="normal" fill="#222" ><tspan x="578.0" dy="0.0">Board on top, optocouplers (two</tspan><tspan x="578.0" dy="15.5">large white parts) facing down. The</tspan><tspan x="578.0" dy="15.5">DA-15 pins come up through the</tspan><tspan x="578.0" dy="15.5">board.</tspan></text>
+<circle cx="559.0" cy="258.5" r="11.0" fill="#1f6fb4" stroke="none" stroke-width="0" />
+<text x="559.0" y="263.0" font-size="13" text-anchor="middle" font-weight="bold" fill="#fff" ><tspan x="559.0" dy="0.0">3</tspan></text>
+<text x="578.0" y="262.5" font-size="12" text-anchor="start" font-weight="normal" fill="#222" ><tspan x="578.0" dy="0.0">Press the board down. It must lie</tspan><tspan x="578.0" dy="15.5">flat on the four supports and on the</tspan><tspan x="578.0" dy="15.5">DA-15: no gap at any corner.</tspan></text>
+<circle cx="559.0" cy="318.0" r="11.0" fill="#1f6fb4" stroke="none" stroke-width="0" />
+<text x="559.0" y="322.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#fff" ><tspan x="559.0" dy="0.0">4</tspan></text>
+<text x="578.0" y="322.0" font-size="12" text-anchor="start" font-weight="normal" fill="#222" ><tspan x="578.0" dy="0.0">Screw the two 4-40 jackposts in from</tspan><tspan x="578.0" dy="15.5">the back, through the frame into the</tspan><tspan x="578.0" dy="15.5">DA-15. Snug only: they clamp the</tspan><tspan x="578.0" dy="15.5">connector square to the frame.</tspan></text>
+<circle cx="559.0" cy="393.0" r="11.0" fill="#1f6fb4" stroke="none" stroke-width="0" />
+<text x="559.0" y="397.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#fff" ><tspan x="559.0" dy="0.0">5</tspan></text>
+<text x="578.0" y="397.0" font-size="12" text-anchor="start" font-weight="normal" fill="#222" ><tspan x="578.0" dy="0.0">Solder all 15 DA-15 pins from the</tspan><tspan x="578.0" dy="15.5">top.</tspan></text>
+<text x="672.0" y="470.5" font-size="12" text-anchor="middle" font-weight="bold" fill="#222" ><tspan x="672.0" dy="0.0">Frame from the open side</tspan></text>
+<rect x="594.5" y="482.5" width="155.0" height="155.0" rx="10.0" fill="#dfe4ea" stroke="#4d5966" stroke-width="1.2" />
+<polygon points="614.3,623.0 729.7,623.0 735.0,617.7 735.0,502.3 729.7,497.0 614.3,497.0 609.0,502.3 609.0,617.7" fill="#eef1f4" stroke="#4d5966" stroke-width="1" stroke-linejoin="round" />
+<rect x="655.4" y="510.1" width="33.2" height="99.8" rx="2.0" fill="#d8dee5" stroke="#4d5966" stroke-width="0.8" />
+<polygon points="658.5,525.8 685.5,529.5 685.5,590.5 658.5,594.2" fill="#fff" stroke="#4d5966" stroke-width="1.2" stroke-linejoin="round" />
+<circle cx="672.0" cy="518.4" r="4.1" fill="#fff" stroke="#4d5966" stroke-width="0.8" />
+<circle cx="672.0" cy="601.6" r="4.1" fill="#fff" stroke="#4d5966" stroke-width="0.8" />
+<line x1="624.0" y1="560.0" x2="656.5" y2="560.0" stroke="#c0392b" stroke-width="1.8" stroke-linecap="round" marker-end="url(#ar-red)" />
+<text x="622.0" y="556.0" font-size="11" text-anchor="end" font-weight="bold" fill="#c0392b" ><tspan x="622.0" dy="0.0">wide side</tspan><tspan x="622.0" dy="14.3">of the D</tspan></text>
+</svg>

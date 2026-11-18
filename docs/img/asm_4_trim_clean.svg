@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 330" width="720" height="330" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="ar-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/></marker><marker id="ar-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f6fb4"/></marker><marker id="ar-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e8b57"/></marker><marker id="ar-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#c7d0da"/><line x1="0" y1="0" x2="0" y2="6" stroke="#8592a0" stroke-width="1.1"/></pattern><pattern id="knurl" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><rect width="5" height="5" fill="#d6a929"/><line x1="0" y1="0" x2="0" y2="5" stroke="#8a6a10" stroke-width="1"/></pattern></defs>
+<rect width="720" height="330" fill="#ffffff"/>
+<text x="360.0" y="28.0" font-size="17" text-anchor="middle" font-weight="bold" fill="#222" ><tspan x="360.0" dy="0.0">Step 4: Trim the DA-15 pins, clean the board</tspan></text>
+<text x="360.0" y="48.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#555" ><tspan x="360.0" dy="0.0">The Core2 sits directly on this side of the board, so the pins must be short.</tspan></text>
+<rect x="30.0" y="210.0" width="220.0" height="35.2" rx="0.0" fill="#2f7d4a" stroke="#1c4f2e" stroke-width="1.2" />
+<rect x="71.4" y="144.0" width="15.4" height="131.2" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.8" />
+<path d="M54.9,210.0 Q70.3,204.5 71.4,195.7 L86.8,195.7 Q87.9,204.5 103.3,210.0 Z" fill="#c9ced3" stroke="#7d858c" stroke-width="1" stroke-linejoin="round" />
+<rect x="132.3" y="144.0" width="15.4" height="131.2" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.8" />
+<path d="M115.8,210.0 Q131.2,204.5 132.3,195.7 L147.7,195.7 Q148.8,204.5 164.2,210.0 Z" fill="#c9ced3" stroke="#7d858c" stroke-width="1" stroke-linejoin="round" />
+<rect x="193.2" y="144.0" width="15.4" height="131.2" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.8" />
+<path d="M176.7,210.0 Q192.1,204.5 193.2,195.7 L208.6,195.7 Q209.7,204.5 225.1,210.0 Z" fill="#c9ced3" stroke="#7d858c" stroke-width="1" stroke-linejoin="round" />
+<rect x="70.0" y="245.2" width="140.0" height="30.0" rx="0.0" fill="#2a2a2a" stroke="#000" stroke-width="1" />
+<line x1="36.0" y1="191.3" x2="244.0" y2="191.3" stroke="#c0392b" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="6 4" />
+<text x="140.0" y="130.8" font-size="13" text-anchor="middle" font-weight="bold" fill="#c0392b" ><tspan x="140.0" dy="0.0">cut here</tspan></text>
+<text x="140.0" y="290.0" font-size="13" text-anchor="middle" font-weight="bold" fill="#222" ><tspan x="140.0" dy="0.0">Before</tspan></text>
+<text x="246.0" y="89.0" font-size="11" text-anchor="end" font-weight="normal" fill="#555" ><tspan x="246.0" dy="0.0">Core2 side up</tspan></text>
+<rect x="290.0" y="210.0" width="220.0" height="35.2" rx="0.0" fill="#2f7d4a" stroke="#1c4f2e" stroke-width="1.2" />
+<rect x="331.4" y="192.4" width="15.4" height="82.8" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.8" />
+<path d="M314.9,210.0 Q330.3,204.5 331.4,195.7 L346.8,195.7 Q347.9,204.5 363.3,210.0 Z" fill="#c9ced3" stroke="#7d858c" stroke-width="1" stroke-linejoin="round" />
+<rect x="392.3" y="192.4" width="15.4" height="82.8" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.8" />
+<path d="M375.8,210.0 Q391.2,204.5 392.3,195.7 L407.7,195.7 Q408.8,204.5 424.2,210.0 Z" fill="#c9ced3" stroke="#7d858c" stroke-width="1" stroke-linejoin="round" />
+<rect x="453.2" y="192.4" width="15.4" height="82.8" rx="0.0" fill="#d9b23a" stroke="#8a6a10" stroke-width="0.8" />
+<path d="M436.7,210.0 Q452.1,204.5 453.2,195.7 L468.6,195.7 Q469.7,204.5 485.1,210.0 Z" fill="#c9ced3" stroke="#7d858c" stroke-width="1" stroke-linejoin="round" />
+<rect x="330.0" y="245.2" width="140.0" height="30.0" rx="0.0" fill="#2a2a2a" stroke="#000" stroke-width="1" />
+<line x1="482.9" y1="210.0" x2="482.9" y2="192.4" stroke="#333" stroke-width="1.2" stroke-linecap="round" marker-end="url(#ar-dark)" marker-start="url(#ar-dark)" />
+<text x="488.9" y="206.0" font-size="13" text-anchor="start" font-weight="bold" fill="#222" ><tspan x="488.9" dy="0.0">≤ 1 mm</tspan></text>
+<circle cx="308.0" cy="110.0" r="11.0" fill="#2e8b57" stroke="none" stroke-width="0" />
+<path d="M303.1,110.0 L306.9,114.2 L313.5,105.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" />
+<text x="400.0" y="290.0" font-size="13" text-anchor="middle" font-weight="bold" fill="#222" ><tspan x="400.0" dy="0.0">After: short and smooth</tspan></text>
+<text x="506.0" y="89.0" font-size="11" text-anchor="end" font-weight="normal" fill="#555" ><tspan x="506.0" dy="0.0">Core2 side up</tspan></text>
+<line x1="520.0" y1="80.0" x2="520.0" y2="300.0" stroke="#ddd" stroke-width="1" stroke-linecap="round" />
+<rect x="578.0" y="120.0" width="44.0" height="80.0" rx="6.0" fill="#e8eef7" stroke="#5b7aa6" stroke-width="1.5" />
+<rect x="588.0" y="106.0" width="24.0" height="14.0" rx="2.0" fill="#5b7aa6" stroke="#3c5a85" stroke-width="1" />
+<text x="600.0" y="164.0" font-size="14" text-anchor="middle" font-weight="bold" fill="#3c5a85" ><tspan x="600.0" dy="0.0">IPA</tspan></text>
+<path d="M640,190 L692,138" fill="none" stroke="#8b5a2b" stroke-width="6" stroke-linejoin="round" />
+<rect x="626.0" y="184.0" width="18.0" height="22.0" rx="0.0" fill="#f3d9a4" stroke="#a8844a" stroke-width="1" transform="rotate(45 635 195)"/>
+<text x="610.0" y="246.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#222" ><tspan x="610.0" dy="0.0">Brush off the flux on both</tspan><tspan x="610.0" dy="16.0">sides with isopropyl alcohol.</tspan><tspan x="610.0" dy="16.0">Let the board dry completely.</tspan></text>
+</svg>
