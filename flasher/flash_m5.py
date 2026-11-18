@@ -4,11 +4,13 @@
 """Flash firmware to M5Stack Core2s over USB serial and check the version it runs.
 
   python3 flash_m5.py ../firmware/ign-mc-2026-11-11-1051.m5fw
+  python3 flash_m5.py                     the one .m5fw next to this script (release zip)
   python3 flash_m5.py FILE --port /dev/cu.usbserial-5C9A0574631
   python3 flash_m5.py FILE --all          every Core2 attached, one after another
   python3 flash_m5.py --list              attached Core2s and the firmware they run
 
-FILE is a .m5fw (same as firmware.bin) from the firmware/ folder.
+FILE is a .m5fw (same as firmware.bin) from the firmware/ folder. Without FILE, the
+.m5fw next to this script is used if there is exactly one (as in the release zip).
 Writes, like PlatformIO: bootloader 0x1000, partition table 0x8000, OTA selector
 0xe000 (boot_app0, so the Core2 boots this app even after an SD / web update put
 it on the other slot) and the app at 0x10000. The three boot files are in boot/.
@@ -228,7 +230,12 @@ def main():
             print("%s  %s" % (p, v if v else "unknown (%s)" % how))
         return
     if not a.firmware:
-        ap.error("give the firmware file")
+        here = sorted(f for f in os.listdir(HERE) if f.endswith(".m5fw"))
+        if len(here) != 1:
+            ap.error("give the firmware file" +
+                     (" (several .m5fw next to this script: %s)" % ", ".join(here) if here else ""))
+        a.firmware = os.path.join(HERE, here[0])
+        print("Using %s (next to this script)" % here[0])
 
     image = os.path.abspath(a.firmware)
     if not os.path.isfile(image):

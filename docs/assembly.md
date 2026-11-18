@@ -221,12 +221,14 @@ A new Core2 doesn't have the IGN-MC firmware yet. The first install has to
 be done over USB from a computer; later updates can come from the SD card or
 the web page.
 
-1. Download the latest `ign-mc-<version>.m5fw` from the repository's GitHub
-   Releases page.
+1. Download `IGN-MC-flasher-<version>.zip` from the latest release on the
+   repository's GitHub Releases page and unzip it. It holds the flasher and
+   that release's firmware.
 2. Connect the Core2 to the computer with a USB-C cable (no aircraft power).
-3. Flash it with the flasher from the repository (see `flasher/README.md`):
-   `python3 flasher/flash_m5.py ign-mc-<version>.m5fw`. It must end with
-   **OK**: the Core2 then runs the version in the file.
+3. In the unzipped folder, run `python3 flash_m5.py` (Windows:
+   `py flash_m5.py`). The first run sets up what it needs (internet, about a
+   minute). It must end with **OK**: the Core2 then runs the version in the
+   zip. Python and USB drivers: see the README in the folder.
 4. Check the unit on USB power: it starts, shows "Checking tach..." and
    then the Config page.
 

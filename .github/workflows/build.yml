@@ -1,6 +1,7 @@
 # Build the firmware and run the host tests on every push and pull request.
-# A tag fw-YYYY-MM-DD-HHMM also publishes a GitHub Release with the .m5fw,
-# and the firmware then reports that version (IGN_MC_FW_VERSION, tools/m5fw.py).
+# A tag fw-YYYY-MM-DD-HHMM also publishes a GitHub Release with the .m5fw and a
+# flasher zip (flasher/ plus that .m5fw, for the first install over USB), and the
+# firmware then reports that version (IGN_MC_FW_VERSION, tools/m5fw.py).
 # The user manual (docs/manual.md) and the assembly guide (docs/assembly.md) are built
 # as PDFs and attached to the release too.
 name: Build
@@ -82,10 +83,31 @@ jobs:
           echo "file=$f" >> "$GITHUB_OUTPUT"
           echo "name=$(basename "$f" .m5fw)" >> "$GITHUB_OUTPUT"
 
+      - name: Flasher zip
+        # IGN-MC-flasher-<version>/: flash_m5.py, README.md, boot/ and the .m5fw.
+        # Run without arguments, flash_m5.py flashes the .m5fw next to it.
+        id: zip
+        run: |
+          d="IGN-MC-flasher-${{ steps.fw.outputs.name }}"
+          d="${d/flasher-ign-mc-/flasher-}"
+          mkdir -p "zip/$d/boot"
+          cp flasher/flash_m5.py flasher/README.md "zip/$d/"
+          cp flasher/boot/*.bin "zip/$d/boot/"
+          cp "${{ steps.fw.outputs.file }}" "zip/$d/"
+          (cd zip && zip -qr "$d.zip" "$d")
+          echo "file=zip/$d.zip" >> "$GITHUB_OUTPUT"
+          echo "name=$d" >> "$GITHUB_OUTPUT"
+
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.fw.outputs.name }}
           path: ${{ steps.fw.outputs.file }}
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.zip.outputs.name }}
+          path: ${{ steps.zip.outputs.file }}
           if-no-files-found: error
 
   manual:
@@ -140,7 +162,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/*.m5fw dist/*.pdf \
+          gh release create "$GITHUB_REF_NAME" dist/*.m5fw dist/*.zip dist/*.pdf \
             --repo "$GITHUB_REPOSITORY" \
             --title "IGN-MC firmware ${GITHUB_REF_NAME#fw-}" \
             --generate-notes

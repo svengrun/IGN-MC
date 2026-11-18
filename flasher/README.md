@@ -11,6 +11,16 @@ python3 flash_m5.py ../firmware/ign-mc-2026-11-11-1051.m5fw
 Firmware files: your own builds in `firmware/`, or a release from the
 repository's GitHub Releases page.
 
+**Release zip:** each release also has `IGN-MC-flasher-<version>.zip`: this
+folder with that release's `.m5fw` already in it. Unzip it, connect the Core2
+over USB and run, inside the unzipped folder:
+
+```
+python3 flash_m5.py
+```
+
+Without a file name the script flashes the one `.m5fw` next to it.
+
 - One Core2 attached: it is flashed. Several: you pick one, or `a` for all.
 - `--port /dev/cu.usbserial-...` flashes that port, `--all` flashes every Core2.
 - `--list` shows the attached Core2s and the firmware they run.

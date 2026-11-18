@@ -71,7 +71,9 @@ has it as a PDF.
 
 - **USB**: the flasher writes a `.m5fw` to every attached Core2 and checks the
   version it runs afterwards. It sets up its own Python dependencies on the
-  first run. See [`flasher/README.md`](flasher/README.md).
+  first run. See [`flasher/README.md`](flasher/README.md). Easiest for a new
+  Core2: download `IGN-MC-flasher-<version>.zip` from the release, unzip it and
+  run `python3 flash_m5.py` in that folder; it flashes the firmware in the zip.
 
   ```
   cd flasher
