@@ -27,6 +27,7 @@ import argparse
 import importlib.util
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -75,11 +76,16 @@ def ensure_dependencies():
         sys.exit("Python 3.7 or newer needed (this is %d.%d)" % sys.version_info[:2])
     print("First run: setting up %s with esptool and pyserial (needs internet, about a minute)..."
           % os.path.relpath(VENV), flush=True)
+    # PyYAML (an esptool dependency) is built from source on a Python too new for its
+    # wheels, and its optional C part then needs a C compiler (on Windows: Visual C++).
+    # esptool works with the pure-Python PyYAML, so skip the C part.
+    env = dict(os.environ, PYYAML_FORCE_LIBYAML="0")
     try:
         subprocess.check_call([sys.executable, "-m", "venv", VENV])
         subprocess.check_call([_venv_python(), "-m", "pip", "install", "--disable-pip-version-check",
-                               "-q", *REQUIREMENTS])
+                               "-q", *REQUIREMENTS], env=env)
     except (subprocess.CalledProcessError, OSError) as e:
+        shutil.rmtree(VENV, ignore_errors=True)    # so the next run sets it up again
         sys.exit("Setup failed (%s). Check the internet connection and run again. On Linux the "
                  "venv module may need installing first (Debian/Ubuntu: sudo apt install "
                  "python3-venv)." % e)
