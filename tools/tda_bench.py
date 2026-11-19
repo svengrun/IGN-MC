@@ -315,6 +315,7 @@ class Bench:
         """Missing pulses on ch. The other channel steers the reading to 0, then +-5 deg."""
         g = self.gen
         other = self.left if ch == self.right else self.right
+        hz = g.freq(ch)
         g.cmd(f":SOUR{ch}:BURS:MODE TRIG")
         g.cmd(f":SOUR{ch}:BURS:NCYC {cycles}")
         g.cmd(f":SOUR{ch}:BURS:INT:PER {(cycles + gaps) * period:.9f}")
@@ -331,6 +332,7 @@ class Bench:
                             f"{off:+g} deg: read {'none' if m is None else format(m, '+.2f')}"
                             f", state {rec['state'] if rec else '?'}")
         g.cmd(f":SOUR{ch}:BURS:STAT OFF")
+        g.set_freq(ch, hz)      # after burst off the channel stays silent until its frequency is set again
         self.log.collect(3)
 
     def jitter(self, func, fm, devs):
