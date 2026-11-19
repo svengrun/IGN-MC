@@ -6,16 +6,14 @@
 </defs>
 <rect width="640" height="380" fill="#ffffff"/>
 <text x="320" y="28" text-anchor="middle" font-size="17" font-weight="bold" fill="#222">Wiring overview</text>
-<text x="320" y="48" text-anchor="middle" font-size="12" fill="#555">Numbers are DA-15 pins on IGN-MC. Arrows show the signal direction.</text>
+<text x="320" y="48" text-anchor="middle" font-size="12" fill="#555">(Numbers) are DA-15 pins on IGN-MC, "pin" numbers are P-Mag pins. Arrows show the signal direction.</text>
 
 <!-- aircraft power -->
 <rect x="250" y="66" width="140" height="44" rx="6" fill="#fbeaea" stroke="#c0392b" stroke-width="1.5"/>
 <text x="320" y="85" text-anchor="middle" font-size="13" font-weight="bold" fill="#c0392b">Aircraft bus</text>
-<text x="320" y="101" text-anchor="middle" font-size="11" fill="#333">12 V system, fused</text>
-<line x1="300" y1="110" x2="300" y2="166" stroke="#c0392b" stroke-width="2" marker-end="url(#ar)"/>
-<text x="294" y="142" text-anchor="end" font-size="12" fill="#c0392b">+12 V  (5)</text>
-<line x1="340" y1="110" x2="340" y2="166" stroke="#333" stroke-width="2"/>
-<text x="346" y="142" font-size="12" fill="#333">(13)  Ground</text>
+<text x="320" y="101" text-anchor="middle" font-size="11" fill="#333">12 V, 1 A fuse or breaker</text>
+<line x1="320" y1="110" x2="320" y2="166" stroke="#c0392b" stroke-width="2" marker-end="url(#ar)"/>
+<text x="328" y="142" font-size="12" fill="#c0392b">+12 V  (5)</text>
 
 <!-- IGN-MC -->
 <rect x="230" y="168" width="180" height="120" rx="8" fill="#eef2f6" stroke="#333" stroke-width="2"/>
@@ -25,8 +23,10 @@
 
 <!-- left P-Mag -->
 <rect x="20" y="168" width="130" height="120" rx="8" fill="#eaf2fa" stroke="#1f6fb4" stroke-width="2"/>
-<text x="85" y="214" text-anchor="middle" font-size="15" font-weight="bold" fill="#1f6fb4">Left P-Mag</text>
-<text x="85" y="234" text-anchor="middle" font-size="11" fill="#555">serial port + tach</text>
+<text x="85" y="158" text-anchor="middle" font-size="15" font-weight="bold" fill="#1f6fb4">Left P-Mag</text>
+<text x="144" y="194" text-anchor="end" font-size="11" fill="#1f6fb4">TX  pin 3</text>
+<text x="144" y="230" text-anchor="end" font-size="11" fill="#1f6fb4">RX  pin 2</text>
+<text x="144" y="266" text-anchor="end" font-size="11" fill="#1f6fb4">tach  pin 6</text>
 <line x1="150" y1="190" x2="228" y2="190" stroke="#1f6fb4" stroke-width="2" marker-end="url(#ab)"/>
 <text x="189" y="184" text-anchor="middle" font-size="11" fill="#1f6fb4">serial out  (15)</text>
 <line x1="228" y1="226" x2="150" y2="226" stroke="#1f6fb4" stroke-width="2" marker-end="url(#ab)"/>
@@ -36,8 +36,10 @@
 
 <!-- right P-Mag -->
 <rect x="490" y="168" width="130" height="120" rx="8" fill="#fbf0e6" stroke="#d35400" stroke-width="2"/>
-<text x="555" y="214" text-anchor="middle" font-size="15" font-weight="bold" fill="#d35400">Right P-Mag</text>
-<text x="555" y="234" text-anchor="middle" font-size="11" fill="#555">serial port + tach</text>
+<text x="555" y="158" text-anchor="middle" font-size="15" font-weight="bold" fill="#d35400">Right P-Mag</text>
+<text x="496" y="194" font-size="11" fill="#d35400">pin 3  TX</text>
+<text x="496" y="230" font-size="11" fill="#d35400">pin 2  RX</text>
+<text x="496" y="266" font-size="11" fill="#d35400">pin 6  tach</text>
 <line x1="490" y1="190" x2="412" y2="190" stroke="#d35400" stroke-width="2" marker-end="url(#ao)"/>
 <text x="451" y="184" text-anchor="middle" font-size="11" fill="#d35400">serial out  (6)</text>
 <line x1="412" y1="226" x2="490" y2="226" stroke="#d35400" stroke-width="2" marker-end="url(#ao)"/>
@@ -50,6 +52,9 @@
 <line x1="555" y1="288" x2="555" y2="320" stroke="#333" stroke-width="1.5"/>
 <line x1="320" y1="288" x2="320" y2="320" stroke="#333" stroke-width="1.5"/>
 <line x1="85" y1="320" x2="555" y2="320" stroke="#333" stroke-width="1.5"/>
-<text x="320" y="338" text-anchor="middle" font-size="11" fill="#333">common ground (13): the RS-232 ports are not isolated</text>
-<text x="320" y="362" text-anchor="middle" font-size="11" fill="#777">RS-232, 9600 baud. Tach: the ignition's tach output, through an optocoupler on the board.</text>
+<text x="91" y="310" font-size="11" fill="#333">pin 1</text>
+<text x="549" y="310" text-anchor="end" font-size="11" fill="#333">pin 1</text>
+<text x="326" y="310" font-size="11" fill="#333">(13)</text>
+<text x="320" y="338" text-anchor="middle" font-size="11" font-weight="bold" fill="#333">Ground (13) only from pin 1 of both P-Mags: no other ground wire</text>
+<text x="320" y="362" text-anchor="middle" font-size="11" fill="#777">RS-232, 9600 baud, not isolated. Tach: the ignition's tach output, through an optocoupler.</text>
 </svg>

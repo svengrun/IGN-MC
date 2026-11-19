@@ -74,7 +74,7 @@ The touch buttons are part of the touch screen, not mechanical buttons.
 | Pin | Signal | Direction |
 |---|---|---|
 | 5 | +12 V aircraft power | in |
-| 13 | Ground (power, RS-232 and tach share it) | |
+| 13 | Ground, from pin 1 of both P-Mags only (power, RS-232 and tach share it) | |
 | 15 | RX left: serial data from the left ignition | in |
 | 8 | TX left: serial data to the left ignition | out |
 | 7 | Tach left | in |
@@ -93,7 +93,20 @@ easy drop-in replacement.
 
 ![Wiring overview](img/wiring.svg)
 
-- The RS-232 ports are **not isolated**: both ignitions and the aircraft power
+| P-Mag pin | Signal on the P-Mag | IGN-MC pin, left P-Mag | IGN-MC pin, right P-Mag |
+|---|---|---|---|
+| 1 | Ground | 13 | 13 |
+| 2 | RX (serial in) | 8 (TX left) | 14 (TX right) |
+| 3 | TX (serial out) | 15 (RX left) | 6 (RX right) |
+| 6 | Tach | 7 | 4 |
+
+- **Ground comes only from the P-Mags:** wire pin 1 of both P-Mags to IGN-MC
+  pin 13. Don't connect pin 13 to the aircraft ground (or anywhere else).
+- **Serial lines cross over:** the P-Mag's RX (pin 2) goes to IGN-MC's TX, and
+  the P-Mag's TX (pin 3) to IGN-MC's RX.
+- **Protect the +12 V aircraft power (pin 5) with a 1 A fuse or circuit
+  breaker.**
+- The RS-232 ports are **not isolated**: both ignitions and the unit's power
   share one ground (pin 13).
 - RS-232: 9600 baud, 8 data bits, no parity, 1 stop bit.
 - Tach inputs: the ignitions' tach outputs (12 V pulses). They go through
@@ -104,6 +117,7 @@ easy drop-in replacement.
 | | |
 |---|---|
 | Input | 7–18 V, made for 12 V aircraft systems. **Not for 24/28 V systems.** |
+| Aircraft fuse | **1 A fuse or circuit breaker** in the +12 V supply (pin 5). |
 | Protection | Reverse polarity up to −40 V. Above about 20 V a protection diode conducts and a 1.1 A self-resetting fuse trips. |
 | Battery | None: the Core2's battery is removed for safety and the firmware does not support it. Back-up power can be provided via the USB C port. |
 
@@ -227,9 +241,9 @@ Shows the settings of both ignitions side by side, read from the ignitions:
 
 | Row | Meaning |
 |---|---|
-| Shift deg | Constellation shift (timing offset) in degrees |
+| Shift deg | Advance shift (constellation shift) in degrees |
 | Max adv deg | Maximum advance in degrees |
-| Max RPM | Rpm limit setting |
+| Max RPM | Overspeed limit: the ignition stops firing above it |
 | Prop angle | Propeller position in degrees, updated about once a second |
 
 A value is red when left and right differ. Prop angles are red when they are
@@ -283,13 +297,31 @@ Config page is open on the unit.
   ignition firmware). Edit a value, then **Write changes**. **Copy left to
   right** copies all left values to the right. **Undo edits** goes back to the
   values read. Edited fields are outlined until they have been written and
-  read back. Red means left and right differ.
+  read back. Red means left and right differ. What each setting does: see 5.1.
 - **Firmware:** choose a `.m5fw` file and **Install**.
 - **Log:** the live log. **Pause**, **Clear view** and **Download**.
 - **Wi-Fi client:** enter your network's name and password, then **Save** or
   **Save and switch to client**.
 
-## 5.1 How a settings write works
+## 5.1 The settings
+
+- **Advance shift:** moves the entire firing table (above low idle) up or
+  down in steps of 1.4°.
+- **Max advance:** caps the advance. The ignition never fires earlier than
+  this, whatever its stored firing table asks for.
+- **Max RPM:** an overspeed safety defence. If the engine suddenly unloads
+  (for example, the prop comes off), it can overspeed to the point of
+  destruction within moments. Above the max rpm the ignition stops firing the
+  plugs. The default is roughly 3200 rpm.
+- **Start delay:** the run mode start delay makes the ignition wait a set
+  number of revolutions before it fires the plugs. The default is 0.
+- **Tach PPR:** tach pulses per revolution. The default is 2 pulses per
+  revolution (12 V). The unit reads this setting and counts its tach inputs
+  to match.
+- **Mode:** sets what the ignition's LED shows. Not configurable: it stays in
+  "Sense" mode and is shown read-only.
+
+## 5.2 How a settings write works
 
 1. Both ignitions must have answered recently and all values must have been
    read in the last 15 seconds. The engine must be stopped.
