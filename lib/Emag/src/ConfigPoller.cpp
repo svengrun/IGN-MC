@@ -86,6 +86,12 @@ bool ConfigPoller::settings(int side, Settings& out, uint32_t maxAgeMs) const {
   return true;
 }
 
+bool ConfigPoller::writable(int side) const {
+  const Side& s = _sides[side];
+  Settings cur;
+  return live(side) && settings(side, cur) && s.have[LED] && millis() - s.readMs[LED] <= FRESH_MS;
+}
+
 bool ConfigPoller::valid(const Settings& s, const char** why) {
   if (s.shift < SHIFT_MIN || s.shift > SHIFT_MAX)   { *why = "Shift out of range"; return false; }
   if (s.maxAdv < ADV_MIN || s.maxAdv > ADV_MAX)     { *why = "Max advance out of range"; return false; }
@@ -103,10 +109,8 @@ bool ConfigPoller::write(const Settings* left, const Settings* right, const char
   for (int i = 0; i < 2; i++) {
     if (!v[i]) continue;
     if (!valid(*v[i], why)) return false;
-    Settings cur;
     const Side& s = _sides[i];
-    const bool ledFresh = s.have[LED] && millis() - s.readMs[LED] <= FRESH_MS;
-    if (!live(i) || !settings(i, cur) || !ledFresh) {
+    if (!writable(i)) {
       *why = i == 0 ? "Left settings not read recently" : "Right settings not read recently";
       return false;
     }
@@ -187,6 +191,9 @@ void ConfigPoller::stepWrite() {
       snprintf(_wBuf, sizeof(_wBuf), "%s %s not confirmed: %s", _wCur ? "Right" : "Left",
                NAME_OF(f), otherStored ? "right not stored" : "nothing stored");
       finishWrite(WriteState::Failed, _wBuf);
+      // Read everything again now: the sweep was paused during the write, and the
+      // values sent before the failure are in the P-Mag's RAM (without /W).
+      _cfgIndex = 0;
       return;
     }
     _wAt = millis() + WRITE_GAP_MS;

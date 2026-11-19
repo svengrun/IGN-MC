@@ -87,9 +87,8 @@ void WebUi::handleState() {
     if (s) j += ',';
     j += "{\"live\":";
     j += _poller.live(s) ? "true" : "false";
-    ConfigPoller::Settings cur;
     j += ",\"fresh\":";
-    j += _poller.settings(s, cur) ? "true" : "false";
+    j += _poller.writable(s) ? "true" : "false";
     for (int f = 0; f < ConfigPoller::FIELDS; f++) {
       j += ",\"";
       j += KEY[f];

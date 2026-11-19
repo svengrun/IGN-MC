@@ -79,6 +79,9 @@ public:
   uint32_t changes() const { return _changes; }    // bumps on every new value / state change
   // All settings of a side, read within maxAgeMs. False if one is missing or older.
   bool settings(int side, Settings& out, uint32_t maxAgeMs = FRESH_MS) const;
+  // The side is live and everything a write needs (the settings and the LED mode)
+  // was read in the last FRESH_MS: the freshness check write() applies.
+  bool writable(int side) const;
 
   static bool valid(const Settings& s, const char** why);
   // Starts a write of one or both sides (nullptr = leave that side alone).
