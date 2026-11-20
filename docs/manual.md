@@ -147,6 +147,13 @@ resume." While paused, the unit sends nothing to the ignitions (its RS-232
 transmitters stay switched off). Touch again to continue; the tach check then
 runs again.
 
+**Why pause:** besides being a safety feature, it is needed to time the
+ignitions. To clock a P-Mag to TDC with the procedure in the E-Mag ignition
+manual, the P-Mag has to stay in setup mode. When the unit talks to an
+ignition it takes it out of setup mode, which makes setting TDC impossible.
+So pause the startup before timing the ignitions, and leave it paused until
+you are done.
+
 **Ignition start-up delay:** after power-up the ignitions may not answer for
 10–15 seconds. The unit keeps trying every 3 seconds; the values appear as soon
 as an ignition answers. Until then that side shows `--`.
@@ -191,14 +198,49 @@ Left part, left ignition on the left and right ignition on the right:
 
 A side shows `--` if its ignition hasn't sent data for 3 seconds.
 
-**Coil bars** (right side): two for the left ignition (L), two for the right
-(R), cylinders 1/2 and 3/4. Each bar shows a coil
-reading from the ignition. Green is the normal range, yellow and red are
-outside it. The readings are only meaningful at lower rpm: above 2000 rpm a
-side's bars turn grey.
+**Coil bars** (right side): see Coil data below.
 
 When all sides with a tach signal are above 2000 rpm, the bars are hidden and
 the values are shown larger. They come back below 1600 rpm.
+
+### Coil data (ignition health)
+
+The coil bars show the relative "health" of the ignitions. Each ignition
+reports how much current is discharged through the firing event, separately
+for its two coils (cylinders 1 & 2 and cylinders 3 & 4). A direct short makes
+the value high; an open circuit (for example a failed or unplugged wire) makes
+it low.
+
+![Coil bar mapping](img/coil_map.svg)
+
+| Bar | Shows |
+|---|---|
+| L, left bar | Left ignition, cylinders 1 & 2 |
+| L, right bar | Left ignition, cylinders 3 & 4 |
+| R, left bar | Right ignition, cylinders 1 & 2 |
+| R, right bar | Right ignition, cylinders 3 & 4 |
+
+Green is the usual range, yellow and red are outside it. The bars need the
+serial link and are only meaningful at lower rpm: they show in colour up to
+2000 rpm; above that a side's bars turn grey, and when both sides are above
+2000 rpm they are hidden.
+
+**For trend monitoring only.** A value outside the green band doesn't
+necessarily mean there is a problem. A sudden change from one test to the
+next does. Note the readings at the same rpm each time (for example during the
+run-up) and compare.
+
+Examples (screens at 1200 rpm):
+
+<div class="pair">
+<figure><img src="img/coil_normal.png" alt="All coils normal"><figcaption>Normal: all four in the green band. The bars are rarely exactly the same height.</figcaption></figure>
+<figure><img src="img/coil_l12_open.png" alt="Left ignition cylinders 1 and 2 open"><figcaption>Left ignition, cylinders 1 & 2 very low (red): open circuit, for example a broken or unplugged wire.</figcaption></figure>
+</div>
+
+<div class="pair">
+<figure><img src="img/coil_r34_short.png" alt="Right ignition cylinders 3 and 4 high"><figcaption>Right ignition, cylinders 3 & 4 very high (red): possible short.</figcaption></figure>
+<figure><img src="img/coil_l34_yellow.png" alt="Left ignition cylinders 3 and 4 yellow"><figcaption>Left ignition, cylinders 3 & 4 below green (yellow). If it reads the same in every test, it is probably that installation's normal; a sudden drop to this is worth checking.</figcaption></figure>
+</div>
 
 **About the volts:** below about 1900 rpm the value follows the ignition's
 supply (the aircraft bus at low rpm, its own generator above). Above about

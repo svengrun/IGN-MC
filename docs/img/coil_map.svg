@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 560 445" width="560" height="445" font-family="Helvetica, Arial, sans-serif">
+<rect width="560" height="445" fill="#ffffff"/>
+<defs><clipPath id="c"><rect x="200" y="60" width="153.6" height="345.6"/></clipPath></defs>
+<image clip-path="url(#c)" x="-155.2" y="44.0" width="512" height="384" style="image-rendering:pixelated" xlink:href="data:image/png;base64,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"/>
+<polyline points="182,20 254.4,20 254.4,71.2" fill="none" stroke="#1f6fb4" stroke-width="1.5"/>
+<circle cx="254.4" cy="71.2" r="3" fill="#1f6fb4"/>
+<text x="176" y="24" text-anchor="end" font-size="13" fill="#1f6fb4">Left ignition, cylinders 3 &amp; 4</text>
+<polyline points="182,42 222.4,42 222.4,71.2" fill="none" stroke="#1f6fb4" stroke-width="1.5"/>
+<circle cx="222.4" cy="71.2" r="3" fill="#1f6fb4"/>
+<text x="176" y="46" text-anchor="end" font-size="13" fill="#1f6fb4">Left ignition, cylinders 1 &amp; 2</text>
+<polyline points="378,20 302.4,20 302.4,71.2" fill="none" stroke="#d35400" stroke-width="1.5"/>
+<circle cx="302.4" cy="71.2" r="3" fill="#d35400"/>
+<text x="384" y="24" text-anchor="start" font-size="13" fill="#d35400">Right ignition, cylinders 1 &amp; 2</text>
+<polyline points="378,42 334.4,42 334.4,71.2" fill="none" stroke="#d35400" stroke-width="1.5"/>
+<circle cx="334.4" cy="71.2" r="3" fill="#d35400"/>
+<text x="384" y="46" text-anchor="start" font-size="13" fill="#d35400">Right ignition, cylinders 3 &amp; 4</text>
+<line x1="188" y1="73.2" x2="188" y2="114.6" stroke="#c0392b" stroke-width="4"/>
+<text x="180" y="97.9" text-anchor="end" font-size="12" fill="#c0392b">red: short?</text>
+<line x1="188" y1="118.6" x2="188" y2="166.0" stroke="#b7950b" stroke-width="4"/>
+<text x="180" y="146.3" text-anchor="end" font-size="12" fill="#b7950b">yellow</text>
+<line x1="188" y1="170.0" x2="188" y2="274.8" stroke="#1e8449" stroke-width="4"/>
+<text x="180" y="226.4" text-anchor="end" font-size="12" fill="#1e8449">green: normal</text>
+<line x1="188" y1="278.8" x2="188" y2="326.2" stroke="#b7950b" stroke-width="4"/>
+<text x="180" y="306.5" text-anchor="end" font-size="12" fill="#b7950b">yellow</text>
+<line x1="188" y1="330.2" x2="188" y2="371.6" stroke="#c0392b" stroke-width="4"/>
+<text x="180" y="354.9" text-anchor="end" font-size="12" fill="#c0392b">red: open?</text>
+<text x="280.0" y="431" text-anchor="middle" font-size="12" fill="#555">Higher bar = more current through the firing event. The label under each pair says L or R.</text>
+</svg>
