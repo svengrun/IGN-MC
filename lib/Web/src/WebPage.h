@@ -43,6 +43,7 @@ select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{
 <div id="cfgMsg" class="msg"></div></section>
 
 <section><h2>Firmware</h2>
+<p class="mut" style="margin:0 0 8px">After the upload, confirm the install on the device's screen within 2 minutes.</p>
 <div class="row"><input id="file" type="file"><button id="inst" class="pri">Install</button></div>
 <div class="bar"><div id="prog"></div></div><div id="fwMsg" class="msg"></div></section>
 
@@ -94,6 +95,7 @@ function paint(){if(!st)return;const c=st.cfg,blocked=st.locked||!c.on;
  on.className=c.on?'msg ok':'mut';
  $('cfgAge').textContent=c.on?(c.sides.every(x=>x.live)?'live from both ignitions':c.sides.some(x=>x.live)?'one side not answering':'no answer from the ignitions'):''}
 function side(s){const o={};for(const f of F){const v=f.k in edit[s]?edit[s][f.k]:cur(s,f.k);if(v===null)return null;o[f.k]=v}return o}
+let upWait=false;   // upload sent, waiting for the tap on the device
 $('write').onclick=async()=>{const p=new URLSearchParams();
  for(const s of[0,1]){if(!Object.keys(edit[s]).length)continue;const v=side(s);if(!v){msg('cfgMsg','A side has no values yet','bad');return}
   const pre=s?'r':'l';p.append(pre,'1');for(const k in v)p.append(pre+k,v[k])}
@@ -108,16 +110,22 @@ async function poll(){try{const r=await fetch('/api/state');st=await r.json();co
  if(writing&&(c.w==='done'||c.w==='failed'||c.w==='idle')){writing=false;
   if(c.w==='done'){edit=[{},{}];msg('cfgMsg',c.msg,'ok')}else msg('cfgMsg',c.msg||'Write stopped','bad')}
  else if(writing)msg('cfgMsg',c.msg,'warn');
+ const u=st.upd;
+ if(u.wait){upWait=true;msg('fwMsg','Uploaded '+u.ver+'. Confirm the install on the device (Install on its screen).','warn')}
+ else if(upWait){upWait=false;$('inst').disabled=false;$('prog').style.width='0';
+  if(/^Installed/.test(u.msg)){msg('fwMsg','Installed. The device restarts; reloading in 10 s','ok');setTimeout(()=>location.reload(),10000)}
+  else msg('fwMsg',u.msg||'Not installed','bad')}
  $('wifiNow').textContent=['Wi-Fi off','Access point mode','Client mode'][st.wifi.mode]+(st.wifi.ssid?' · saved network: '+st.wifi.ssid:' · no client network saved');
- paint()}catch(e){$('eng').textContent='Device not reachable';$('eng').className='badge bad'}setTimeout(poll,700)}
+ paint()}catch(e){$('eng').textContent='Device not reachable';$('eng').className='badge bad';
+ if(upWait){upWait=false;msg('fwMsg','The device restarts; reloading in 10 s','ok');setTimeout(()=>location.reload(),10000)}}setTimeout(poll,700)}
 poll();
 
 $('inst').onclick=()=>{const f=$('file').files[0];if(!f){msg('fwMsg','Choose a .m5fw file first','bad');return}
  if(!/\.(m5fw|bin)$/i.test(f.name)){msg('fwMsg','Not a firmware file: choose a .m5fw file','bad');return}
  const x=new XMLHttpRequest();x.open('POST','/api/update');x.setRequestHeader('X-Size',f.size);
  x.upload.onprogress=e=>{if(e.lengthComputable)$('prog').style.width=(e.loaded*100/e.total)+'%'};
- x.onload=()=>{if(x.status===200){msg('fwMsg','Installed. The device restarts; reloading in 10 s','ok');setTimeout(()=>location.reload(),10000)}
-  else{msg('fwMsg',x.responseText||'Update failed','bad');$('prog').style.width='0'}$('inst').disabled=false};
+ x.onload=()=>{if(x.status===202){upWait=true;msg('fwMsg',x.responseText,'warn');return}   // button stays off until decided
+  msg('fwMsg',x.responseText||'Update failed','bad');$('prog').style.width='0';$('inst').disabled=false};
  x.onerror=()=>{msg('fwMsg','Connection lost during the update','bad');$('inst').disabled=false};
  const d=new FormData();d.append('fw',f,f.name);$('inst').disabled=true;msg('fwMsg','Uploading '+f.name,'warn');x.send(d)};
 

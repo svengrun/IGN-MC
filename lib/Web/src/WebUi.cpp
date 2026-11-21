@@ -4,6 +4,7 @@
 #include "WebUi.h"
 #include <Update.h>
 #include <esp32-hal-psram.h>
+#include "FwTrial.h"
 #include "WebPage.h"
 
 namespace {
@@ -54,6 +55,10 @@ void WebUi::update() {
     begin();
   }
   _server.handleClient();
+  if (_staged) {
+    if (_lock.locked())                          cancelInstall("Engine turning: update cancelled");
+    else if (millis() - _stagedAt >= STAGE_MS)   cancelInstall("Not confirmed on the device in time");
+  }
   if (_clientAt && (int32_t)(millis() - _clientAt) >= 0) {
     _clientAt = 0;
     _wifi.setMode(WifiManager::Mode::Client);
@@ -103,7 +108,13 @@ void WebUi::handleState() {
     }
     j += '}';
   }
-  j += "]},\"wifi\":{\"mode\":";
+  j += "]},\"upd\":{\"wait\":";
+  j += _staged ? "true" : "false";
+  j += ",\"ver\":";
+  jsonStr(j, _img.version());
+  j += ",\"msg\":";
+  jsonStr(j, _upMsg);
+  j += "},\"wifi\":{\"mode\":";
   j += (int)_wifi.mode();
   j += ",\"ssid\":";
   jsonStr(j, _wifi.clientSsid());
@@ -163,12 +174,21 @@ void WebUi::handleUpload() {
   HTTPUpload& up = _server.upload();
   switch (up.status) {
     case UPLOAD_FILE_START: {
+      snprintf(_upFrom, sizeof(_upFrom), "%s", _server.client().remoteIP().toString().c_str());
+      if (_staged) {            // leave the waiting one alone
+        _upOk = false;
+        _upBegun = false;
+        strcpy(_upMsg, "Another update is waiting on the device");
+        return;
+      }
       _upOk = false;
       _upBegun = false;
       _upDone = 0;
       _upPct = -1;
       _upSize = strtoul(_server.header("X-Size").c_str(), nullptr, 10);
+      _img.reset();
       if (_lock.locked()) { strcpy(_upMsg, "Engine turning: update blocked"); return; }
+      FwTrial::confirm();   // the IDF refuses an install while the running image is on trial
       if (!Update.begin(_upSize ? _upSize : UPDATE_SIZE_UNKNOWN)) {
         strcpy(_upMsg, _upSize ? "File too big for the firmware slot" : "Can't start the update");
         return;
@@ -176,6 +196,8 @@ void WebUi::handleUpload() {
       _upBegun = true;
       _upOk = true;
       strcpy(_upMsg, "");
+      _log.record("FW", "Web upload from %s started (%u KB), running %s", _upFrom,
+                  (unsigned)((_upSize + 512) / 1024), _version);
       if (_hooks.installBegin) _hooks.installBegin();
       break;
     }
@@ -187,6 +209,7 @@ void WebUi::handleUpload() {
         Update.abort();
         return;
       }
+      _img.feed(up.buf, up.currentSize);
       if (Update.write(up.buf, up.currentSize) != up.currentSize) {
         strcpy(_upMsg, "Write to flash failed");
         _upOk = false;
@@ -201,15 +224,18 @@ void WebUi::handleUpload() {
       break;
     case UPLOAD_FILE_END:
       if (!_upOk) return;
-      if (!Update.end(true)) {
-        strcpy(_upMsg, "Image check failed: running firmware kept");
+      if (!_img.found()) {
+        strcpy(_upMsg, "Not an IGN-MC firmware");
         _upOk = false;
+        Update.abort();
       }
-      break;
+      break;   // Update.end() only once confirmed on the device
     case UPLOAD_FILE_ABORTED:   // connection lost: the server won't call finishUpload()
+      if (_staged) return;      // a second upload doesn't touch the waiting one
       if (_upBegun && _upOk) Update.abort();
       strcpy(_upMsg, "Upload aborted");
       _upOk = false;
+      _log.record("FW", "Web upload from %s aborted (connection lost)", _upFrom);
       if (_upBegun && _hooks.installEnd) _hooks.installEnd(false, _upMsg);
       _upBegun = false;
       break;
@@ -218,11 +244,43 @@ void WebUi::handleUpload() {
 
 void WebUi::finishUpload() {
   if (!_upOk) {
+    _log.record("FW", "Web upload from %s refused: %s", _upFrom, _upMsg[0] ? _upMsg : "upload failed");
     if (_upBegun && _hooks.installEnd) _hooks.installEnd(false, _upMsg);
     return sendError(_upMsg[0] ? 400 : 500, _upMsg[0] ? _upMsg : "Upload failed");
   }
-  _server.send(200, "text/plain", "Installed. Restarting");
-  if (_hooks.installEnd) _hooks.installEnd(true, "Installed. Restarting");
-  delay(500);
+  // Written to the spare slot; nothing switches until someone confirms on the device.
+  _staged = true;
+  _stagedAt = millis();
+  snprintf(_upMsg, sizeof(_upMsg), "Uploaded %s: confirm the install on the device", _img.version());
+  _server.send(202, "text/plain", _upMsg);
+  _log.record("FW", "Web upload from %s: %s (%u KB) in the spare slot, waiting for Install on the device",
+              _upFrom, _img.version(), (unsigned)((_upDone + 512) / 1024));
+  if (_hooks.installAsk) _hooks.installAsk(_img.version(), _upDone);
+}
+
+void WebUi::confirmInstall() {
+  if (!_staged) return;
+  _staged = false;
+  if (_lock.locked()) return cancelInstall("Engine turning: update cancelled");
+  _log.record("FW", "Web install of %s confirmed on the device", _img.version());
+  if (!Update.end(true)) {
+    strcpy(_upMsg, "Image check failed: running firmware kept");
+    _log.record("FW", "Web install of %s failed: image check failed, %s kept", _img.version(), _version);
+    if (_hooks.installEnd) _hooks.installEnd(false, _upMsg);
+    return;
+  }
+  FwTrial::installed(_img.version());
+  strcpy(_upMsg, "Installed. Restarting");
+  _log.record("FW", "Installed %s (was %s), restarting", _img.version(), _version);
+  if (_hooks.installEnd) _hooks.installEnd(true, _upMsg);
+  delay(500);   // no more requests: an upload now would erase the slot just switched to
   ESP.restart();
+}
+
+void WebUi::cancelInstall(const char* why) {
+  _staged = false;
+  Update.abort();
+  snprintf(_upMsg, sizeof(_upMsg), "%s", why);
+  _log.record("FW", "Web install of %s not done: %s", _img.version(), why);
+  if (_hooks.installEnd) _hooks.installEnd(false, _upMsg);
 }

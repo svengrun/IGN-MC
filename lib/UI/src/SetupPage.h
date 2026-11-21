@@ -25,7 +25,7 @@ public:
 private:
   static constexpr int MAX_FILES = 32;
   static constexpr int ROWS = 3;
-  enum class Mode : uint8_t { Main, Confirm, Result };
+  enum class Mode : uint8_t { Main, Confirm, ConfirmOlder, Result };
 
   void scan();
   void drawMain();
@@ -47,6 +47,7 @@ private:
   int      _top = 0;          // first row shown
   int      _sel = -1;         // selected file, -1 = none
   uint32_t _size = 0;         // selected file's size (confirm dialog)
+  char     _newVersion[16] = "";   // selected file's version (confirm dialog)
   Mode     _mode = Mode::Main;
   char     _result[48] = "";
   int      _lastPct = -1;

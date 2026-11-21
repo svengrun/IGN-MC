@@ -6,6 +6,7 @@
 #include <string.h>
 #include "Geometry.h"
 #include "SdFirmwareUpdate.h"
+#include "FwImage.h"
 #include "Feedback.h"
 
 namespace {
@@ -80,6 +81,12 @@ void checkbox(int x, int y, bool on) {
       M5.Display.drawLine(x + 9, y + 15 + d, x + 17, y + 6 + d, TFT_BLACK);
     }
   }
+}
+
+// "2026-11-07-1432" -> "2026-11-07 14:32"
+void readable(const char* v, char* out, size_t len) {
+  if (FwImage::validVersion(v)) snprintf(out, len, "%.10s %.2s:%.2s", v, v + 11, v + 13);
+  else                          snprintf(out, len, "%s", v);
 }
 
 // Copies s into out, shortened with ".." to fit maxW pixels in the current font.
@@ -207,16 +214,39 @@ void SetupPage::drawDialog() {
   fit(_sel >= 0 ? _files[_sel] : "", name, sizeof(name), DIALOG.w - 24);
 
   switch (_mode) {
-    case Mode::Confirm:
-      text(&fonts::FreeSansBold9pt7b, "Install firmware?", cx, DIALOG.y + 24, middle_center, TFT_WHITE, bg);
-      text(&fonts::Font2, name, cx, DIALOG.y + 52, middle_center, TFT_WHITE, bg);
-      snprintf(line, sizeof(line), "%lu KB", (unsigned long)((_size + 512) / 1024));
-      text(&fonts::Font2, line, cx, DIALOG.y + 72, middle_center, TFT_LIGHTGREY, bg);
-      text(&fonts::Font2, "Keep power on. Restarts when done.", cx, DIALOG.y + 90, middle_center,
+    case Mode::Confirm: {
+      const int cmp = FwImage::compare(_newVersion, _version);
+      char v[20];
+      text(&fonts::FreeSansBold9pt7b, cmp == 0 ? "Reinstall firmware?" : "Install firmware?", cx,
+           DIALOG.y + 20, middle_center, TFT_WHITE, bg);
+      text(&fonts::Font2, name, cx, DIALOG.y + 42, middle_center, TFT_WHITE, bg);
+      readable(_newVersion, v, sizeof(v));
+      snprintf(line, sizeof(line), "New: %s  (%lu KB)", v, (unsigned long)((_size + 512) / 1024));
+      text(&fonts::Font2, line, cx, DIALOG.y + 60, middle_center, TFT_WHITE, bg);
+      readable(_version, v, sizeof(v));
+      snprintf(line, sizeof(line), "Running: %s", v);
+      text(&fonts::Font2, line, cx, DIALOG.y + 77, middle_center, TFT_LIGHTGREY, bg);
+      text(&fonts::Font2, "Keep power on. Restarts when done.", cx, DIALOG.y + 95, middle_center,
            TFT_LIGHTGREY, bg);
       button(BTN_LEFT, "Cancel", false);
       button(BTN_RIGHT, "Install", true);
       break;
+    }
+    case Mode::ConfirmOlder: {
+      char v[20];
+      text(&fonts::FreeSansBold9pt7b, "Install OLDER firmware?", cx, DIALOG.y + 20, middle_center,
+           TFT_YELLOW, bg);
+      readable(_newVersion, v, sizeof(v));
+      snprintf(line, sizeof(line), "%s is older than", v);
+      text(&fonts::Font2, line, cx, DIALOG.y + 48, middle_center, TFT_WHITE, bg);
+      readable(_version, v, sizeof(v));
+      snprintf(line, sizeof(line), "the running %s.", v);
+      text(&fonts::Font2, line, cx, DIALOG.y + 66, middle_center, TFT_WHITE, bg);
+      text(&fonts::Font2, "Install it anyway?", cx, DIALOG.y + 92, middle_center, TFT_YELLOW, bg);
+      button(BTN_LEFT, "Cancel", false);
+      button(BTN_RIGHT, "Install", true);
+      break;
+    }
     case Mode::Result:
       text(&fonts::FreeSansBold9pt7b, "Not installed", cx, DIALOG.y + 24, middle_center, TFT_RED, bg);
       text(&fonts::Font2, name, cx, DIALOG.y + 56, middle_center, TFT_WHITE, bg);
@@ -284,13 +314,21 @@ void SetupPage::tapMain(int x, int y) {
   } else if (BTN_INST.contains(x, y)) {
     if (_sel < 0) { Feedback::refuse(); return; }
     Feedback::click();
-    if (!_sd.openRead(_files[_sel], &_size)) {   // card pulled since the list was read
+    button(BTN_INST, "Checking file...", true, false);
+    const SdFirmwareUpdate::Result r =
+        SdFirmwareUpdate::check(_sd, _files[_sel], &_size, _newVersion, sizeof(_newVersion));
+    if (r == SdFirmwareUpdate::Result::OpenFailed) {   // card pulled since the list was read
       scan();
       drawMain();
       return;
     }
-    _sd.closeRead();
-    _mode = Mode::Confirm;
+    if (r != SdFirmwareUpdate::Result::Ok) {
+      snprintf(_result, sizeof(_result), "%s", SdFirmwareUpdate::message(r));
+      _log.record("FW", "SD file %s refused: %s", _files[_sel], _result);
+      _mode = Mode::Result;
+    } else {
+      _mode = Mode::Confirm;
+    }
     drawDialog();
   } else if (Feedback::hit(HIT_SD, x, y)) {
     _log.setSd(!_log.sdEnabled());
@@ -310,9 +348,17 @@ void SetupPage::tapMain(int x, int y) {
 
 void SetupPage::tapDialog(int x, int y) {
   if (Feedback::hit(BTN_LEFT, x, y)) {      // Cancel / OK
+    if (_mode != Mode::Result) _log.record("FW", "SD install of %s cancelled", _newVersion);
     _mode = Mode::Main;
     drawMain();
   } else if (_mode == Mode::Confirm && Feedback::hit(BTN_RIGHT, x, y)) {
+    if (FwImage::compare(_newVersion, _version) < 0) {   // older: ask again
+      _mode = Mode::ConfirmOlder;
+      drawDialog();
+    } else {
+      install();
+    }
+  } else if (_mode == Mode::ConfirmOlder && Feedback::hit(BTN_RIGHT, x, y)) {
     install();
   }
 }
@@ -331,6 +377,7 @@ void SetupPage::onProgress(void* self, int pct) {
 
 // Blocking: the page manager isn't running while the image is written.
 void SetupPage::install() {
+  _log.record("FW", "SD install of %s from %s started, running %s", _newVersion, _files[_sel], _version);
   _log.flushSd();
   M5.Display.fillRect(BTN_LEFT.x, BTN_LEFT.y, BTN_RIGHT.x + BTN_RIGHT.w - BTN_LEFT.x, BTN_LEFT.h, 0x0841);
   M5.Display.drawRect(PROGRESS.x, PROGRESS.y, PROGRESS.w, PROGRESS.h, TFT_LIGHTGREY);
@@ -339,6 +386,7 @@ void SetupPage::install() {
 
   const SdFirmwareUpdate::Result r = SdFirmwareUpdate::install(_sd, _files[_sel], onProgress, this);
   if (r == SdFirmwareUpdate::Result::Ok) {
+    _log.record("FW", "Installed %s (was %s), restarting", _newVersion, _version);
     text(&fonts::Font2, "Installed. Restarting...", DIALOG.x + DIALOG.w / 2,
          PROGRESS.y + PROGRESS.h + 12, middle_center, TFT_GREEN, 0x0841, 200);
     _log.flushSd();
@@ -346,6 +394,7 @@ void SetupPage::install() {
     ESP.restart();
   }
   snprintf(_result, sizeof(_result), "%s", SdFirmwareUpdate::message(r));
+  _log.record("FW", "SD install of %s failed: %s, %s kept", _newVersion, _result, _version);
   _mode = Mode::Result;
   drawDialog();
 }

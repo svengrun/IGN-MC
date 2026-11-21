@@ -4,6 +4,7 @@
 #include "SdFirmwareUpdate.h"
 #include <Arduino.h>
 #include <Update.h>
+#include "FwTrial.h"
 
 namespace SdFirmwareUpdate {
 
@@ -12,18 +13,43 @@ constexpr uint8_t IMAGE_MAGIC = 0xE9;   // first byte of every ESP32 app image
 constexpr size_t CHUNK = 4096;
 }  // namespace
 
+namespace {
+uint8_t buf[CHUNK];
+}  // namespace
+
+Result check(SdStorage& sd, const char* name, uint32_t* size, char* version, size_t len) {
+  version[0] = 0;
+  *size = 0;
+  if (!sd.mount() || !sd.openRead(name, size)) return Result::OpenFailed;
+  FwImage img;
+  img.reset();
+  uint32_t done = 0;
+  for (int n; (n = sd.read(buf, CHUNK)) > 0 && !img.found(); done += n) {
+    if (done == 0 && (buf[0] != IMAGE_MAGIC || *size < 1024)) { sd.closeRead(); return Result::NotFirmware; }
+    img.feed(buf, n);
+    yield();
+  }
+  sd.closeRead();
+  if (!img.found()) return done ? Result::NotIgnMc : Result::ReadError;
+  snprintf(version, len, "%s", img.version());
+  return Result::Ok;
+}
+
 Result install(SdStorage& sd, const char* name, Progress progress, void* ctx) {
   uint32_t size = 0;
   if (!sd.mount() || !sd.openRead(name, &size)) return Result::OpenFailed;
 
-  static uint8_t buf[CHUNK];
   int n = sd.read(buf, CHUNK);
   if (n <= 0 || buf[0] != IMAGE_MAGIC || size < 1024) { sd.closeRead(); return Result::NotFirmware; }
+  FwTrial::confirm();   // the IDF refuses an install while the running image is on trial
   if (!Update.begin(size, U_FLASH)) { sd.closeRead(); return Result::TooBig; }
+  FwImage img;
+  img.reset();
 
   uint32_t done = 0;
   int lastPct = -1;
   while (n > 0) {
+    img.feed(buf, n);
     if (Update.write(buf, n) != (size_t)n) { Update.abort(); sd.closeRead(); return Result::WriteError; }
     done += n;
     const int pct = (int)((uint64_t)done * 100 / size);
@@ -34,7 +60,10 @@ Result install(SdStorage& sd, const char* name, Progress progress, void* ctx) {
   }
   sd.closeRead();
   if (done != size) { Update.abort(); return Result::ReadError; }
-  return Update.end(true) ? Result::Ok : Result::Verify;
+  if (!img.found()) { Update.abort(); return Result::NotIgnMc; }   // file changed since check()
+  if (!Update.end(true)) return Result::Verify;
+  FwTrial::installed(img.version());
+  return Result::Ok;
 }
 
 const char* message(Result r) {
@@ -42,6 +71,7 @@ const char* message(Result r) {
     case Result::Ok:          return "Installed";
     case Result::OpenFailed:  return "Can't open the file";
     case Result::NotFirmware: return "Not a firmware file";
+    case Result::NotIgnMc:    return "Not an IGN-MC firmware";
     case Result::TooBig:      return "File too big";
     case Result::ReadError:   return "SD read error";
     case Result::WriteError:  return "Flash write error";

@@ -134,7 +134,7 @@ away.
 
 <div class="pair">
 <figure><img src="img/screen_boot.png" alt="Startup screen"><figcaption>Startup: checking the tach</figcaption></figure>
-<figure><img src="img/screen_boot_paused.png" alt="Startup paused"><figcaption>Startup paused by a touch</figcaption></figure>
+<figure><img src="img/screen_boot_paused.png" alt="Startup paused"><figcaption>Startup paused by a touch, with the other firmware</figcaption></figure>
 </div>
 
 After switching on, the unit shows **Checking tach...** for 1.5 seconds, also
@@ -148,7 +148,8 @@ with the engine running, so there is always time to pause the startup. Then:
 pause startup." The screen then shows **Startup paused** and "Touch to
 resume." While paused, the unit sends nothing to the ignitions (its RS-232
 transmitters stay switched off). Touch again to continue; the tach check then
-runs again.
+runs again. The paused screen also offers **Start other firmware** (see
+6. Firmware update).
 
 **Why pause:** besides being a safety feature, it is needed to time the
 ignitions. To clock a P-Mag to TDC with the procedure in the P-Mag ignition
@@ -335,9 +336,10 @@ and how many devices are connected. The name `ign-mc.local` also works on most
 computers and phones. Wi-Fi stays on with the engine running.
 
 **Security:** the web page has no password. Anyone who can reach it can read
-the log and, with the engine stopped, install firmware. In AP mode only
-devices with the Wi-Fi password get in. Use client mode only on a network you
-trust, and switch Wi-Fi off when you don't need it.
+the log and, with the engine stopped, upload firmware; it is only installed
+once someone taps **Install** on the unit itself. In AP mode only devices with
+the Wi-Fi password get in. Use client mode only on a network you trust, and
+switch Wi-Fi off when you don't need it.
 
 # 5. Web page
 
@@ -353,7 +355,8 @@ only change while the Config page is open on the unit.
   right** copies all left values to the right. **Undo edits** goes back to the
   values read. Edited fields are outlined until they have been written and
   read back. Red means left and right differ. What each setting does: see 5.1.
-- **Firmware:** choose a `.m5fw` file and **Install**.
+- **Firmware:** choose a `.m5fw` file and **Install**, then confirm on the
+  unit (see 6. Firmware update).
 - **Log:** the live log. **Pause**, **Clear view** and **Download**.
 - **Wi-Fi client:** enter your network's name and password, then **Save** or
   **Save and switch to client**.
@@ -398,12 +401,43 @@ come as `.m5fw` files.
 | Method | How |
 |---|---|
 | SD card | Copy the `.m5fw` to the card's root folder. On the Setup page pick it and tap **Install selected**, then **Install**. |
-| Web page | Firmware section: choose the file, **Install**. |
+| Web page | Firmware section: choose the file, **Install**. The file is uploaded, then the unit asks "Install from Wi-Fi?": tap **Install** on the unit within 2 minutes. **Cancel**, no answer or the engine starting cancels it. |
 | USB | With a computer: download `IGN-MC-flasher-<version>.zip` from the GitHub release. It holds the flasher and the firmware; its `README.md` explains how to run it. The first install on a new Core2 must be done this way. |
 
 SD card and web updates need the engine stopped. Keep the power on until the
 unit restarts. If anything goes wrong, the installed firmware stays and keeps
 working.
+
+<div class="pair">
+<figure><img src="img/screen_install_sd.png" alt="Install firmware from the SD card"><figcaption>SD card: file, new and running version</figcaption></figure>
+<figure><img src="img/screen_install_web.png" alt="Install from Wi-Fi question"><figcaption>A web upload waits for Install on the unit</figcaption></figure>
+</div>
+
+<div class="pair">
+<figure><img src="img/screen_install_older.png" alt="Install older firmware question"><figcaption>An older version asks a second time</figcaption></figure>
+<figure><img src="img/screen_boot_paused.png" alt="Startup paused with Start other firmware"><figcaption>Paused startup: start the other firmware</figcaption></figure>
+</div>
+
+**Checks before an install (SD card and web):**
+
+- Only IGN-MC firmware is accepted. Any other file, including firmware for
+  other devices, is refused with "Not an IGN-MC firmware".
+- The confirm dialog shows the new and the running version. An older version
+  than the one running asks a second time ("Install OLDER firmware?").
+
+**First start and automatic rollback:** the unit keeps the firmware it ran
+before in a second slot. A newly installed firmware has to run for 30 seconds
+before it is kept. If it crashes, hangs or loses power before that, the unit
+starts the previous firmware again at the next power-on and logs "Firmware …
+failed to start: back to …". So after an update, leave the unit on for at
+least 30 seconds before switching it off.
+
+**Starting the other firmware:** pause the startup (see 3. Startup). The
+paused screen then shows **Start other firmware** with the version in the
+second slot (marked "failed to start" if that is why it isn't running). Tap it
+twice to start it. This is the way back to the previous version without a
+computer. Every install uses the second slot, so an upload, even a cancelled
+one, replaces what was there.
 
 # 7. Logging
 
@@ -414,10 +448,28 @@ Each log line starts with a type and the seconds since power-on:
 | `LS:` / `LR:` | Sent to / received from the left ignition |
 | `RS:` / `RR:` | Sent to / received from the right ignition |
 | `TD:` | Tach and TDA, once a second while the engine turns, e.g. `TD: 123.456 L1800 R1805 TDA +1.2 Ok` (+ = left leads) |
-| `SYS:` | Unit messages, web log only (Wi-Fi events, firmware updates) |
+| `FW:` | Firmware: the version running at each start, every update step (from the SD card or the web page, with the uploader's address), cancels, refusals, the first-start check and rollbacks |
+| `SYS:` | Unit messages, web log only (Wi-Fi events, startup) |
 
 On the SD card each power-on gets its own file, `LOG0001.TXT`, `LOG0002.TXT`
 and so on.
+
+Example of a web update, as logged:
+
+```
+FW: 47.542 Web upload from 192.168.4.2 started (1173 KB), running 2026-11-20-2215
+FW: 54.977 Web upload from 192.168.4.2: 2026-11-21-0900 (1173 KB) in the spare slot, waiting for Install on the device
+FW: 61.310 Web install of 2026-11-21-0900 confirmed on the device
+FW: 63.402 Installed 2026-11-21-0900 (was 2026-11-20-2215), restarting
+```
+
+and in the next file, after the restart:
+
+```
+FW: 0.792 Running 2026-11-21-0900 (slot app1)
+FW: 0.792 Firmware 2026-11-21-0900: first start, confirmed after 30 s
+FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
+```
 
 # 8. Messages and what to do
 
@@ -435,6 +487,8 @@ and so on.
 | Read-back differs: left ppr | After the write, a value read back differs from the one written | Check the value and write again. |
 | Left settings not read recently | Not every setting of that side was read in the last 15 s | Wait until all values show, then write again. |
 | Config page not shown on the device | Settings can only be written while the Config page is open on the unit | Open the Config page on the unit. |
+| Not an IGN-MC firmware | The file is not IGN-MC firmware | Use a `.m5fw` from an IGN-MC release. |
+| Not confirmed on the device in time | A web upload waited 2 minutes without **Install** on the unit | Upload again and tap **Install** on the unit. |
 
 # 9. Specifications
 

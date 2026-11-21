@@ -73,6 +73,11 @@ jobs:
           c++ -std=c++17 -Wall -Ilib/Emag/src lib/Emag/test/host_test.cpp lib/Emag/src/EmagProtocol.cpp -o emag_test
           ./emag_test
 
+      - name: Host test, firmware image tag
+        run: |
+          c++ -std=c++17 -Wall -Ilib/Storage/src lib/Storage/test/host_test.cpp lib/Storage/src/FwImage.cpp -o fwimage_test
+          ./fwimage_test
+
       - name: Python scripts compile
         run: python -m py_compile flasher/flash_m5.py tools/pmag_sim.py tools/tda_bench.py tools/screenshot.py tools/asm_drawings.py mech/*.py
 
