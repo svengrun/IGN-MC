@@ -10,7 +10,10 @@
 namespace {
 constexpr size_t   LOG_CHUNK = 16384;     // per /api/log reply
 constexpr uint32_t CLIENT_SWITCH_MS = 800;   // reply first, then drop the AP
-const char* HEADERS[] = {"X-Size"};
+// X-IGN-MC: 1 on every POST. A browser sends a custom header on another site's
+// request only after a CORS preflight, which this server never answers, so other
+// pages open in a browser on the same network can't post to the device (CSRF).
+const char* HEADERS[] = {"X-Size", "X-IGN-MC"};
 
 const char* writeStateName(ConfigPoller::WriteState s) {
   switch (s) {
@@ -34,7 +37,7 @@ void jsonStr(String& j, const char* s) {
 
 void WebUi::begin() {
   _logBuf = (char*)(psramFound() ? ps_malloc(LOG_CHUNK) : malloc(LOG_CHUNK));
-  _server.collectHeaders(HEADERS, 1);
+  _server.collectHeaders(HEADERS, 2);
   _server.on("/", HTTP_GET, [this] {
     _server.sendHeader("Cache-Control", "no-cache");
     _server.send_P(200, "text/html", WEB_PAGE);
@@ -64,6 +67,8 @@ void WebUi::update() {
     _wifi.setMode(WifiManager::Mode::Client);
   }
 }
+
+bool WebUi::fromPage() { return _server.header("X-IGN-MC") == "1"; }
 
 void WebUi::sendError(int code, const char* msg) {
   _server.send(code, "text/plain", msg);
@@ -142,6 +147,7 @@ bool WebUi::readSide(char prefix, ConfigPoller::Settings& s) {
 }
 
 void WebUi::handleConfig() {
+  if (!fromPage()) return sendError(403, "Missing X-IGN-MC header");
   if (_lock.locked()) return sendError(423, "Engine turning: settings are blocked");
   ConfigPoller::Settings l, r;
   const bool wl = _server.hasArg("l"), wr = _server.hasArg("r");
@@ -162,6 +168,8 @@ void WebUi::handleLog() {
 }
 
 void WebUi::handleWifi() {
+  if (!fromPage()) return sendError(403, "Missing X-IGN-MC header");
+  if (_lock.locked()) return sendError(423, "Engine turning: Wi-Fi settings are blocked");
   const String ssid = _server.arg("ssid"), pass = _server.arg("pass");
   if (pass.length() > 0 && pass.length() < 8) return sendError(400, "Password needs 8 or more characters");
   if (!_wifi.setClient(ssid.c_str(), pass.c_str())) return sendError(400, "Bad network name or password");
@@ -187,6 +195,7 @@ void WebUi::handleUpload() {
       _upPct = -1;
       _upSize = strtoul(_server.header("X-Size").c_str(), nullptr, 10);
       _img.reset();
+      if (!fromPage()) { strcpy(_upMsg, "Missing X-IGN-MC header"); return; }
       if (_lock.locked()) { strcpy(_upMsg, "Engine turning: update blocked"); return; }
       FwTrial::confirm();   // the IDF refuses an install while the running image is on trial
       if (!Update.begin(_upSize ? _upSize : UPDATE_SIZE_UNKNOWN)) {

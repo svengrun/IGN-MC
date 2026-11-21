@@ -21,7 +21,8 @@ public:
 
   void onEnter() override;
   void onLeave() override { _poller.stop(); }
-  void update() override;
+  void background() override { _poller.update(); }   // runs only while started (page shown)
+  void update() override;                             // drawing
   bool available() const override { return !_lock.locked(); }
 
 private:

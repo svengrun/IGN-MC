@@ -122,10 +122,17 @@ void EmagPage::onEnter() {
   _step = 0;
   _enterMs = millis();
   _lastDraw = 0;
+  _shown = true;
 }
 
+// Talking to the ignitions happens here, so it goes on while something else
+// owns the screen (install prompt); update() only draws.
 void EmagPage::background() {
   _tda.update();
+  if (_shown) {
+    runStartup();
+    for (Side& s : _sides) readSide(s);
+  }
   if (_stopRightPending && millis() - _leaveMs >= SIDE_GAP_MS) {
     _stopRightPending = false;
     _sides[1].ign->setStreamMode(Emag::StreamMode::Off);
@@ -135,6 +142,7 @@ void EmagPage::background() {
 // The right side is stopped 500 ms later from background(): waiting here would
 // stall loop() for longer than the TDA's 0.5 s restart limit.
 void EmagPage::onLeave() {
+  _shown = false;
   _sides[0].ign->setStreamMode(Emag::StreamMode::Off);
   _leaveMs = millis();
   _stopRightPending = true;
@@ -160,8 +168,9 @@ void EmagPage::readSide(Side& s) {
     if (e == EmagIgnition::Event::None) break;
     if (e == EmagIgnition::Event::Frame) s.f = s.ign->frame();
   }
+  // Only frames since this page was entered count (onEnter cleared the old one).
   uint32_t last = s.ign->lastFrameMs();
-  s.live = last != 0 && millis() - last < NO_DATA_MS;
+  s.live = last != 0 && (int32_t)(last - _enterMs) >= 0 && millis() - last < NO_DATA_MS;
   holdRpm(s.shownRpm, tachRpm(s.tach));   // per reading, not per redraw
 }
 
@@ -180,9 +189,6 @@ bool EmagPage::wantBars() const {
 }
 
 void EmagPage::update() {
-  runStartup();
-  for (Side& s : _sides) readSide(s);
-
   if (millis() - _lastDraw < DRAW_EVERY_MS) return;
   _lastDraw = millis();
 

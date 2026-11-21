@@ -65,7 +65,7 @@ const F=[
 function r(a,b){const o=[];for(let v=a;v<=b;v++)o.push(v);return o}
 let st=null,edit=[{},{}],sel={},writing=false;
 function msg(id,t,c){const e=$(id);e.textContent=t||'';e.className='msg '+(c||'')}
-async function post(url,body){const r=await fetch(url,{method:'POST',body});
+async function post(url,body){const r=await fetch(url,{method:'POST',body,headers:{'X-IGN-MC':'1'}});
  if(!r.ok)throw new Error(await r.text()||('Error '+r.status));return r}
 
 const tbl=$('tbl');
@@ -122,7 +122,7 @@ poll();
 
 $('inst').onclick=()=>{const f=$('file').files[0];if(!f){msg('fwMsg','Choose a .m5fw file first','bad');return}
  if(!/\.(m5fw|bin)$/i.test(f.name)){msg('fwMsg','Not a firmware file: choose a .m5fw file','bad');return}
- const x=new XMLHttpRequest();x.open('POST','/api/update');x.setRequestHeader('X-Size',f.size);
+ const x=new XMLHttpRequest();x.open('POST','/api/update');x.setRequestHeader('X-Size',f.size);x.setRequestHeader('X-IGN-MC','1');
  x.upload.onprogress=e=>{if(e.lengthComputable)$('prog').style.width=(e.loaded*100/e.total)+'%'};
  x.onload=()=>{if(x.status===202){upWait=true;msg('fwMsg',x.responseText,'warn');return}   // button stays off until decided
   msg('fwMsg',x.responseText||'Update failed','bad');$('prog').style.width='0';$('inst').disabled=false};

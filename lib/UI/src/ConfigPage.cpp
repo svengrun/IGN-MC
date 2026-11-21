@@ -47,7 +47,6 @@ void ConfigPage::onEnter() {
 }
 
 void ConfigPage::update() {
-  _poller.update();
   if (millis() - _lastDraw < DRAW_EVERY_MS) return;
   _lastDraw = millis();
   drawTitle();
@@ -59,6 +58,8 @@ void ConfigPage::update() {
 bool ConfigPage::mismatch(int row) const {
   const F f = FIELD[row];
   if (!_poller.live(0) || !_poller.live(1) || !_poller.have(0, f) || !_poller.have(1, f)) return false;
+  if (row == SHIFT)   // in steps: 0x00 and 0xFF both mean 0
+    return Emag::shiftSteps(_poller.raw(0, f)) != Emag::shiftSteps(_poller.raw(1, f));
   if (row != PROP) return _poller.raw(0, f) != _poller.raw(1, f);
   float d = fabsf(Emag::propAngleDeg(_poller.raw(0, f)) - Emag::propAngleDeg(_poller.raw(1, f)));
   d = fmodf(d, 360.0f);

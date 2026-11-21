@@ -72,7 +72,7 @@ void InstallPrompt::draw() {
     readable(_running, v, sizeof(v));
     snprintf(line, sizeof(line), "Running: %s", v);
     text(&fonts::Font2, line, cx, DIALOG.y + 77, TFT_LIGHTGREY);
-    text(&fonts::Font2, "Keep power on. Restarts when done.", cx, DIALOG.y + 95, TFT_LIGHTGREY);
+    text(&fonts::Font2, "Keep power on 30 s after the restart.", cx, DIALOG.y + 95, TFT_LIGHTGREY);
   } else {
     text(&fonts::FreeSansBold9pt7b, "Install OLDER firmware?", cx, DIALOG.y + 20, TFT_YELLOW);
     readable(_new, v, sizeof(v));

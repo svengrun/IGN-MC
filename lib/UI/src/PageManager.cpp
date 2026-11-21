@@ -61,8 +61,12 @@ void PageManager::update() {
   if (availableMask() != _dotsMask) drawDots();
   _gestures.update();
   handleButtons();
-  for (Page* p : _pages) p->background();
+  background();
   _pages[_current]->update();
+}
+
+void PageManager::background() {
+  for (Page* p : _pages) p->background();
 }
 
 // Touch buttons below the screen.

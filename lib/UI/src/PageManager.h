@@ -21,6 +21,9 @@ public:
   Page* page(int i) const { return _pages[i]; }
   void begin(Page* start = nullptr);                  // onBegin() all pages, show start (or page 0)
   void update();                                      // call every loop after M5.update()
+  // Only the pages' background() (data, timers), no touches or drawing: for
+  // loops where something else owns the screen (the install prompt).
+  void background();
   bool show(int index);          // false if not shown (unavailable or already shown)
   bool show(Page* page);
   // Shown when the current page becomes unavailable.

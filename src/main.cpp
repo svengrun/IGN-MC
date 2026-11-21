@@ -154,7 +154,8 @@ void onIgnitionPpr(void*, int side, uint8_t ppr) {
 
 // One line per TACH_LOG_MS while a tach turns (and one with 0 rpm after it
 // stops), plus one at once on every TDA state change, e.g. the alarm.
-//   TD: 123.456 L1800 R1805 TDA +1.2 Ok      + = LEFT leads; "--" = not armed
+//   TD: 123.456 L1800 R1805 TDA +1.2 Ok G0/0   + = LEFT leads; "--" = not armed;
+//   G = tach edges dropped as glitches since power-on, left / right
 void logTach() {
   static uint32_t last = 0;
   static bool wasTurning = false;
@@ -165,8 +166,9 @@ void logTach() {
   if (!changed && (!(turning || wasTurning) || millis() - last < TACH_LOG_MS)) return;
   char deg[10] = "--";
   if (t.armed()) snprintf(deg, sizeof(deg), "%+.1f", t.divergenceDeg());
-  serialLog.record("TD", "L%d R%d TDA %s %s", (int)tachLeft.rpm(), (int)tachRight.rpm(), deg,
-                   TdaCalc::stateName(t.state()));
+  serialLog.record("TD", "L%d R%d TDA %s %s G%lu/%lu", (int)tachLeft.rpm(), (int)tachRight.rpm(), deg,
+                   TdaCalc::stateName(t.state()), (unsigned long)tachLeft.glitches(),
+                   (unsigned long)tachRight.glitches());
   last = millis();
   wasTurning = turning;
   lastState = t.state();
@@ -296,6 +298,10 @@ void drawBootScreen(bool paused) {
   M5.Display.setTextColor(paused ? TFT_YELLOW : TFT_DARKGREY, TFT_BLACK);
   M5.Display.drawString(paused ? "Touch to resume." : "Touch to pause startup.",
                         Layout::SCREEN_W / 2, y + 36);
+  if (!paused && FwTrial::pending()) {   // a fresh install rolls back if switched off now
+    M5.Display.setTextColor(TFT_YELLOW, TFT_BLACK);
+    M5.Display.drawString("New firmware: keep power on for 30 s", Layout::SCREEN_W / 2, y + 72);
+  }
   if (paused) drawOtherButton();
 }
 
@@ -464,8 +470,10 @@ void loop() {
       }
       if (!web.installWaiting()) { installPrompt.close(); waitRelease = true; }
     }
+    pages.background();              // data and timers go on; only drawing and touches pause
   } else if (waitRelease) {
     if (!M5.Touch.getCount()) waitRelease = false;
+    pages.background();
   } else {
     pages.update();
   }

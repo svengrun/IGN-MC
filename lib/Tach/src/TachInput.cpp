@@ -37,6 +37,7 @@ bool IRAM_ATTR TachInput::onCapture(mcpwm_unit_t, mcpwm_capture_channel_id_t,
   if (t->_haveLast) {
     uint32_t d = tick - t->_lastTick;   // wraps correctly
     if (d < MIN_TICKS) {                // glitch: drop this edge entirely
+      t->_glitches++;
       portEXIT_CRITICAL_ISR(&t->_mux);
       return false;
     }

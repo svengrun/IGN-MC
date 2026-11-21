@@ -226,7 +226,7 @@ void SetupPage::drawDialog() {
       readable(_version, v, sizeof(v));
       snprintf(line, sizeof(line), "Running: %s", v);
       text(&fonts::Font2, line, cx, DIALOG.y + 77, middle_center, TFT_LIGHTGREY, bg);
-      text(&fonts::Font2, "Keep power on. Restarts when done.", cx, DIALOG.y + 95, middle_center,
+      text(&fonts::Font2, "Keep power on 30 s after the restart.", cx, DIALOG.y + 95, middle_center,
            TFT_LIGHTGREY, bg);
       button(BTN_LEFT, "Cancel", false);
       button(BTN_RIGHT, "Install", true);

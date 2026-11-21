@@ -53,5 +53,6 @@ private:
   uint32_t _enterMs = 0;
   uint32_t _lastDraw = 0;
   bool     _stopRightPending = false;   // right "/I0" still to send after leaving
+  bool     _shown = false;              // between onEnter and onLeave: background() reads the ports
   uint32_t _leaveMs = 0;
 };

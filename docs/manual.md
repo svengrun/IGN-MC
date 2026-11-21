@@ -404,9 +404,10 @@ come as `.m5fw` files.
 | Web page | Firmware section: choose the file, **Install**. The file is uploaded, then the unit asks "Install from Wi-Fi?": tap **Install** on the unit within 2 minutes. **Cancel**, no answer or the engine starting cancels it. |
 | USB | With a computer: download `IGN-MC-flasher-<version>.zip` from the GitHub release. It holds the flasher and the firmware; its `README.md` explains how to run it. The first install on a new Core2 must be done this way. |
 
-SD card and web updates need the engine stopped. Keep the power on until the
-unit restarts. If anything goes wrong, the installed firmware stays and keeps
-working.
+SD card and web updates need the engine stopped. Keep the power on until 30
+seconds after the unit restarts (the install dialogs say "Keep power on 30 s
+after the restart."; see First start below). If anything goes wrong, the
+installed firmware stays and keeps working.
 
 <div class="pair">
 <figure><img src="img/screen_install_sd.png" alt="Install firmware from the SD card"><figcaption>SD card: file, new and running version</figcaption></figure>
@@ -430,7 +431,8 @@ before in a second slot. A newly installed firmware has to run for 30 seconds
 before it is kept. If it crashes, hangs or loses power before that, the unit
 starts the previous firmware again at the next power-on and logs "Firmware …
 failed to start: back to …". So after an update, leave the unit on for at
-least 30 seconds before switching it off.
+least 30 seconds before switching it off; the startup screen of a new firmware
+says so ("New firmware: keep power on for 30 s").
 
 **Starting the other firmware:** pause the startup (see 3. Startup). The
 paused screen then shows **Start other firmware** with the version in the
@@ -447,7 +449,7 @@ Each log line starts with a type and the seconds since power-on:
 |---|---|
 | `LS:` / `LR:` | Sent to / received from the left ignition |
 | `RS:` / `RR:` | Sent to / received from the right ignition |
-| `TD:` | Tach and TDA, once a second while the engine turns, e.g. `TD: 123.456 L1800 R1805 TDA +1.2 Ok` (+ = left leads) |
+| `TD:` | Tach and TDA, once a second while the engine turns, e.g. `TD: 123.456 L1800 R1805 TDA +1.2 Ok G0/0` (+ = left leads; G = tach pulses dropped as glitches since power-on, left / right) |
 | `FW:` | Firmware: the version running at each start, every update step (from the SD card or the web page, with the uploader's address), cancels, refusals, the first-start check and rollbacks |
 | `SYS:` | Unit messages, web log only (Wi-Fi events, startup) |
 

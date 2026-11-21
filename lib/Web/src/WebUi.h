@@ -19,6 +19,7 @@
 //                      written to the spare slot, then waits (STAGE_MS) for someone to
 //                      confirm it on the device: confirmInstall() / cancelInstall().
 //   POST /api/wifi     ssid, pass, client=1 (switch to client mode)
+// Every POST needs the header X-IGN-MC: 1, else 403 (cross-site request protection).
 
 #include <Arduino.h>
 #include <WebServer.h>
@@ -57,6 +58,7 @@ public:
 private:
   void begin();
   void sendError(int code, const char* msg);
+  bool fromPage();   // the request carries X-IGN-MC: 1 (sent by the page's own scripts)
   void handleState();
   void handleConfig();
   void handleLog();

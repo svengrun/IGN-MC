@@ -21,16 +21,19 @@ Result check(SdStorage& sd, const char* name, uint32_t* size, char* version, siz
   version[0] = 0;
   *size = 0;
   if (!sd.mount() || !sd.openRead(name, size)) return Result::OpenFailed;
+  if (*size < 1024) { sd.closeRead(); return Result::NotFirmware; }
   FwImage img;
   img.reset();
   uint32_t done = 0;
-  for (int n; (n = sd.read(buf, CHUNK)) > 0 && !img.found(); done += n) {
-    if (done == 0 && (buf[0] != IMAGE_MAGIC || *size < 1024)) { sd.closeRead(); return Result::NotFirmware; }
+  int n = 0;
+  while (!img.found() && done < *size && (n = sd.read(buf, CHUNK)) > 0) {
+    if (done == 0 && buf[0] != IMAGE_MAGIC) { sd.closeRead(); return Result::NotFirmware; }
     img.feed(buf, n);
+    done += n;
     yield();
   }
   sd.closeRead();
-  if (!img.found()) return done ? Result::NotIgnMc : Result::ReadError;
+  if (!img.found()) return n < 0 || done < *size ? Result::ReadError : Result::NotIgnMc;
   snprintf(version, len, "%s", img.version());
   return Result::Ok;
 }

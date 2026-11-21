@@ -27,6 +27,8 @@ public:
   uint8_t  ppr() const { return _ppr; }
 
   float    rpm() const { return _rpm; }
+  // Edges dropped as glitches (closer than 2 ms to the previous one) since power-on.
+  uint32_t glitches() const { return _glitches; }
   bool     active() const { return _active; }   // a pulse within TIMEOUT_MS
 
   // Edge times (80 MHz ticks, trailing (falling) edge of the tach pulse) since the last
@@ -49,6 +51,7 @@ private:
   volatile bool     _haveLast = false;
   volatile uint32_t _sumTicks = 0;     // periods since the last update()
   volatile uint32_t _periods = 0;
+  volatile uint32_t _glitches = 0;    // edges dropped as too close
   uint32_t          _edges[EDGE_BUF];
   volatile uint16_t _edgeHead = 0;     // written by the ISR (free-running)
   uint16_t          _edgeTail = 0;     // read by readEdges()
