@@ -238,6 +238,11 @@ class Bench:
         print("Alarm at 1800 rpm (above 6 deg for 2 s, clears below 4 deg)", flush=True)
         if not self.start_rpm(1800) or not self.zero():
             return
+        # The rpm change can shift the generator's channel phase and raise the alarm
+        # before zero() corrects it; it has to clear (below 4 deg) before the test.
+        if self.log.wait_state({"Ok"}, 10) is None:
+            self.result(False, "alarm didn't clear at 0 deg before the test")
+            return
         self.set_offset(4.5)
         self.log.collect(5)
         self.set_offset(5.5)
