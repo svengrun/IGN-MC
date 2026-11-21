@@ -61,11 +61,14 @@ that runs the Core2 from the aircraft bus.
 |---|---|---|
 | Power | Left side, upper part | Press to switch on. Hold for 6 s to switch off. |
 | USB-C | Left side, below the power button | Power on the bench, firmware install from a computer, USB log. |
-| microSD card slot | Bottom side, left of centre | Log files and firmware files (`.m5fw`). FAT16/32 or exFAT. Orientation: SD card contacts need to face upward. |
+| microSD card slot | Bottom side, left of centre | Log files and firmware files (`.m5fw`). FAT16/32 or exFAT. |
 | Reset (RST) | Bottom side, near the right end | Press to restart. Settings stay as they were. |
 | Touch buttons | The three red dots below the screen | Left = Brightness, middle = E-Mag (live data), right = Config |
 
 The touch buttons are part of the touch screen, not mechanical buttons.
+
+**microSD card:** insert the card with its contacts on the screen side: with the
+screen facing you, you see the card's gold contacts as you push it in.
 
 ## 2.3 DA-15 connector
 
