@@ -106,7 +106,7 @@ easy drop-in replacement.
   the P-Mag's TX (pin 3) to IGN-MC's RX.
 - **Protect the +12 V aircraft power (pin 5) with a 1 A fuse or circuit
   breaker.**
-- **The RS-232 ports are not isolated**: both ignitions and the unit's power
+- **The RS-232 ports are not isolated:** both ignitions and the unit's power
   share one ground (pin 13).
 - **RS-232:** 9600 baud, 8 data bits, no parity, 1 stop bit.
 - **Tach inputs:** the ignitions' tach outputs (12 V pulses). They go through
@@ -155,7 +155,7 @@ So pause the startup before timing the ignitions, and leave it paused until
 you are done.
 
 **Ignition start-up delay:** after power-up the ignitions may not answer for
-10–15 seconds and sometimes even longer. The unit keeps trying every 3 seconds; the values appear as soon
+10–15 seconds, sometimes up to about 45 seconds. The unit keeps trying every 3 seconds; the values appear as soon
 as an ignition answers. Until then that side shows `--`.
 
 # 4. Pages
