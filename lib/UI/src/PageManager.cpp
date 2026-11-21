@@ -35,21 +35,28 @@ bool PageManager::show(int index) {
   return true;
 }
 
-void PageManager::redraw() {
-  if (_current < 0) return;
-  _pages[_current]->onLeave();
-  enter(_pages[_current]);
-}
-
-// Every page starts from the same text state, whatever the previous page left
-// behind (pages like BrightnessPage don't set a font themselves).
-void PageManager::enter(Page* page) {
+namespace {
+// Every page starts from the same text state, whatever was drawn before
+// (pages like BrightnessPage don't set a font themselves).
+void clearScreen() {
   M5.Display.fillScreen(TFT_BLACK);
   M5.Display.setFont(&fonts::Font0);
   M5.Display.setTextSize(1);
   M5.Display.setTextDatum(top_left);
   M5.Display.setTextPadding(0);
   M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
+}
+}  // namespace
+
+void PageManager::repaint() {
+  if (_current < 0) return;
+  clearScreen();
+  _pages[_current]->repaint();
+  drawDots();
+}
+
+void PageManager::enter(Page* page) {
+  clearScreen();
   page->onEnter();
   drawDots();
 }

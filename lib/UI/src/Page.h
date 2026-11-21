@@ -13,6 +13,10 @@ public:
   virtual void onLeave() {}      // page is about to be hidden
   virtual void background() {}   // every loop, even while the page is hidden
   virtual void update() {}       // every loop, only while visible
+  // Draw the shown page again after something drew over it (screen already
+  // cleared), without the onLeave/onEnter side effects (stream restarts, pollers).
+  // The default re-enters, for pages where that has none.
+  virtual void repaint() { onEnter(); }
 
   // false = can't be opened now (swipes skip it, its button does nothing);
   // if it is shown, PageManager switches to the fallback page.

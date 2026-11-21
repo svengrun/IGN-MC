@@ -13,7 +13,7 @@ constexpr uint32_t CLIENT_SWITCH_MS = 800;   // reply first, then drop the AP
 // X-IGN-MC: 1 on every POST. A browser sends a custom header on another site's
 // request only after a CORS preflight, which this server never answers, so other
 // pages open in a browser on the same network can't post to the device (CSRF).
-const char* HEADERS[] = {"X-Size", "X-IGN-MC"};
+const char* HEADERS[] = {"X-Size", "X-IGN-MC", "Content-Type"};
 
 const char* writeStateName(ConfigPoller::WriteState s) {
   switch (s) {
@@ -37,15 +37,19 @@ void jsonStr(String& j, const char* s) {
 
 void WebUi::begin() {
   _logBuf = (char*)(psramFound() ? ps_malloc(LOG_CHUNK) : malloc(LOG_CHUNK));
-  _server.collectHeaders(HEADERS, 2);
-  _server.on("/", HTTP_GET, [this] {
-    _server.sendHeader("Cache-Control", "no-cache");
-    _server.send_P(200, "text/html", WEB_PAGE);
-  });
-  _server.on("/api/state", HTTP_GET, [this] { handleState(); });
-  _server.on("/api/config", HTTP_POST, [this] { handleConfig(); });
-  _server.on("/api/log", HTTP_GET, [this] { handleLog(); });
-  _server.on("/api/wifi", HTTP_POST, [this] { handleWifi(); });
+  _server.collectHeaders(HEADERS, sizeof(HEADERS) / sizeof(HEADERS[0]));
+  // Every request must name the device as its host (DNS rebinding guard).
+  auto guarded = [this](void (WebUi::*h)()) {
+    return [this, h] {
+      if (!hostOk()) return sendError(403, "Wrong host name");
+      (this->*h)();
+    };
+  };
+  _server.on("/", HTTP_GET, guarded(&WebUi::handlePage));
+  _server.on("/api/state", HTTP_GET, guarded(&WebUi::handleState));
+  _server.on("/api/config", HTTP_POST, guarded(&WebUi::handleConfig));
+  _server.on("/api/log", HTTP_GET, guarded(&WebUi::handleLog));
+  _server.on("/api/wifi", HTTP_POST, guarded(&WebUi::handleWifi));
   _server.on("/api/update", HTTP_POST, [this] { finishUpload(); }, [this] { handleUpload(); });
   _server.onNotFound([this] { sendError(404, "Not found"); });
   _server.begin();
@@ -69,6 +73,40 @@ void WebUi::update() {
 }
 
 bool WebUi::fromPage() { return _server.header("X-IGN-MC") == "1"; }
+
+// The Host header must be the device: its address, or the mDNS name. A page
+// that re-points its own DNS name at the device (DNS rebinding) would otherwise
+// count as the same origin and could send X-IGN-MC. No Host at all (very old
+// HTTP clients, not browsers) is let through.
+bool WebUi::hostOk() {
+  String h = _server.hostHeader();
+  const int colon = h.indexOf(':');
+  if (colon >= 0) h = h.substring(0, colon);
+  h.toLowerCase();
+  if (h.endsWith(".")) h.remove(h.length() - 1);
+  if (h.length() == 0) return true;
+  const String name = WifiManager::hostName();
+  return h == _wifi.ip().toString() || h == name + ".local" || h == name;
+}
+
+void WebUi::handlePage() {
+  _server.sendHeader("Cache-Control", "no-cache");
+  _server.send_P(200, "text/html", WEB_PAGE);
+}
+
+// Refuses an upload at its start or first block: answers at once and drops the
+// connection, so the server doesn't read the rest of the file inside loop().
+void WebUi::refuseUpload(const char* why) {
+  snprintf(_upMsg, sizeof(_upMsg), "%s", why);
+  if (_upBegun) Update.abort();
+  if (_upBegun && _hooks.installEnd) _hooks.installEnd(false, _upMsg);
+  _upOk = false;
+  _upBegun = false;
+  _upRefused = true;
+  _log.record("FW", "Web upload from %s refused: %s", _upFrom, why);
+  _server.send(400, "text/plain", _upMsg);
+  _server.client().stop();
+}
 
 void WebUi::sendError(int code, const char* msg) {
   _server.send(code, "text/plain", msg);
@@ -179,29 +217,31 @@ void WebUi::handleWifi() {
 
 // Streams the .m5fw into the spare OTA slot, like SdFirmwareUpdate.
 void WebUi::handleUpload() {
+  // The server also calls this for a POST with a plain (non-multipart) body, in
+  // its "raw" mode, where there is no upload object: upload() would crash.
+  // Such a request has no file part; finishUpload() refuses it.
+  String type = _server.header("Content-Type");
+  type.toLowerCase();
+  if (!type.startsWith("multipart/form-data")) return;
   HTTPUpload& up = _server.upload();
   switch (up.status) {
     case UPLOAD_FILE_START: {
       snprintf(_upFrom, sizeof(_upFrom), "%s", _server.client().remoteIP().toString().c_str());
-      if (_staged) {            // leave the waiting one alone
-        _upOk = false;
-        _upBegun = false;
-        strcpy(_upMsg, "Another update is waiting on the device");
-        return;
-      }
+      _upRequest = true;        // this request has a file part (finishUpload checks it)
+      _upRefused = false;
       _upOk = false;
       _upBegun = false;
+      if (_staged) return refuseUpload("Another update is waiting on the device");   // leave it alone
       _upDone = 0;
       _upPct = -1;
       _upSize = strtoul(_server.header("X-Size").c_str(), nullptr, 10);
       _img.reset();
-      if (!fromPage()) { strcpy(_upMsg, "Missing X-IGN-MC header"); return; }
-      if (_lock.locked()) { strcpy(_upMsg, "Engine turning: update blocked"); return; }
+      if (!hostOk())      return refuseUpload("Wrong host name");
+      if (!fromPage())    return refuseUpload("Missing X-IGN-MC header");
+      if (_lock.locked()) return refuseUpload("Engine turning: update blocked");
       FwTrial::confirm();   // the IDF refuses an install while the running image is on trial
-      if (!Update.begin(_upSize ? _upSize : UPDATE_SIZE_UNKNOWN)) {
-        strcpy(_upMsg, _upSize ? "File too big for the firmware slot" : "Can't start the update");
-        return;
-      }
+      if (!Update.begin(_upSize ? _upSize : UPDATE_SIZE_UNKNOWN))
+        return refuseUpload(_upSize ? "File too big for the firmware slot" : "Can't start the update");
       _upBegun = true;
       _upOk = true;
       strcpy(_upMsg, "");
@@ -212,19 +252,11 @@ void WebUi::handleUpload() {
     }
     case UPLOAD_FILE_WRITE:
       if (!_upOk) return;
-      if (_upDone == 0 && (up.currentSize == 0 || up.buf[0] != 0xE9)) {
-        strcpy(_upMsg, "Not an ESP32 firmware image");
-        _upOk = false;
-        Update.abort();
-        return;
-      }
+      if (_upDone == 0 && (up.currentSize == 0 || up.buf[0] != 0xE9))
+        return refuseUpload("Not an ESP32 firmware image");
       _img.feed(up.buf, up.currentSize);
-      if (Update.write(up.buf, up.currentSize) != up.currentSize) {
-        strcpy(_upMsg, "Write to flash failed");
-        _upOk = false;
-        Update.abort();
-        return;
-      }
+      if (Update.write(up.buf, up.currentSize) != up.currentSize)
+        return refuseUpload("Write to flash failed");
       _upDone += up.currentSize;
       if (_upSize && _hooks.installProgress) {
         const int pct = (int)(_upDone * 100 / _upSize);
@@ -240,6 +272,7 @@ void WebUi::handleUpload() {
       }
       break;   // Update.end() only once confirmed on the device
     case UPLOAD_FILE_ABORTED:   // connection lost: the server won't call finishUpload()
+      if (_upRefused) return;   // we dropped it (refuseUpload), already answered and logged
       if (_staged) return;      // a second upload doesn't touch the waiting one
       if (_upBegun && _upOk) Update.abort();
       strcpy(_upMsg, "Upload aborted");
@@ -252,6 +285,13 @@ void WebUi::handleUpload() {
 }
 
 void WebUi::finishUpload() {
+  // Only a request whose file part went through handleUpload() counts: the
+  // upload state is per request, so a POST without a file can't act on an old one.
+  const bool request = _upRequest;
+  _upRequest = false;
+  if (_upRefused) { _upRefused = false; return; }   // answered in refuseUpload()
+  if (!hostOk()) return sendError(403, "Wrong host name");
+  if (!request) return sendError(400, "No firmware file in the request");
   if (!_upOk) {
     _log.record("FW", "Web upload from %s refused: %s", _upFrom, _upMsg[0] ? _upMsg : "upload failed");
     if (_upBegun && _hooks.installEnd) _hooks.installEnd(false, _upMsg);
@@ -272,6 +312,7 @@ void WebUi::confirmInstall() {
   _staged = false;
   if (_lock.locked()) return cancelInstall("Engine turning: update cancelled");
   _log.record("FW", "Web install of %s confirmed on the device", _img.version());
+  _upOk = false;                 // this upload is used up, whatever happens next
   if (!Update.end(true)) {
     strcpy(_upMsg, "Image check failed: running firmware kept");
     _log.record("FW", "Web install of %s failed: image check failed, %s kept", _img.version(), _version);
@@ -288,6 +329,7 @@ void WebUi::confirmInstall() {
 
 void WebUi::cancelInstall(const char* why) {
   _staged = false;
+  _upOk = false;
   Update.abort();
   snprintf(_upMsg, sizeof(_upMsg), "%s", why);
   _log.record("FW", "Web install of %s not done: %s", _img.version(), why);

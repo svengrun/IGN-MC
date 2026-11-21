@@ -131,6 +131,7 @@ BrightnessPage    brightnessPage(brightness);
 
 PageManager pages;
 InstallPrompt installPrompt;   // web upload waiting for a tap on the device
+uint32_t repaintAt = 0;        // != 0: a message is on screen, repaint the page then
 
 SdStorage       sdCard(SD_CS_PIN);
 SerialLogger serialLog(sdCard, Serial);       // RS-232 traffic to SD card / USB serial
@@ -244,7 +245,9 @@ WebUi::Hooks webHooks() {
     serialLog.flushSd();
     if (installPrompt.isOpen()) installPrompt.drawBusy(msg);
     else                        WifiPage::drawInstallEnd(msg, ok);
-    if (!ok) { delay(2000); pages.redraw(); }
+    // The message stays 2 s while loop() keeps running (data only, see loop());
+    // with the engine turning the page comes back at once.
+    if (!ok) repaintAt = millis() + (engineLock.locked() ? 0 : 2000) + 1;
   };
   h.installAsk = [](const char* version, size_t size) {
     installPrompt.open(version, FW_VERSION, size);
@@ -474,6 +477,9 @@ void loop() {
   } else if (waitRelease) {
     if (!M5.Touch.getCount()) waitRelease = false;
     pages.background();
+  } else if (repaintAt) {            // an install message is shown: data only until it's due
+    if ((int32_t)(millis() - repaintAt) >= 0) { repaintAt = 0; pages.repaint(); }
+    else pages.background();
   } else {
     pages.update();
   }

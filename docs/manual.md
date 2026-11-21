@@ -339,7 +339,9 @@ computers and phones. Wi-Fi stays on with the engine running.
 the log and, with the engine stopped, upload firmware; it is only installed
 once someone taps **Install** on the unit itself. In AP mode only devices with
 the Wi-Fi password get in. Use client mode only on a network you trust, and
-switch Wi-Fi off when you don't need it.
+switch Wi-Fi off when you don't need it. The unit only answers requests that
+come from its own web page and are addressed to its own address or
+`ign-mc.local`, so other web sites open in a browser can't change it.
 
 # 5. Web page
 
@@ -386,12 +388,18 @@ only change while the Config page is open on the unit.
 2. For each ignition, every value is sent and read back. A value that doesn't
    read back correctly is sent again, up to three times.
 3. Only when all values of a side match are they stored permanently in the
-   ignition. If one doesn't match, nothing is stored for that side and the page
-   says which value failed, for example "Left max adv not confirmed: nothing
-   stored".
-4. The second ignition is written 1 second after the first.
-5. Everything is read back once more: "Written and read back", or which value
-   differs.
+   ignition (command `/W`). If one doesn't match, nothing is stored for that
+   side and the page says which value failed, for example "Left max adv not
+   confirmed: nothing stored".
+4. The store counts only once the ignition answers it (it echoes every
+   command). Without that answer `/W` is sent again, up to three times, and
+   then the write stops with "Left /W not confirmed: may not be stored". The
+   read-back can't tell: it reads the values the ignition holds in memory,
+   stored or not.
+5. The second ignition is written 1 second after the first.
+6. Everything is read back once more: "Written and read back", or which value
+   differs. Leaving the Config page during this read-back gives "Stored, but
+   not read back".
 
 # 6. Firmware update
 
@@ -486,6 +494,8 @@ FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
 | TDA tach ppr L2 R1 differ | The ignitions are set to different tach pulses per revolution | Set both to the same tach PPR on the web page (engine stopped). |
 | Write failed (Config title) | A settings write from the web page didn't finish | See the message on the web page (below). The settings are read again at once; check them before writing again. |
 | Left max adv not confirmed: nothing stored | A value didn't read back correctly after three tries, so that side wasn't stored. "Right not stored" means the left side was already stored. | Check the wiring and write again. Values sent before the failure may stay in the ignition's memory (not stored) until power-off. |
+| Left /W not confirmed: may not be stored | The ignition didn't answer the store command (`/W`) after three tries | Check the wiring and write again. Until stored, the values sent are only in the ignition's memory until power-off. |
+| Stored, but not read back: Config page left | The settings were stored, but the Config page was left before the final read-back | Open the Config page and check the values. |
 | Read-back differs: left ppr | After the write, a value read back differs from the one written | Check the value and write again. |
 | Left settings not read recently | Not every setting of that side was read in the last 15 s | Wait until all values show, then write again. |
 | Config page not shown on the device | Settings can only be written while the Config page is open on the unit | Open the Config page on the unit. |

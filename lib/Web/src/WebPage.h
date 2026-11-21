@@ -95,7 +95,7 @@ function paint(){if(!st)return;const c=st.cfg,blocked=st.locked||!c.on;
  on.className=c.on?'msg ok':'mut';
  $('cfgAge').textContent=c.on?(c.sides.every(x=>x.live)?'live from both ignitions':c.sides.some(x=>x.live)?'one side not answering':'no answer from the ignitions'):''}
 function side(s){const o={};for(const f of F){const v=f.k in edit[s]?edit[s][f.k]:cur(s,f.k);if(v===null)return null;o[f.k]=v}return o}
-let upWait=false;   // upload sent, waiting for the tap on the device
+let upWait=false,upBusy=false;   // waiting for the tap on the device / uploading
 $('write').onclick=async()=>{const p=new URLSearchParams();
  for(const s of[0,1]){if(!Object.keys(edit[s]).length)continue;const v=side(s);if(!v){msg('cfgMsg','A side has no values yet','bad');return}
   const pre=s?'r':'l';p.append(pre,'1');for(const k in v)p.append(pre+k,v[k])}
@@ -110,6 +110,7 @@ async function poll(){try{const r=await fetch('/api/state');st=await r.json();co
  if(writing&&(c.w==='done'||c.w==='failed'||c.w==='idle')){writing=false;
   if(c.w==='done'){edit=[{},{}];msg('cfgMsg',c.msg,'ok')}else msg('cfgMsg',c.msg||'Write stopped','bad')}
  else if(writing)msg('cfgMsg',c.msg,'warn');
+ $('inst').disabled=st.locked||upBusy||upWait;   // no uploads while the engine turns
  const u=st.upd;
  if(u.wait){upWait=true;msg('fwMsg','Uploaded '+u.ver+'. Confirm the install on the device (Install on its screen).','warn')}
  else if(upWait){upWait=false;$('inst').disabled=false;$('prog').style.width='0';
@@ -124,10 +125,10 @@ $('inst').onclick=()=>{const f=$('file').files[0];if(!f){msg('fwMsg','Choose a .
  if(!/\.(m5fw|bin)$/i.test(f.name)){msg('fwMsg','Not a firmware file: choose a .m5fw file','bad');return}
  const x=new XMLHttpRequest();x.open('POST','/api/update');x.setRequestHeader('X-Size',f.size);x.setRequestHeader('X-IGN-MC','1');
  x.upload.onprogress=e=>{if(e.lengthComputable)$('prog').style.width=(e.loaded*100/e.total)+'%'};
- x.onload=()=>{if(x.status===202){upWait=true;msg('fwMsg',x.responseText,'warn');return}   // button stays off until decided
+ x.onload=()=>{upBusy=false;if(x.status===202){upWait=true;msg('fwMsg',x.responseText,'warn');return}   // button stays off until decided
   msg('fwMsg',x.responseText||'Update failed','bad');$('prog').style.width='0';$('inst').disabled=false};
- x.onerror=()=>{msg('fwMsg','Connection lost during the update','bad');$('inst').disabled=false};
- const d=new FormData();d.append('fw',f,f.name);$('inst').disabled=true;msg('fwMsg','Uploading '+f.name,'warn');x.send(d)};
+ x.onerror=()=>{upBusy=false;msg('fwMsg','Upload stopped: the device refused it or the connection was lost','bad');$('inst').disabled=false};
+ const d=new FormData();d.append('fw',f,f.name);$('inst').disabled=true;upBusy=true;msg('fwMsg','Uploading '+f.name,'warn');x.send(d)};
 
 let next=0,paused=false,all='';const log=$('log');
 async function logPoll(){if(!paused){try{const r=await fetch('/api/log?from='+next);const t=await r.text();

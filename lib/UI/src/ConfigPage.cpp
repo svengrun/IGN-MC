@@ -46,6 +46,14 @@ void ConfigPage::onEnter() {
   _lastDraw = 0;
 }
 
+void ConfigPage::repaint() {
+  for (auto& row : _cells)
+    for (Cell& c : row) c = Cell();
+  _title = -1;
+  drawStatic();
+  _lastDraw = 0;
+}
+
 void ConfigPage::update() {
   if (millis() - _lastDraw < DRAW_EVERY_MS) return;
   _lastDraw = millis();

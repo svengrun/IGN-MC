@@ -25,6 +25,7 @@ public:
 
   void onEnter() override;
   void onLeave() override;
+  void repaint() override;   // redraw only: the streams keep running
   void background() override;
   void update() override;
 

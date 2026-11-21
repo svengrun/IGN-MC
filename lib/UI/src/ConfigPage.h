@@ -21,6 +21,7 @@ public:
 
   void onEnter() override;
   void onLeave() override { _poller.stop(); }
+  void repaint() override;   // redraw only: the poller (and a running write) carry on
   void background() override { _poller.update(); }   // runs only while started (page shown)
   void update() override;                             // drawing
   bool available() const override { return !_lock.locked(); }

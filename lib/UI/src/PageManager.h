@@ -30,7 +30,7 @@ public:
   void setFallbackPage(Page* page) { _fallback = page; }
   int  current() const { return _current; }
   Page* currentPage() const { return _current >= 0 ? _pages[_current] : nullptr; }
-  void redraw();                 // re-enter the shown page (after something drew over it)
+  void repaint();                // draw the shown page again (after something drew over it)
   // Page opened by the left, middle and right touch button (nullptr = none).
   void setButtonPages(Page* left, Page* middle, Page* right) {
     _buttonPages[0] = left;

@@ -20,8 +20,10 @@
 //  - Write: "/*", "/I0", then /M /N /C /D /L /T, each one read back and
 //    compared before the next (sent again up to WRITE_TRIES times; a lost
 //    command would otherwise be stored unnoticed by /W). /W only once all of
-//    a side's values matched, else the write stops there without /W. The
-//    second side 1 s after the first /W (/W causes a brief engine miss).
+//    a side's values matched, else the write stops there without /W. /W itself
+//    counts only once the ignition echoes it ("/W"; it echoes every command),
+//    sent again up to WRITE_TRIES times: the read-back can't tell, it reads RAM.
+//    The second side 1 s after the first /W (/W causes a brief engine miss).
 //    /L is not editable: it sends the LED mode read from
 //    that side, which must be fresh and valid (0..3) like the other settings,
 //    or the write is refused. Then a sweep reads everything back and compares.
@@ -110,6 +112,7 @@ private:
   void sendNext();
   void stepWrite();
   void finishWrite(WriteState s, const char* msg);
+  void afterFlash();                   // /W confirmed: other side, or read back
   void verify();
   bool retrySilent();                  // true if it sent something
   Emag::Command writeCommand(int f) const;
@@ -140,7 +143,8 @@ private:
   int      _wCur = 0;                // side being written
   uint8_t  _wStep = 0;               // 0 "/*", 1 "/I0", 2 settings
   uint8_t  _wItem = 0;               // setting being written (WRITE_ORDER)
-  uint8_t  _wPhase = 0;              // 0 set, 1 ask, 2 wait for the reply
+  uint8_t  _wPhase = 0;              // 0 set, 1 ask, 2 wait for the reply, 3 wait for the /W echo
+  bool     _wEchoSeen = false;       // "/W" echo from the side being written
   uint8_t  _wTry = 0;                // sends of this setting so far
   uint32_t _wAskMs = 0;              // read-back request sent
   uint32_t _wAt = 0;                 // when the next step is due

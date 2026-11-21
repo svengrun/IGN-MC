@@ -127,6 +127,11 @@ void EmagPage::onEnter() {
 
 // Talking to the ignitions happens here, so it goes on while something else
 // owns the screen (install prompt); update() only draws.
+void EmagPage::repaint() {
+  drawStatic();
+  _lastDraw = 0;   // values at the next update()
+}
+
 void EmagPage::background() {
   _tda.update();
   if (_shown) {

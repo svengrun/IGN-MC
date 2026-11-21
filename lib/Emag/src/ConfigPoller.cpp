@@ -62,8 +62,10 @@ void ConfigPoller::start() {
 }
 
 void ConfigPoller::stop() {
-  if (_wState == WriteState::Writing || _wState == WriteState::Verifying)
+  if (_wState == WriteState::Writing)
     finishWrite(WriteState::Failed, "Stopped: Config page left (engine turning?)");
+  else if (_wState == WriteState::Verifying)   // every /W was echoed: stored, just not read back
+    finishWrite(WriteState::Failed, "Stored, but not read back: Config page left");
   _running = false;
   _changes++;
 }
@@ -175,6 +177,21 @@ bool ConfigPoller::matches(int side, int f) const {
 // matched. A setting that never matches stops the write without /W.
 void ConfigPoller::stepWrite() {
   const int f = _wItem < WRITE_ITEMS ? WRITE_ORDER[_wItem] : -1;
+  if (_wPhase == 3) {                      // waiting for the "/W" echo
+    if (!_wEchoSeen && millis() - _wAskMs <= REPLY_MS) return;
+    if (_wEchoSeen) { afterFlash(); return; }
+    if (++_wTry < WRITE_TRIES) {           // send /W again
+      _wPhase = 0;
+      _wAt = millis() + WRITE_GAP_MS;
+      return;
+    }
+    const bool otherStored = _wCur == 1 && _wSide[0];
+    snprintf(_wBuf, sizeof(_wBuf), "%s /W not confirmed: %s", _wCur ? "Right" : "Left",
+             otherStored ? "left stored, right may not be" : "may not be stored");
+    finishWrite(WriteState::Failed, _wBuf);
+    _cfgIndex = 0;
+    return;
+  }
   if (_wPhase == 2) {                      // waiting for the read-back
     const Side& s = _sides[_wCur];
     const bool got = s.have[f] && (int32_t)(s.readMs[f] - _wAskMs) >= 0;
@@ -224,8 +241,16 @@ void ConfigPoller::stepWrite() {
     }
     return;
   }
-  ign->send(Emag::writeFlash());           // all confirmed
+  ign->send(Emag::writeFlash());           // all confirmed; counts once echoed
   _wDoneMs = millis();
+  _wAskMs = millis();
+  _wEchoSeen = false;
+  _wPhase = 3;
+}
+
+void ConfigPoller::afterFlash() {
+  _wTry = 0;
+  _wPhase = 0;
   if (_wCur == 0 && _wSide[1]) {           // other side after the /W engine miss
     _wCur = 1;
     _wStep = 0;
@@ -279,6 +304,12 @@ void ConfigPoller::readReplies(int side) {
     EmagIgnition::Event e = s.ign->poll();
     if (e == EmagIgnition::Event::None) break;
     if (e != EmagIgnition::Event::Line) continue;
+    const char* l = s.ign->line();
+    while (*l == ' ') l++;
+    if (l[0] == '/' && l[1] == 'W' && (l[2] == 0 || l[2] == ' ')) {   // the /W echo
+      if (_wState == WriteState::Writing && _wPhase == 3 && side == _wCur) _wEchoSeen = true;
+      continue;
+    }
     char letter;
     uint8_t value;
     if (!Emag::parseReply(s.ign->line(), letter, value)) continue;

@@ -19,7 +19,9 @@
 //                      written to the spare slot, then waits (STAGE_MS) for someone to
 //                      confirm it on the device: confirmInstall() / cancelInstall().
 //   POST /api/wifi     ssid, pass, client=1 (switch to client mode)
-// Every POST needs the header X-IGN-MC: 1, else 403 (cross-site request protection).
+// Every POST needs the header X-IGN-MC: 1, else 403 (cross-site request protection),
+// and every request a Host that is the device's address or ign-mc.local (DNS
+// rebinding). A refused upload is answered at once and its connection dropped.
 
 #include <Arduino.h>
 #include <WebServer.h>
@@ -59,6 +61,9 @@ private:
   void begin();
   void sendError(int code, const char* msg);
   bool fromPage();   // the request carries X-IGN-MC: 1 (sent by the page's own scripts)
+  bool hostOk();     // Host is the device (address or mDNS name)
+  void handlePage();
+  void refuseUpload(const char* why);
   void handleState();
   void handleConfig();
   void handleLog();
@@ -82,6 +87,8 @@ private:
   bool     _upBegun = false;
   char     _upMsg[64] = "";
   char     _upFrom[16] = "";           // uploader's IP address, for the log
+  bool     _upRequest = false;         // the current request has a file part
+  bool     _upRefused = false;         // refused and answered in handleUpload()
   size_t   _upSize = 0, _upDone = 0;
   int      _upPct = -1;
   FwImage  _img;                       // version tag found in the upload
