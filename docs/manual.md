@@ -61,7 +61,7 @@ that runs the Core2 from the aircraft bus.
 |---|---|---|
 | Power | Left side, upper part | Press to switch on. Hold for 6 s to switch off. |
 | USB-C | Left side, below the power button | Power on the bench, firmware install from a computer, USB log. |
-| microSD card slot | Bottom side, left of centre | Log files and firmware files (`.m5fw`). FAT16/32 or exFAT. |
+| microSD card slot | Bottom side, left of centre | Log files and firmware files (`.m5fw`). FAT16/32 or exFAT. Orientation: SD card contacts need to face upward. |
 | Reset (RST) | Bottom side, near the right end | Press to restart. Settings stay as they were. |
 | Touch buttons | The three red dots below the screen | Left = Brightness, middle = E-Mag (live data), right = Config |
 
@@ -106,10 +106,10 @@ easy drop-in replacement.
   the P-Mag's TX (pin 3) to IGN-MC's RX.
 - **Protect the +12 V aircraft power (pin 5) with a 1 A fuse or circuit
   breaker.**
-- The RS-232 ports are **not isolated**: both ignitions and the unit's power
+- **The RS-232 ports are not isolated**: both ignitions and the unit's power
   share one ground (pin 13).
-- RS-232: 9600 baud, 8 data bits, no parity, 1 stop bit.
-- Tach inputs: the ignitions' tach outputs (12 V pulses). They go through
+- **RS-232:** 9600 baud, 8 data bits, no parity, 1 stop bit.
+- **Tach inputs:** the ignitions' tach outputs (12 V pulses). They go through
   optocouplers on the board.
 
 ## 2.5 Power
@@ -148,14 +148,14 @@ transmitters stay switched off). Touch again to continue; the tach check then
 runs again.
 
 **Why pause:** besides being a safety feature, it is needed to time the
-ignitions. To clock a P-Mag to TDC with the procedure in the E-Mag ignition
-manual, the P-Mag has to stay in setup mode. When the unit talks to an
+ignitions. To clock a P-Mag to TDC with the procedure in the P-Mag ignition
+manual, the P-Mag has to stay in setup mode. When the IGN-MC talks to an
 ignition it takes it out of setup mode, which makes setting TDC impossible.
 So pause the startup before timing the ignitions, and leave it paused until
 you are done.
 
 **Ignition start-up delay:** after power-up the ignitions may not answer for
-10–15 seconds. The unit keeps trying every 3 seconds; the values appear as soon
+10–15 seconds and sometimes even longer. The unit keeps trying every 3 seconds; the values appear as soon
 as an ignition answers. Until then that side shows `--`.
 
 # 4. Pages
