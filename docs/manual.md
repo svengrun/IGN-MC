@@ -89,7 +89,7 @@ screen facing you, you see the card's gold contacts as you push it in.
 The drawing shows the unit's socket from the front. The solder side of the
 mating plug looks the same, so you can wire the plug from it.
 
-Note: This unit is pin-to-pin compatible with an EI Commander, making it an
+Note: this unit is pin-to-pin compatible with an EI Commander, making it an
 easy drop-in replacement.
 
 ## 2.4 Wiring
@@ -122,7 +122,7 @@ easy drop-in replacement.
 | Input | 7–18 V, made for 12 V aircraft systems. **Not for 24/28 V systems.** |
 | Aircraft fuse | **1 A fuse or circuit breaker** in the +12 V supply (pin 5). |
 | Protection | Reverse polarity up to −40 V. Above about 20 V a protection diode conducts and a 1.1 A self-resetting fuse trips. |
-| Battery | None: the Core2's battery is removed for safety and the firmware does not support it. Back-up power can be provided via the USB C port. |
+| Battery | None: the Core2's battery is removed for safety and the firmware does not support it. Back-up power can be provided via the USB-C port. |
 
 **Automatic power-on:** when external power (aircraft bus or USB) is applied,
 the unit automatically turns on.
@@ -158,8 +158,9 @@ So pause the startup before timing the ignitions, and leave it paused until
 you are done.
 
 **Ignition start-up delay:** after power-up the ignitions may not answer for
-10–15 seconds, sometimes up to about 45 seconds. The unit keeps trying every 3 seconds; the values appear as soon
-as an ignition answers. Until then that side shows `--`.
+10–15 seconds, sometimes up to about 45 seconds. The unit keeps trying every
+3 seconds; the values appear as soon as an ignition answers. Until then that
+side shows `--`.
 
 # 4. Pages
 
@@ -175,7 +176,8 @@ buttons below the screen. The dots at the bottom show which page is open.
 | Wi-Fi | — | swipe, engine stopped only |
 
 A short click sounds when a touch does something, and a low tone when the
-control can't be used right now (switch off on the Setup page).
+control can't be used right now. The sounds can be turned off on the Setup
+page.
 
 ## 4.1 Brightness
 
@@ -294,6 +296,9 @@ Shows the settings of both ignitions side by side, read from the ignitions:
 A value is red when left and right differ. Prop angles are red when they are
 more than 2° apart. `--` means that side hasn't answered for 3 seconds.
 
+Start delay, tach PPR, LED mode and the ignitions' firmware version are shown
+only on the web page.
+
 The page is only available with the engine stopped (tach below 50 rpm). While
 it is open, settings can be changed from the web page; the title then shows
 "Writing", followed by "Written" or "Write failed".
@@ -329,11 +334,16 @@ The page shows the network, the address of the web page (also as a QR code)
 and how many devices are connected. The name `ign-mc.local` also works on most
 computers and phones. Wi-Fi stays on with the engine running.
 
+**Security:** the web page has no password. Anyone who can reach it can read
+the log and, with the engine stopped, install firmware. In AP mode only
+devices with the Wi-Fi password get in. Use client mode only on a network you
+trust, and switch Wi-Fi off when you don't need it.
+
 # 5. Web page
 
 Open the address shown on the Wi-Fi page in a browser. The web page needs no
-internet connection and has no password; settings can only change while the
-Config page is open on the unit.
+internet connection and has no password (see Security in 4.5); settings can
+only change while the Config page is open on the unit.
 
 - **Status:** engine stopped or turning, and whether the unit shows its Config
   page.
@@ -389,11 +399,11 @@ come as `.m5fw` files.
 |---|---|
 | SD card | Copy the `.m5fw` to the card's root folder. On the Setup page pick it and tap **Install selected**, then **Install**. |
 | Web page | Firmware section: choose the file, **Install**. |
-| USB | With a computer: `flasher/flash_m5.py` (see `flasher/README.md`). The first install on a new Core2 must be done this way. |
+| USB | With a computer: download `IGN-MC-flasher-<version>.zip` from the GitHub release. It holds the flasher and the firmware; its `README.md` explains how to run it. The first install on a new Core2 must be done this way. |
 
 SD card and web updates need the engine stopped. Keep the power on until the
-unit restarts. If anything goes
-wrong, the installed firmware stays and keeps working.
+unit restarts. If anything goes wrong, the installed firmware stays and keeps
+working.
 
 # 7. Logging
 
@@ -414,10 +424,17 @@ and so on.
 | Message | Meaning | What to do |
 |---|---|---|
 | **CHECK IGNITION** | The ignitions' timing differs by more than 6° | Expected during a mag check. Otherwise follow your aircraft's procedures for an ignition problem. |
-| `--` on a side | No data from that ignition for 3 s | Check the wiring. After power-up, wait up to 15 s. |
+| `--` on a side | No data from that ignition for 3 s | Check the wiring. After power-up, wait up to about 45 s. |
 | TDA LEFT / RIGHT tach lost | No tach pulses from one side | Check that tach wire. |
 | Config page not available | Engine running (tach above 50 rpm) | Stop the engine. |
 | No SD card / SD error | Card missing or unreadable | Insert the card, or format it (FAT32 or exFAT). |
+| TDA left/right rpm differ | The two tachs read more than 10 % apart, so no comparison | Check both tach wires. If it stays, one ignition may be missing pulses. |
+| TDA tach ppr L2 R1 differ | The ignitions are set to different tach pulses per revolution | Set both to the same tach PPR on the web page (engine stopped). |
+| Write failed (Config title) | A settings write from the web page didn't finish | See the message on the web page (below). The settings are read again at once; check them before writing again. |
+| Left max adv not confirmed: nothing stored | A value didn't read back correctly after three tries, so that side wasn't stored. "Right not stored" means the left side was already stored. | Check the wiring and write again. Values sent before the failure may stay in the ignition's memory (not stored) until power-off. |
+| Read-back differs: left ppr | After the write, a value read back differs from the one written | Check the value and write again. |
+| Left settings not read recently | Not every setting of that side was read in the last 15 s | Wait until all values show, then write again. |
+| Config page not shown on the device | Settings can only be written while the Config page is open on the unit | Open the Config page on the unit. |
 
 # 9. Specifications
 
