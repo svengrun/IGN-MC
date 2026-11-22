@@ -31,7 +31,7 @@ These files are the ones used for the first production run (JLCPCB, Oct 2026).
 | Folder | File | Use |
 |---|---|---|
 | `fabrication/` | `Core2_adapter_revA_gerber.zip` | Gerbers and drill files (EasyEDA Pro 3.2.209). Upload as is to JLCPCB or another fab. |
-| `assembly/` | `Core2_adapter_revA_BOM.csv` | Parts list with LCSC numbers. The `Assembly` column says what is SMT-placed and what is hand soldered. |
+| `assembly/` | `Core2_adapter_revA_BOM.csv` | Parts list with LCSC numbers (Digi-Key for J1). The `Assembly` column says what is SMT-placed and what is hand soldered. |
 | `assembly/` | `Core2_adapter_revA_CPL.csv` | Pick-and-place: positions in mil, origin at the board centre, layer T/B. |
 | `assembly/` | `preview_top.png`, `preview_bottom.png` | JLCPCB placement previews from the real order. Use them to check part rotations. |
 | `schematic/` | `Core2_adapter_revA_schematic.pdf` | Schematic, one A3 page, redrawn 2026-11-21 for readability (same circuit and netlist), with design notes (power path, sense divider, RS-232 defaults, tach input, mechanical fit). |
@@ -68,7 +68,7 @@ reference bodies only (don't print it), and `core2_adapter21.py` /
 4. Check the placement previews, especially D1–D10, U1–U5 and polarised parts.
 
 ### Hand-soldered parts
-- **J1:** NorComp 172-015-213R011. DA-15 female, vertical PCB mount, 4-40 screwlocks (Digi-Key).
+- **J1:** NorComp 172-015-213R011 (Digi-Key 37-172-015-213R011-ND). DA-15 female, vertical PCB mount, 4-40 screwlocks.
 - **J2:** Sullins PRPC015DAAN-RC. 2x15 male header, 2.54 mm. It mates with the Core2 M-Bus.
 
 ## DA-15 pinout (female, on the unit)
@@ -99,11 +99,6 @@ Other Core2 pins:
 | Reverse polarity | protected to −40 V (SS34) |
 | Buck output | ~5.3 V. It reaches the M-Bus 5 V pin through a Schottky diode, about 4.9 V there. |
 | Board logic | runs from the Core2 3.3 V rail |
-
-## Known issues
-
-- **Supplier field:** the BOM has no Digi-Key part number for J1. Search for
-  the manufacturer number.
 
 ## Firmware
 

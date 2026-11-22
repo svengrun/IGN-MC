@@ -11,7 +11,7 @@ No.,Quantity,Comment,Designator,Footprint,Value,Manufacturer Part,Manufacturer,S
 10,4,PESD15VL1BA,"D5,D6,D7,D8",Diode_SMD:D_SOD-323,PESD15VL1BA,,,C85378,LCSC,SMT
 11,2,1N4148W,"D9,D10",Diode_SMD:D_SOD-123,1N4148W,,,C81598,LCSC,SMT
 12,1,"1.1A hold, 33V",F1,Fuse:Fuse_1812_4532Metric,"1.1A hold, 33V",,,C142747,LCSC,SMT
-13,1,"DA-15 female, vertical PCB, 4-40 screwlocks",J1,core2_adapter:DA15_Female_Vertical_Core2,"DA-15 female, vertical PCB, 4-40 screwlocks",172-015-213R011,NorComp,,Digi-Key,Hand solder (not in SMT order)
+13,1,"DA-15 female, vertical PCB, 4-40 screwlocks",J1,core2_adapter:DA15_Female_Vertical_Core2,"DA-15 female, vertical PCB, 4-40 screwlocks",172-015-213R011,NorComp,37-172-015-213R011-ND,Digi-Key,Hand solder (not in SMT order)
 14,1,"2x15 male 2.54mm, Sullins PRPC015DAAN-RC",J2,core2_adapter:MBus_2x15_Core2,"2x15 male 2.54mm, Sullins PRPC015DAAN-RC",PRPC015DAAN-RC,Sullins,C5829011,LCSC,Hand solder (not in SMT order)
 15,1,Sunlord SWPA4020S100MT,L1,L_Sunlord_SWPA4020,"10uH, Isat>=1.5A, 4x4x2mm",SWPA4020S100MT,Sunlord,C82398,LCSC,SMT
 16,1,100k,R1,Resistor_SMD:R_0603_1608Metric,100k,,,C25803,LCSC,SMT
