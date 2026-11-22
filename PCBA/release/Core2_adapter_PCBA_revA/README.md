@@ -34,8 +34,8 @@ These files are the ones used for the first production run (JLCPCB, Oct 2026).
 | `assembly/` | `Core2_adapter_revA_BOM.csv` | Parts list with LCSC numbers. The `Assembly` column says what is SMT-placed and what is hand soldered. |
 | `assembly/` | `Core2_adapter_revA_CPL.csv` | Pick-and-place: positions in mil, origin at the board centre, layer T/B. |
 | `assembly/` | `preview_top.png`, `preview_bottom.png` | JLCPCB placement previews from the real order. Use them to check part rotations. |
-| `schematic/` | `Core2_adapter_revA_schematic.pdf` | Schematic, one A3 page. The notes block on it predates the layout; where it differs, this README is correct. |
-| `source/` | `Core2_adapter_PCBA_revA.epro2` | EasyEDA Pro project, exported 2026-11-10. Open it with File > Open > EasyEDA Pro project. Gerbers exported from it match the ordered set: same 122 holes and the same geometry on every layer. |
+| `schematic/` | `Core2_adapter_revA_schematic.pdf` | Schematic, one A3 page, redrawn 2026-11-21 for readability (same circuit and netlist), with design notes (power path, sense divider, RS-232 defaults, tach input, mechanical fit). |
+| `source/` | `Core2_adapter_PCBA_revA.epro2` | EasyEDA Pro project "IGN-MC adapter PCBA rev A", exported 2026-11-21 (schematic redrawn; circuit and layout unchanged). Open it with File > Open > EasyEDA Pro project. Gerbers exported from it match the ordered set: same holes and the same geometry on every layer (checked within 0.02 mm); BOM and CPL list the same parts and positions. Don't run "Update PCB from Schematic" as offered: it would delete the PCB's net classes and track-width rules, which exist only on the PCB. |
 | `3d/` | `Core2_adapter_revA_board.step` | Bare board (outline, holes, copper) for enclosure design. The project has no 3D models for the parts. |
 
 ## Enclosure
@@ -102,12 +102,6 @@ Other Core2 pins:
 
 ## Known issues
 
-- **Schematic PDF notes are out of date:**
-  - "layout pending": the layout is done.
-  - "9-16 V": the safe input range is the one in Power input above.
-  - "H11L1 gets pockets": the enclosure no longer has them.
-  - Also outdated: the board height relative to the Core2 face.
-  - The circuit drawn is the one built.
 - **Supplier field:** the BOM has no Digi-Key part number for J1. Search for
   the manufacturer number.
 
