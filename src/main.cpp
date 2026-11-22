@@ -20,6 +20,7 @@
 
 #include <M5Unified.h>
 #include <Preferences.h>
+#include <Wire.h>
 #include "Rs232Port.h"
 #include "BrightnessControl.h"
 #include "BusVoltage.h"
@@ -380,7 +381,38 @@ void powerSetup() {
   powerReg30[1] = M5.Power.Axp192.readRegister8(0x30);
 }
 
+// ILI9342E panels (later Core2s): a reset while the panel is displaying makes it
+// reload its registers for up to 120 ms. M5GFX (0.2.34) resets the panel in
+// M5.begin() and sends the init sequence once the panel answers again (about
+// 6 ms), so on every other ESP32 reset (RST button, USB) the reload wiped the
+// init and the panel stayed asleep: blank screen, firmware running. Found
+// 2026-11-21 on one Core2 with an ILI9342E; the ILI9342C ones are not affected.
+// So, after a reset with the panel set up (AXP192 GPIO4 already the LCD reset
+// output), reset it here and let it finish reloading before M5GFX starts; it is
+// then asleep, and a reset in sleep has no reload. Cold starts skip this.
+void lcdSettleBeforeBegin() {
+  constexpr uint8_t AXP = 0x34;
+  auto rd = [](uint8_t reg) -> int {
+    Wire.beginTransmission(AXP); Wire.write(reg);
+    if (Wire.endTransmission(false) != 0 || Wire.requestFrom(AXP, (uint8_t)1) != 1) return -1;
+    return Wire.read();
+  };
+  auto wr = [](uint8_t reg, uint8_t v) {
+    Wire.beginTransmission(AXP); Wire.write(reg); Wire.write(v); Wire.endTransmission();
+  };
+  Wire.begin(21, 22, 100000);                        // Core2 internal I2C (AXP192, touch)
+  const int ic = rd(0x03), gpio4fn = rd(0x95), gpio = rd(0x96);
+  if (ic == 0x03 && gpio4fn >= 0 && (gpio4fn & 0x0C) == 0x04 && gpio >= 0) {   // AXP192, GPIO4 = output
+    wr(0x96, gpio & ~0x02);                          // LCD reset low
+    delay(1);
+    wr(0x96, gpio | 0x02);                           // release
+    delay(130);                                      // reload done (datasheet: up to 120 ms)
+  }
+  Wire.end();
+}
+
 void setup() {
+  lcdSettleBeforeBegin();          // before M5GFX resets the panel (ILI9342E blank screen)
   auto cfg = M5.config();
   cfg.output_power = false;        // the PCBA feeds the M-Bus 5 V; keep the Core2 boost off
   M5.begin(cfg);
