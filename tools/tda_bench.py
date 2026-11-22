@@ -13,16 +13,24 @@ read over USB serial ("Log to USB serial" must be on, Setup page).
   ~/.platformio/penv/bin/python tools/tda_bench.py --waveform  # only skipped pulses and jitter
   ~/.platformio/penv/bin/python tools/tda_bench.py --soak 90   # fixed 1800 rpm, 3 deg, 90 minutes
   ~/.platformio/penv/bin/python tools/tda_bench.py --batch     # dropouts, sweeps, common rough idle (~10 min)
+  ~/.platformio/penv/bin/python tools/tda_bench.py --dropouts  # only the dropouts (~4 min)
 
-Rules (user's choice): frequency, phase, align phase, output on/off and, with
+Rules (user's choice): frequency, phase, align phase, output on/off, frequency coupling and, with
 --waveform / --batch, burst, phase modulation, sweep and sequence are written, never
 voltages, offset or load. Commands are from Rigol's DG800 Pro/DG900 Pro
 Programming Guide.
+
+The main tests couple CH2's frequency to CH1 (ratio 1), so an rpm change no longer shifts
+the channels' phase; rpm_differ and drift switch the coupling off while they run.
 
 Without Align Phase the channels' relative phase is unknown, so each block
 first zeroes the TDA reading by moving the right channel's phase. That tests
 how the reading responds to a known change, not the absolute zero. --aligned
 and --waveform also read the absolute value after an Align Phase.
+
+Rough idle and the dropouts play one table per channel as a sequence. The sequence commands are
+only taken once :FUNC:SEQ:STAT? reads 1 on that channel, and the two sequences
+start at a random offset, so an Align Phase follows; the table holds the 3 deg.
 
 Opening the USB port restarts the Core2, so the script waits for it to boot.
 Rpm to Hz at 2 ppr: rpm x 2 / 60. 1 crank degree = 2 generator degrees.
@@ -76,12 +84,26 @@ class Generator:
         self.s.sendall(f":SOUR{ch}:FREQ {hz:.6f}\n".encode())
         time.sleep(0.1)
 
+    def drain(self):
+        """Every queued error. -350 "Queue overflow" is how this generator reports a command it
+        refuses in the current mode (one per command, e.g. a phase set during a sweep)."""
+        out = []
+        for _ in range(16):
+            e = self.query(":SYST:ERR?")
+            if e.startswith(("0", "+0")):
+                break
+            out.append(e)
+        return out
+
     def cmd(self, c):
+        stale = self.drain()        # left by an unchecked write (set_phase, set_freq, ...)
+        if stale:
+            print(f"  SCPI  before {c}: {stale}, from an earlier unchecked command", flush=True)
         self.s.sendall((c + "\n").encode())
         time.sleep(0.15)
-        e = self.query(":SYST:ERR?")
-        if not e.startswith(("0", "+0")):
-            print(f"  SCPI  {c}: {e}", flush=True)
+        errs = self.drain()
+        if errs:
+            print(f"  SCPI  {c}: {errs}", flush=True)
 
     def align(self):
         self.cmd(":SOUR1:PHAS:SYNC")
@@ -150,11 +172,15 @@ class Core2Log:
 
 
 class Bench:
-    def __init__(self, gen, log, left, right):
+    def __init__(self, gen, log, left, right, couple=False):
         self.gen, self.log, self.left, self.right = gen, log, left, right
         self.sign = 1
         self.zero_phase = gen.phase(right)
         self.failed = 0
+        self.couple, self.coupled = couple, False
+        if couple:
+            gen.cmd(":SOUR1:FREQ:COUP:MODE RAT")
+            gen.cmd(":SOUR1:FREQ:COUP:RAT 1")
 
     def result(self, ok, text):
         print(f"  {'PASS' if ok else 'FAIL'}  {text}", flush=True)
@@ -162,8 +188,20 @@ class Bench:
             self.failed += 1
 
     def rpm(self, left, right=None):
-        self.gen.set_freq(self.left, left * PPR / 60)
-        self.gen.set_freq(self.right, (right if right is not None else left) * PPR / 60)
+        g = self.gen
+        if self.couple and right in (None, left):
+            # Frequency coupling (CH2 = CH1 x 1) changes both at the same moment, so their phase
+            # holds. Set one after the other they ran 0.1 s apart in frequency: a random shift.
+            if not self.coupled:
+                g.cmd(":SOUR1:FREQ:COUP:STAT ON")       # this also lines the phases up again
+                self.coupled = True
+            g.set_freq(1, left * PPR / 60)
+            return
+        if self.coupled:            # the ratio has only 3 decimals: 1801/1800 can't be coupled
+            g.cmd(":SOUR1:FREQ:COUP:STAT OFF")
+            self.coupled = False
+        g.set_freq(self.left, left * PPR / 60)
+        g.set_freq(self.right, (right if right is not None else left) * PPR / 60)
 
     def set_offset(self, deg):
         self.gen.set_phase(self.right, self.zero_phase + self.sign * 2 * deg)
@@ -238,8 +276,8 @@ class Bench:
         print("Alarm at 1800 rpm (above 6 deg for 2 s, clears below 4 deg)", flush=True)
         if not self.start_rpm(1800) or not self.zero():
             return
-        # The rpm change can shift the generator's channel phase and raise the alarm
-        # before zero() corrects it; it has to clear (below 4 deg) before the test.
+        # Without frequency coupling the rpm change shifted the channels' phase and raised
+        # the alarm before zero() corrected it; it has to clear (below 4 deg) before the test.
         if self.log.wait_state({"Ok"}, 10) is None:
             self.result(False, "alarm didn't clear at 0 deg before the test")
             return
@@ -382,32 +420,12 @@ class Bench:
         self.jitter("SIN", 13.7, (2, 10, 30, 60, 90))
         self.jitter("NOIS", 13.7, (2, 10, 20, 30))
 
-    def dropouts(self):
-        print("Short dropouts at 1800 rpm (restart after 0.5 s, tach lost after 1 s)", flush=True)
-        if not self.start_rpm(1800):
-            return
-        self.gen.set_phase(self.left, 0)
-        self.gen.set_phase(self.right, 0)
-        self.gen.align()
-        self.log.collect(8)
-        for ch, name in ((self.right, "right"), (self.left, "left")):
-            for dur in (0.2, 0.4, 0.6, 0.9, 1.2, 1.5):
-                self.gen.set_output(ch, False)
-                t0 = time.time()
-                recs = self.log.collect(max(dur - 0.1, 0))
-                self.gen.set_output(ch, True)
-                recs += self.log.collect(max(0.0, 6 - (time.time() - t0)))
-                seen = []
-                for r in recs:
-                    if not seen or seen[-1] != r["state"]:
-                        seen.append(r["state"])
-                ok = bool(recs) and "Alarm" not in seen and recs[-1]["state"] == "Ok"
-                self.result(ok, f"{name} off {dur:.1f} s: {' > '.join(seen)}")
-
     def sweep(self):
         print("Acceleration: both channels sweeping together", flush=True)
         g = self.gen
         for label, up, hold in (("1000 rpm/s", 2.0, 2.0), ("4000 rpm/s", 0.5, 2.0)):
+            g.set_phase(self.left, 0)       # refused (-350) once a sweep runs
+            g.set_phase(self.right, 0)
             for ch in (1, 2):
                 g.cmd(f":SOUR{ch}:SWE:SPAC LIN")
                 g.cmd(f":SOUR{ch}:FREQ:STAR {700 * PPR / 60:.6f}")
@@ -417,9 +435,7 @@ class Bench:
                 g.cmd(f":SOUR{ch}:SWE:HTIM:STAR {hold}")
                 g.cmd(f":SOUR{ch}:SWE:HTIM {hold}")
                 g.cmd(f":SOUR{ch}:SWE:STAT ON")
-            g.set_phase(self.left, 0)
-            g.set_phase(self.right, 0)
-            g.align()
+            g.align()                       # the two sweeps start apart; this lines them up
             self.log.collect(4)
             recs = self.log.collect(36)
             for ch in (1, 2):
@@ -434,6 +450,145 @@ class Bench:
                 text += f", reading {min(degs):+.1f}..{max(degs):+.1f}"
             self.result(bool(degs) and "Alarm" not in states and max(abs(d) for d in degs) <= 1.0, text)
 
+    # Sequence playback: each channel plays its own table of pulses (0 = low, 1 = high).
+
+    @staticmethod
+    def render(rate, n, pulses):
+        """A table of n points, high for each (rise time, width) in seconds."""
+        out = bytearray(n)
+        for rise, width in pulses:
+            a, b = int(rise * rate), min(int((rise + width) * rate), n)
+            if a < n:
+                out[a:b] = b"\x01" * (b - a)
+        return out
+
+    def seq_upload(self, ch, data):
+        g = self.gen
+        step = 3000
+        chunks = [data[i:i + step] for i in range(0, len(data), step)]
+        g.s.settimeout(120)
+        for i, c in enumerate(chunks):
+            flag = "HEAD" if i == 0 else "END" if i == len(chunks) - 1 else "CONT"
+            body = ",".join("32767" if v else "-32767" for v in c)
+            g.s.sendall(f":SOUR{ch}:TRAC:DATA:DAC16 CODE,{flag},{body}\n".encode())
+            g.query("*OPC?")          # one at a time, the generator is slow to take them
+            if i % 100 == 0:
+                print(f"  note  CH{ch}: chunk {i + 1} of {len(chunks)}", flush=True)
+        g.s.settimeout(5)
+        print(f"  note  CH{ch}: {len(data)} points sent, error queue {g.errors()}", flush=True)
+
+    def seq_start(self, rate, left_table, right_table):
+        """Play one table per channel, lined up by Align Phase. False if the generator refused."""
+        g = self.gen
+        g.s.settimeout(60)
+        for ch in (1, 2):
+            g.set_output(ch, False)
+            # Slow to take effect; until STAT? reads 1 every :FUNC:SEQ command is refused
+            # (the generator reports that as -350 "Queue overflow").
+            g.s.sendall(f":SOUR{ch}:FUNC:SEQ:STAT ON\n".encode())
+            for _ in range(40):
+                time.sleep(0.3)
+                if g.query(f":SOUR{ch}:FUNC:SEQ:STAT?") == "1":
+                    break
+            else:
+                self.result(False, f"CH{ch} sequence mode didn't switch on")
+                return False
+        # Upload and apply one channel before the next: uploading both first left both
+        # channels playing the second table.
+        for ch, data in ((self.left, left_table), (self.right, right_table)):
+            g.cmd(f":SOUR{ch}:FUNC:SEQ:TYPE LIST")
+            g.cmd(f":SOUR{ch}:FUNC:SEQ:LIST:CLEAR")
+            self.seq_upload(ch, data)
+            g.cmd(f":SOUR{ch}:FUNC:SEQ:LIST:SRAT {rate}")
+            g.cmd(f":SOUR{ch}:FUNC:SEQ:LIST:FILT STEP")
+            g.cmd(f":SOUR{ch}:FUNC:SEQ:LIST:PER 1,1")
+            g.cmd(f":SOUR{ch}:FUNC:SEQ:LIST:APPL")
+            print(f"  note  CH{ch} step 1: length {g.query(f':SOUR{ch}:FUNC:SEQ:LIST:LENG? 1')}, "
+                  f"wave {g.query(f':SOUR{ch}:FUNC:SEQ:LIST:WAVE? 1')}, "
+                  f"rate {g.query(f':SOUR{ch}:FUNC:SEQ:LIST:SRAT?')}", flush=True)
+        for ch in (1, 2):
+            g.set_output(ch, True)
+        # The two sequences start at a random offset (new on every output on); Align Phase
+        # lines them up, after which the reading is the offset built into the tables.
+        self.log.collect(2)
+        g.cmd(":SOUR1:PHAS:SYNC")
+        self.log.collect(3)
+        if self.log.wait_state({"Ok"}, 15) is None:
+            print("  note  no Ok state within 15 s after Align Phase", flush=True)
+        return True
+
+    def seq_stop(self):
+        g = self.gen
+        g.s.settimeout(60)
+        for ch in (1, 2):
+            g.cmd(f":SOUR{ch}:FUNC:SEQ:LIST:CLEAR")
+            g.s.sendall(f":SOUR{ch}:FUNC:SEQ:STAT OFF\n".encode())
+            time.sleep(1.5)
+            g.errors()
+        # Switching sequence mode on or off, on either channel, turns both outputs off.
+        for ch in (1, 2):
+            g.set_output(ch, True)
+        g.s.settimeout(5)
+
+    def dropouts(self):
+        """One side's pulses stop for 0.2..1.5 s. The gaps are in the tables, so both channels
+        stay lined up through them (switching an output off restarted it at a random phase).
+        Each dropout has its own rpm section, so the TD lines show which one it is."""
+        print("Dropouts in the tables, right 3 deg later (restart after 0.5 s, tach lost after 1 s)",
+              flush=True)
+        rate, lead, before, after = 20000, 6.0, 2.0, 5.0
+        gaps = [(side, dur) for side in ("right", "left") for dur in (0.2, 0.4, 0.6, 0.9, 1.2, 1.5)]
+        sections = [(1650, None, 0.0, lead)] + [(1680 + 30 * i, side, dur, before + dur + after)
+                                                for i, (side, dur) in enumerate(gaps)]
+        n = int(rate * sum(s[3] for s in sections))
+
+        def table(name, offset_deg):
+            pulses, t, start = [], 0.0, 0.0
+            for rpm, side, dur, length in sections:
+                p = 60 / (rpm * PPR)
+                while t < start + length:
+                    if not (side == name and start + before <= t < start + before + dur):
+                        pulses.append((t + offset_deg / 180 * p, p / 2))
+                    t += p          # runs on across sections: no short period at a boundary
+                start += length
+            return self.render(rate, n, pulses)
+
+        try:
+            if not self.seq_start(rate, table("left", 0), table("right", 3)):
+                return
+            recs = self.log.collect(n / rate + 15)      # every section seen whole at least once
+            runs, k = [], None
+            for idx, r in enumerate(recs):
+                top = max(r["l"], r["r"])               # the side still running
+                k = next((i for i, s in enumerate(sections) if abs(top - s[0]) <= 10), k)
+                if runs and runs[-1][0] == k:
+                    runs[-1][1].append(idx)
+                else:
+                    runs.append((k, [idx]))
+            for i, (rpm, side, dur, _) in enumerate(sections):
+                if side is None:
+                    continue
+                whole = [idxs for kk, idxs in runs if kk == i and idxs[0] > 0 and idxs[-1] < len(recs) - 1]
+                if not whole:
+                    self.result(False, f"{side} off {dur:.1f} s: section not seen whole")
+                    continue
+                lines = [recs[j] for j in whole[0]]
+                seen = []
+                for r in lines:
+                    if not seen or seen[-1] != r["state"]:
+                        seen.append(r["state"])
+                end = [r["deg"] for r in lines[-2:] if r["deg"] is not None]
+                mean = sum(end) / len(end) if end else None
+                ok = "Alarm" not in seen and lines[-1]["state"] == "Ok" and mean is not None and abs(mean - 3.0) <= 0.5
+                self.result(ok, f"{side} off {dur:.1f} s: {' > '.join(seen)}, then "
+                            + (f"{mean:+.1f} deg" if mean is not None else "no reading"))
+        except Exception:
+            self.gen.resync()
+            raise
+        finally:
+            self.seq_stop()
+        self.log.collect(2)
+
     def rough_idle(self):
         """Same random pulse-to-pulse variation on both channels; right is 3 deg later.
         One 48 s table: each 8 s part has its own rpm, so the TD lines show which part it is."""
@@ -442,52 +597,22 @@ class Bench:
         g = self.gen
         rate, part_s = 10000, 8
         parts = [(1000, 0.0), (1040, 0.02), (1080, 0.05), (1120, 0.08), (1160, 0.12), (1200, 0.20)]
+        n = rate * part_s * len(parts)
 
         def table(offset_deg):
             rnd = random.Random(1)      # the same variation on both channels
-            n = rate * part_s * len(parts)
-            out = bytearray(n)
-            t = 0.0
+            pulses, t = [], 0.0
             for i, (rpm, spread) in enumerate(parts):
                 end = (i + 1) * part_s
                 while t < end:
                     p = 60 / (rpm * PPR) * (1 + spread * rnd.uniform(-1, 1))
-                    rise = t + offset_deg / 180 * p
-                    a, b = int(rise * rate), min(int((rise + p / 2) * rate), n)
-                    if a < n:
-                        out[a:b] = b"\x01" * (b - a)
+                    pulses.append((t + offset_deg / 180 * p, p / 2))
                     t += p
-            return out
+            return self.render(rate, n, pulses)
 
-        def upload(ch, data):
-            step = 3000
-            chunks = [data[i:i + step] for i in range(0, len(data), step)]
-            g.s.settimeout(120)
-            for i, c in enumerate(chunks):
-                flag = "HEAD" if i == 0 else "END" if i == len(chunks) - 1 else "CONT"
-                body = ",".join("32767" if v else "-32767" for v in c)
-                g.s.sendall(f":SOUR{ch}:TRAC:DATA:DAC16 CODE,{flag},{body}\n".encode())
-                g.query("*OPC?")          # one at a time, the generator is slow to take them
-                if i % 40 == 0:
-                    print(f"  note  CH{ch}: chunk {i + 1} of {len(chunks)}", flush=True)
-            g.s.settimeout(5)
-            print(f"  note  CH{ch}: {len(data)} points sent, error queue {g.errors()}", flush=True)
-
-        g.s.settimeout(60)              # switching sequence mode on takes the generator a while
         try:
-            g.cmd(f":SOUR{self.left}:FUNC:SEQ:STAT ON")
-            for ch in (1, 2):
-                g.cmd(f":SOUR{ch}:FUNC:SEQ:LIST:CLE")
-            upload(self.left, table(0))
-            upload(self.right, table(3))
-            for ch in (1, 2):
-                g.cmd(f":SOUR{ch}:FUNC:SEQ:LIST:SRAT {rate}")
-                g.cmd(f":SOUR{ch}:FUNC:SEQ:LIST:FILT STEP")
-                g.cmd(f":SOUR{ch}:FUNC:SEQ:LIST:PER 1,1")
-                g.cmd(f":SOUR{ch}:FUNC:SEQ:LIST:APPL")
-                print(f"  note  CH{ch} step 1: length {g.query(f':SOUR{ch}:FUNC:SEQ:LIST:LENG? 1')}, "
-                      f"wave {g.query(f':SOUR{ch}:FUNC:SEQ:LIST:WAVE? 1')}", flush=True)
-            self.log.collect(4)
+            if not self.seq_start(rate, table(0), table(3)):
+                return
             recs = self.log.collect(120)
             rates = [g.query(f":SOUR{ch}:FUNC:SEQ:LIST:SRAT?") for ch in (1, 2)]
             print(f"  note  sample rates {rates}, {len(recs)} TD lines, "
@@ -502,15 +627,15 @@ class Bench:
                 rng = f"{min(degs):+.1f}..{max(degs):+.1f}" if degs else "--"
                 print(f"  {rpm:>4} {spread * 100:>6.0f}% {len(group):>5} {armed:>5}% {mean:>7} {rng:>14}  "
                       f"{sorted({r['state'] for r in group})}", flush=True)
+            steady = [r["deg"] for r in recs if abs(r["l"] - parts[0][0]) <= 15 and r["deg"] is not None]
+            self.result(bool(steady) and abs(sum(steady) / len(steady) - 3.0) <= 0.5,
+                        f"steady part ({parts[0][0]} rpm, no variation) reads 3 deg: "
+                        + (f"mean {sum(steady) / len(steady):+.2f}" if steady else "no reading"))
         except Exception:
             g.resync()
             raise
         finally:
-            g.s.settimeout(60)
-            g.cmd(f":SOUR{self.left}:FUNC:SEQ:STAT OFF")
-            for ch in (1, 2):
-                g.cmd(f":SOUR{ch}:FUNC:SEQ:LIST:CLE")
-            g.s.settimeout(5)
+            self.seq_stop()
         self.log.collect(2)
 
     def soak(self, minutes):
@@ -605,6 +730,7 @@ def main():
     ap.add_argument("--batch", action="store_true", help="only run dropouts, sweeps and common rough idle")
     ap.add_argument("--soak", type=float, metavar="MIN", help="only run a soak test for MIN minutes")
     ap.add_argument("--rough", action="store_true", help="only run the common rough idle test")
+    ap.add_argument("--dropouts", action="store_true", help="only run the dropout test")
     args = ap.parse_args()
 
     gen = Generator(args.ip, args.scpi_port)
@@ -628,14 +754,17 @@ def main():
 
     right = 3 - args.left_ch
     start = {ch: (gen.freq(ch), gen.phase(ch), gen.output(ch)) for ch in (1, 2)}
-    bench = Bench(gen, log, args.left_ch, right)
+    special = args.waveform or args.batch or args.rough or args.dropouts
+    coup_keys = [":FREQ:COUP:MODE", ":FREQ:COUP:RAT", ":FREQ:COUP:STAT"]
+    coup = {k: gen.query(f":SOUR1{k}?") for k in coup_keys}
+    # Coupling only in the main tests; burst, sweep and sequence set each channel on its own.
+    bench = Bench(gen, log, args.left_ch, right, couple=not special)
     wave_keys = [":BURS:STAT", ":BURS:NCYC", ":BURS:INT:PER", ":BURS:MODE",
                  ":PM:STAT", ":PM:DEV", ":PM:INT:FREQ", ":PM:INT:FUNC", ":PM:SOUR"]
     sweep_keys = [":SWE:SPAC", ":SWE:TIME", ":SWE:RTIM", ":SWE:HTIM:STAR", ":SWE:HTIM", ":FREQ:STAR", ":FREQ:STOP"]
     level_keys = [":FUNC", ":VOLT", ":VOLT:OFFS"]
     def snapshot():
         return {ch: {k: gen.query(f":SOUR{ch}{k}?") for k in level_keys} for ch in (1, 2)}
-    special = args.waveform or args.batch or args.rough
     levels = snapshot() if special else None
     wave = {ch: {k: gen.query(f":SOUR{ch}{k}?") for k in wave_keys} for ch in (1, 2)} if special else None
     sweep = {ch: {k: gen.query(f":SOUR{ch}{k}?") for k in sweep_keys} for ch in (1, 2)} if special else None
@@ -649,11 +778,12 @@ def main():
         if args.soak:
             bench.soak(args.soak)
             return
-        if args.rough:
+        if args.rough or args.dropouts:
+            test = bench.rough_idle if args.rough else bench.dropouts
             try:
-                bench.rough_idle()
+                test()
             except Exception as e:
-                bench.result(False, f"rough_idle stopped: {e!r}")
+                bench.result(False, f"{test.__name__} stopped: {e!r}")
             return
         if args.batch:
             for test in (bench.dropouts, bench.sweep, bench.rough_idle):
@@ -696,11 +826,17 @@ def main():
                 if vals[":PM:STAT"] == "1":
                     gen.cmd(f":SOUR{ch}:PM:STAT ON")
             print("Levels and waveform unchanged:", snapshot() == levels)
+        for ch in (1, 2):           # off first, or setting CH1 would set CH2 too
+            gen.cmd(f":SOUR{ch}:FREQ:COUP:STAT OFF")
+        gen.cmd(f":SOUR1:FREQ:COUP:MODE {coup[':FREQ:COUP:MODE']}")
+        gen.cmd(f":SOUR1:FREQ:COUP:RAT {coup[':FREQ:COUP:RAT']}")
         for ch, (hz, deg, out) in start.items():
             gen.set_freq(ch, hz)
             gen.set_phase(ch, deg)
             gen.set_output(ch, out)
-        print("Generator frequency, phase and outputs restored; error queue:", gen.errors())
+        if coup[":FREQ:COUP:STAT"] == "1":
+            gen.cmd(":SOUR1:FREQ:COUP:STAT ON")
+        print("Generator frequency, phase, outputs and coupling restored; error queue:", gen.errors())
         print("ALL PASSED" if not bench.failed else f"{bench.failed} FAILED")
 
     sys.exit(1 if bench.failed else 0)
