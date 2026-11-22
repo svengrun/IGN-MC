@@ -14,6 +14,7 @@ read over USB serial ("Log to USB serial" must be on, Setup page).
   ~/.platformio/penv/bin/python tools/tda_bench.py --soak 90   # fixed 1800 rpm, 3 deg, 90 minutes
   ~/.platformio/penv/bin/python tools/tda_bench.py --batch     # dropouts, sweeps, common rough idle (~10 min)
   ~/.platformio/penv/bin/python tools/tda_bench.py --dropouts  # only the dropouts (~4 min)
+  ~/.platformio/penv/bin/python tools/tda_bench.py --magcheck  # only the mag check (~1 min)
 
 Rules (user's choice): frequency, phase, align phase, output on/off, frequency coupling and, with
 --waveform / --batch, burst, phase modulation, sweep and sequence are written, never
@@ -701,6 +702,52 @@ class Bench:
         self.result(stalls == 0, f"no stalls or restarts ({stalls})")
         self.result(deg_max - 3 <= DEG_TOL and 3 - deg_min <= DEG_TOL, "reading stayed within 0.5 deg of 3")
 
+    def magcheck(self):
+        """One mag check (user's sequence): from both at 1800 rpm to L for about 0.5 s, R for 2 s,
+        L for 2 s, back to both. A side switched off keeps sending tach pulses, about 17 crank
+        deg later (engine log of 2026-11-14), and the rpm is 70 lower whenever the key isn't on
+        both. Only the relative phase matters to the TDA, so the right channel's phase stands in
+        for whichever side is off. Records the TD lines only, no pass / fail (user's choice); the
+        alarm is kept as is."""
+        RUN, CHECK, SHIFT = 1800, 1730, 17
+        print(f"Mag check at {RUN} rpm (side off: pulse {SHIFT} deg later, {CHECK} rpm)", flush=True)
+        if not self.start_rpm(RUN):
+            return
+        if not self.calibrate_sign() or not self.zero():
+            return
+        if self.log.wait_state({"Ok"}, 10) is None:
+            self.result(False, "not Ok at 0 deg before the check")
+            return
+        self.log.collect(3)
+        # (key position, reading with that side off, seconds); + = LEFT leads = right later = right off
+        steps = (("BOTH", 0, 3), ("L", SHIFT, 0.5), ("R", -SHIFT, 2), ("L", SHIFT, 2), ("BOTH", 0, 12))
+        t0 = time.time()
+        recs = []
+        for i, (name, deg, secs) in enumerate(steps):
+            if deg:
+                self.rpm(CHECK)
+                self.set_offset(deg)
+            else:
+                self.set_offset(0)
+                self.rpm(RUN)
+            print(f"  {time.time() - t0:5.1f} s  key {name}", flush=True)
+            got = self.log.collect(secs)
+            for r in got:
+                r["at"] = i
+                print(f"          {r['t']:9.3f}  L{r['l']} R{r['r']}  "
+                      f"{r['deg'] if r['deg'] is not None else '--':>6}  {r['state']}", flush=True)
+            recs += got
+        if not recs:
+            print("  note  no TD lines during the mag check", flush=True)
+            return
+        degs = [r["deg"] for r in recs if r["deg"] is not None]
+        alarms = [r for r in recs if r["state"] == "Alarm"]
+        when = ", ".join(dict.fromkeys(f"key {steps[r['at']][0]}" for r in alarms))
+        rpms = [v for r in recs for v in (r["l"], r["r"])]
+        print(f"  note  {len(recs)} TD lines, reading {min(degs, default=0):+.1f}..{max(degs, default=0):+.1f}, "
+              f"rpm {min(rpms)}..{max(rpms)}, states {sorted({r['state'] for r in recs})}, "
+              f"alarm {'at ' + when if alarms else 'none'}", flush=True)
+
     def drift(self):
         print("Small rpm delta, 1800 / 1801 rpm (for information: 1 rpm slips 6 deg/s)", flush=True)
         self.rpm(1800, 1801)
@@ -731,6 +778,7 @@ def main():
     ap.add_argument("--soak", type=float, metavar="MIN", help="only run a soak test for MIN minutes")
     ap.add_argument("--rough", action="store_true", help="only run the common rough idle test")
     ap.add_argument("--dropouts", action="store_true", help="only run the dropout test")
+    ap.add_argument("--magcheck", action="store_true", help="only run the mag check (~1 min)")
     args = ap.parse_args()
 
     gen = Generator(args.ip, args.scpi_port)
@@ -771,6 +819,9 @@ def main():
     try:
         if args.outputs:
             bench.outputs()
+            return
+        if args.magcheck:
+            bench.magcheck()
             return
         if args.waveform:
             bench.waveform()
