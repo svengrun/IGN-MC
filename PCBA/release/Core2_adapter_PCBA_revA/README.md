@@ -35,7 +35,7 @@ These files are the ones used for the first production run (JLCPCB, Oct 2026).
 | `assembly/` | `Core2_adapter_revA_CPL.csv` | Pick-and-place: positions in mil, origin at the board centre, layer T/B. |
 | `assembly/` | `preview_top.png`, `preview_bottom.png` | JLCPCB placement previews from the real order. Use them to check part rotations. |
 | `schematic/` | `Core2_adapter_revA_schematic.pdf` | Schematic, one A3 page, redrawn 2026-11-21 for readability (same circuit and netlist), with design notes (power path, sense divider, RS-232 defaults, tach input, mechanical fit). |
-| `source/` | `Core2_adapter_PCBA_revA.epro2` | EasyEDA Pro project "IGN-MC adapter PCBA rev A", exported 2026-11-21 (schematic redrawn; circuit and layout unchanged). Open it with File > Open > EasyEDA Pro project. Gerbers exported from it match the ordered set: same holes and the same geometry on every layer (checked within 0.02 mm); BOM and CPL list the same parts and positions. Don't run "Update PCB from Schematic" as offered: it would delete the PCB's net classes and track-width rules, which exist only on the PCB. |
+| `source/` | `Core2_adapter_PCBA_revA.epro2` | EasyEDA Pro project "IGN-MC adapter PCBA rev A", exported 2026-11-21 (schematic redrawn; circuit and layout unchanged). Open it with File > Open > EasyEDA Pro project. Gerbers exported from it match the ordered set: same holes and the same geometry on every layer (checked within 0.02 mm); BOM and CPL list the same parts and positions. Before using "Update PCB from Schematic", see [DRC: expected findings](#drc-expected-findings). |
 | `3d/` | `Core2_adapter_revA_board.step` | Bare board (outline, holes, copper) for enclosure design. The project has no 3D models for the parts. |
 
 ## Enclosure
@@ -70,6 +70,27 @@ reference bodies only (don't print it), and `core2_adapter21.py` /
 ### Hand-soldered parts
 - **J1:** NorComp 172-015-213R011 (Digi-Key 37-172-015-213R011-ND). DA-15 female, vertical PCB mount, 4-40 screwlocks.
 - **J2:** Sullins PRPC015DAAN-RC. 2x15 male header, 2.54 mm. It mates with the Core2 M-Bus.
+
+## DRC: expected findings
+
+The EasyEDA project shows these DRC findings. They were already there on the
+ordered board and need no action:
+
+- **Schematic, 6 Info:** "Pad has no corresponding pin" for H1–H6. The mounting
+  holes have a pad in the footprint but no pin in the symbol, because they
+  carry no net.
+- **Schematic, 2 Warnings:** "Component attributes does not match the Supplier
+  Part", listing every part with a supplier number. The parts come from the
+  KiCad import (`core2_adapter_*`), not from EasyEDA's library, so they never
+  match its entry for that LCSC / Digi-Key number. Don't run "Device
+  Standardization": it would replace symbols and footprints.
+- **PCB, 6 Clearance errors:** "Device to Prohibited Region" for H1–H6. The
+  holes sit inside their own keep-out areas; this is how the board was made.
+- **PCB, 1 Netlist error:** "PCB and schematic netlist does not match" (rule
+  Import Changes). The connections are identical; the difference is the net
+  classes (GND, HV, PWR, V33, VIN) and their track-width rules, which exist only
+  on the PCB, plus some part properties. Don't apply "Update PCB from
+  Schematic" as offered: it would delete those classes and rules.
 
 ## DA-15 pinout (female, on the unit)
 
