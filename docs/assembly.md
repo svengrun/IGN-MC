@@ -4,7 +4,7 @@ subtitle: "Building the unit from the frame, the adapter board (PCBA rev A) and 
 ---
 
 <!--
-DRAFT, kept separate for now; to be merged into manual.md later.
+Kept as a separate document from manual.md (assembly and installation only).
 Drawings: docs/img/asm_*.svg, made by tools/asm_drawings.py from the rev 21 frame and PCBA rev A dimensions
 (run it again after changing it; it overwrites the asm_*.svg files).
 -->

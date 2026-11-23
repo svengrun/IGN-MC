@@ -48,10 +48,21 @@ schematic, EasyEDA source, ordering settings, DA-15 pinout, power limits) is in
 [`PCBA/release/Core2_adapter_PCBA_revA/`](PCBA/release/Core2_adapter_PCBA_revA/).
 The enclosure is in [`mech/`](mech/).
 
-How to put it all together (inserts, soldering J1 and J2, fitting the Core2,
-first firmware install, panel mounting) is in the assembly and installation
-guide, [`docs/assembly.md`](docs/assembly.md) (draft); each release also
-has it as a PDF.
+## Building it
+
+The assembly and installation guide, [`docs/assembly.md`](docs/assembly.md),
+takes you through it step by step, with a drawing for each step.
+Each release also has it as a PDF.
+
+**What you need:**
+- the adapter board, ordered with its SMT parts fitted (J1 and J2 are
+  soldered by hand);
+- the printed frame (`mech/`);
+- an M5Stack Core2;
+- the DA-15 connector, the pin header, inserts, screws and rods;
+- a soldering iron with a heat-set insert tip.
+
+The full parts and tools list is in section 1 of the guide.
 
 ## Getting the firmware
 
