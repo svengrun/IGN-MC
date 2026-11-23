@@ -134,9 +134,16 @@ mech/                 enclosure (STEP files and the scripts that generate them)
   ```
 
 - **P-Mag simulator** (`tools/pmag_sim.py`): one simulated ignition on a
-  serial port or a virtual port, for testing without an engine.
+  serial port or a virtual port, for testing without an engine, including
+  lost commands and a slow power-up. Manual:
+  [`tools/pmag_sim.md`](tools/pmag_sim.md).
 - **TDA bench test** (`tools/tda_bench.py`): drives a Rigol DG 900 Pro series two-channel signal
-  generator as left and right tach and checks the device's readings.
+  generator as left and right tach and checks the device's readings: accuracy,
+  alarm, missed pulses, jitter, dropouts, sweeps, rough idle, soak and a mag
+  check. Manual: [`tools/tda_bench.md`](tools/tda_bench.md).
+- **Screenshots** (`tools/screenshot.py`): saves the Core2's screen as a PNG
+  over USB; the pictures in the user manual are made with it. Manual, with how
+  each picture is set up: [`tools/screenshot.md`](tools/screenshot.md).
 - **GitHub Actions** builds the firmware and runs the host tests on every
   push. Pushing a tag `fw-YYYY-MM-DD-HHMM` publishes a release with that
   firmware.
