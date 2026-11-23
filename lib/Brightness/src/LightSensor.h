@@ -3,7 +3,7 @@
 
 #pragma once
 // Ambient light sensor LTR-553ALS (CoreS3, front, top edge; I2C 0x23 on the internal
-// bus). The CoreS3 SE and the Core2 don't have one: begin() then returns false.
+// bus). The Core2 has none, and on a sensor fault begin() returns false too.
 // Light: gain 4x (about 0.25..16k lux), 100 ms integration, a new reading every 500 ms.
 // Lux from the datasheet's two-channel formula.
 // Proximity: the same chip's IR LED and receiver, a reading every 50 ms, 0..2047

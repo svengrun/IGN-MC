@@ -14,7 +14,7 @@ namespace {
 // without them would take the VSPI default MISO G19, the right RS-232 RX on the
 // adapter PCBA.
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
-constexpr int SD_SCK = 36, SD_MISO = 35, SD_MOSI = 37;   // CoreS3 / CoreS3 SE
+constexpr int SD_SCK = 36, SD_MISO = 35, SD_MOSI = 37;   // CoreS3
 #else
 constexpr int SD_SCK = 18, SD_MISO = 38, SD_MOSI = 23;   // Core2
 #endif

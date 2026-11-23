@@ -3,7 +3,7 @@
 
 // IGN-MC (Ignition Monitor & Configurator): M5Stack Core2 / CoreS3 display for E-Mag /
 // P-Mag ignitions over RS-232, swipeable touch UI. Board = PlatformIO environment:
-// m5stack-core2 (ESP32) or m5stack-cores3 (ESP32-S3: CoreS3 and CoreS3 SE).
+// m5stack-core2 (ESP32) or m5stack-cores3 (ESP32-S3: CoreS3; the CoreS3 SE is not supported).
 //
 // Libraries (lib/):
 //   Rs232       - Rs232Port: wrapper around a HardwareSerial UART
@@ -52,7 +52,7 @@
 // not isolated, one shared ground. The wiring is fixed on the PCB (DA-15
 // connector, no switches). The PCBA uses M-Bus pin positions, which carry
 // other GPIO numbers on the CoreS3 (M5Unified _pin_table_mbus):
-//                          Core2   CoreS3 / CoreS3 SE
+//                          Core2   CoreS3
 //   Port A (left)  RX/TX   13/14   18/17
 //   Port B (right) RX/TX   19/27   7/6
 //   RS-232 TX enable       25      5
@@ -127,7 +127,7 @@ Rs232Port portB("Port B", Serial2, PORT_B_RX, PORT_B_TX, BAUD_B, SERIAL_CFG);
 
 BrightnessControl brightness;
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
-LightSensor lightSensor;   // CoreS3 ambient light (not on the SE): auto brightness
+LightSensor lightSensor;   // CoreS3 ambient light + proximity: auto brightness
 #endif
 BusVoltage busVoltage(BUS_SENSE_PIN);
 TachInput tachLeft(TACH_LEFT_PIN, 0, TACH_PPR);     // MCPWM capture CAP0
@@ -480,6 +480,12 @@ void setup() {
                       M5.Power.Axp2101.readRegister8(0x16));
   else
     serialLog.console("Power: PMIC type %d, charging off", (int)M5.Power.getType());
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+  if (M5.getBoard() == m5::board_t::board_M5StackCoreS3SE)   // runs, but untested and unsupported
+    serialLog.console("Board: CoreS3 SE, not supported (no light / proximity sensor)");
+  else if (!brightness.hasSensor())
+    serialLog.console("Light sensor: no answer, brightness manual only");
+#endif
   if (brightness.hasSensor())
     serialLog.console("Light sensor: found, brightness %s", brightness.autoMode() ? "auto" : "manual");
   if (!tachLeftOk)  serialLog.console("Tach left: capture setup failed");

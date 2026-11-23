@@ -11,7 +11,7 @@
 
 FILE is a .m5fw (same as firmware.bin) from the firmware/ folder. Without FILE, the
 .m5fw next to this script is used if there is exactly one (as in the release zip).
-The board comes from the image header (chip ESP32 = Core2, ESP32-S3 = CoreS3 / CoreS3 SE,
+The board comes from the image header (chip ESP32 = Core2, ESP32-S3 = CoreS3,
 built with `pio run -e m5stack-cores3`); a port of the other kind isn't flashed.
 Writes, like PlatformIO: bootloader (0x1000 Core2, 0x0 CoreS3), partition table 0x8000,
 OTA selector 0xe000 (boot_app0, so the board boots this app even after an SD / web

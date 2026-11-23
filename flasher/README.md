@@ -35,7 +35,7 @@ ends with OK, FAILED or NOT VERIFIED.
 Only USB serial ports of Core2s are used (CH9102 1A86:55D4, CP2104 10C4:EA60),
 so the RS-232 adapters are never touched. Opening a Core2's port restarts it.
 
-CoreS3 / CoreS3 SE (`cores3` branch, built with `pio run -e m5stack-cores3`,
+CoreS3, not the CoreS3 SE (`cores3` branch, built with `pio run -e m5stack-cores3`,
 `firmware/ign-mc-cores3-<version>.m5fw`): the board is taken from the image header
 (chip ESP32 or ESP32-S3), and only ports of that kind are used (ESP32-S3 USB
 serial / JTAG 303A:1001). No driver needed; opening its port doesn't restart it.
