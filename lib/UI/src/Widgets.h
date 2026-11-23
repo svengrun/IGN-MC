@@ -7,4 +7,6 @@
 
 namespace Widgets {
 void drawButton(const Rect& r, const char* label, uint16_t fill, uint16_t text = TFT_WHITE);
+// 22 x 22 checkbox, green with a tick when on (Setup and Brightness pages).
+void drawCheckbox(int x, int y, bool on);
 }

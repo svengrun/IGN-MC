@@ -7,7 +7,11 @@
 // follows the ambient light on a log scale (1 lux = 5 %, 16000 lux = 100 %), plus
 // an offset of -50..+50 percentage points. The light is smoothed (3 s time constant)
 // and the screen only changes by 2 points or more, so it doesn't flicker.
-// NVS namespace "brightness": pct (manual), auto (0/1), off (offset).
+// Hand hold (switchable, on by default): while the proximity sensor sees something
+// near (a hand reaching for the screen shades the light sensor), auto brightness keeps
+// its value and resumes 2 s after it's gone (or after 30 s near: then it counts as mounting). "Near" is measured against a baseline that
+// follows the lowest reading, so a bezel or panel edge that reflects a little doesn't count.
+// NVS namespace "brightness": pct (manual), auto (0/1), off (offset), hold (0/1).
 
 #include <M5Unified.h>
 #include <Preferences.h>
@@ -38,12 +42,17 @@ public:
   bool setOffset(int points);           // auto offset: clamps, applies; true if changed
   bool adjustOffset(int delta) { return setOffset(_offset + delta); }
 
+  bool handHold() const { return _holdOn; }
+  void setHandHold(bool on);            // saves
+  bool held() const { return _auto && _holdOn && _heldUntil != 0; }   // holding right now
+
   float lux() const { return _lux; }    // smoothed reading, < 0 before the first one
   void save();                          // write the manual value and offset to flash
 
 private:
   void apply(int pct);
   int  autoPercent() const;
+  void updateProximity();
 
   const char*  _ns;
   Preferences  _prefs;
@@ -56,4 +65,10 @@ private:
   float        _logLux = 0;             // smoothed log10(lux)
   float        _lux = -1;
   uint32_t     _lastRead = 0;
+  bool         _holdOn = true;
+  uint32_t     _lastProx = 0;
+  float        _proxBase = -1;          // baseline counts, < 0 before the first reading
+  bool         _near = false;
+  uint32_t     _nearSince = 0;
+  uint32_t     _heldUntil = 0;          // != 0: holding (until this time once nothing is near)
 };

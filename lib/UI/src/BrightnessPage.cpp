@@ -25,6 +25,11 @@ constexpr Layout1 PLAIN = {80, 0, 120, {0, 95, 320, 55}, {30, 165, 80, 44}, {210
 // With one (CoreS3): Manual / Auto buttons on top; in Auto the slider sets the offset.
 constexpr Layout1 MODES = {98, 122, 140, {0, 126, 320, 40}, {30, 172, 80, 44}, {210, 172, 80, 44},
                            {0, 84, 320, 82}};
+// Auto: narrower -/+ with the hand hold checkbox between them.
+constexpr Layout1 AUTO  = {98, 122, 140, {0, 126, 320, 40}, {20, 172, 56, 44}, {244, 172, 56, 44},
+                           {0, 84, 320, 82}};
+constexpr int  HOLD_BOX_X = 88, HOLD_BOX_Y = 183;
+constexpr Rect HIT_HOLD   = {80, 166, 160, 60};   // box and text, reaching down to the dots
 constexpr Rect BTN_MANUAL = { 30, 40, 125, 36};
 constexpr Rect BTN_AUTO   = {165, 40, 125, 36};
 // Touches land low on the Core2 (see WifiPage): hit areas reach below the buttons.
@@ -34,7 +39,9 @@ constexpr int  TRACK_X = 30, TRACK_W = 260, TRACK_H = 10;
 constexpr uint16_t SELECTED = 0x2A73;   // ~ #2a4f97, as the Setup page's primary buttons
 }  // namespace
 
-const Layout1& BrightnessPage::layout() const { return _b.hasSensor() ? MODES : PLAIN; }
+const Layout1& BrightnessPage::layout() const {
+  return !_b.hasSensor() ? PLAIN : _b.autoMode() ? AUTO : MODES;
+}
 
 void BrightnessPage::onEnter() {
   M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -45,6 +52,19 @@ void BrightnessPage::onEnter() {
   drawSlider();
   Widgets::drawButton(layout().minus, "-", TFT_DARKGREY);
   Widgets::drawButton(layout().plus,  "+", TFT_DARKGREY);
+  if (_b.autoMode()) drawHold();
+}
+
+// Auto only: hold the brightness while the proximity sensor sees a hand.
+void BrightnessPage::drawHold() {
+  Widgets::drawCheckbox(HOLD_BOX_X, HOLD_BOX_Y, _b.handHold());
+  M5.Display.setFont(&fonts::Font2);
+  M5.Display.setTextSize(1);
+  M5.Display.setTextDatum(middle_left);
+  M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
+  M5.Display.drawString("Hold while", HOLD_BOX_X + 30, HOLD_BOX_Y + 3);
+  M5.Display.drawString("hand is near", HOLD_BOX_X + 30, HOLD_BOX_Y + 19);
+  M5.Display.setFont(&fonts::Font0);
 }
 
 void BrightnessPage::drawModes() {
@@ -90,22 +110,26 @@ void BrightnessPage::drawSlider() {
 void BrightnessPage::drawInfo() {
   const Layout1& L = layout();
   char s[40];
-  if (_b.lux() < 0) snprintf(s, sizeof(s), "Screen %d %%, reading light...", _b.percent());
+  if (_b.held())         snprintf(s, sizeof(s), "Screen %d %%, held: hand near", _b.percent());
+  else if (_b.lux() < 0) snprintf(s, sizeof(s), "Screen %d %%, reading light...", _b.percent());
   else snprintf(s, sizeof(s), "Screen %d %%, light %.0f lux", _b.percent(), _b.lux());
   M5.Display.setFont(&fonts::Font2);
   M5.Display.setTextSize(1);
   M5.Display.setTextDatum(middle_center);
-  M5.Display.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+  M5.Display.setTextColor(_b.held() ? TFT_YELLOW : TFT_LIGHTGREY, TFT_BLACK);
   M5.Display.fillRect(0, L.infoY - 8, Layout::SCREEN_W, 16, TFT_BLACK);
   M5.Display.drawString(s, 160, L.infoY);
   M5.Display.setFont(&fonts::Font0);
   _shownPct = _b.percent();
   _shownLux = (int)_b.lux();
+  _shownHeld = _b.held();
   _infoAt = millis();
 }
 
 void BrightnessPage::update() {
-  if (!_b.autoMode() || millis() - _infoAt < 500) return;
+  if (!_b.autoMode()) return;
+  if (_b.held() != _shownHeld) { drawInfo(); return; }   // at once: shows the hold works
+  if (millis() - _infoAt < 500) return;
   if (_b.percent() != _shownPct || (int)_b.lux() != _shownLux) drawInfo();
 }
 
@@ -139,8 +163,15 @@ void BrightnessPage::onTap(int x, int y) {
     if (on == _b.autoMode()) { Feedback::refuse(); return; }   // already selected
     Feedback::click();
     _b.setAuto(on);
-    drawModes();
-    drawSlider();
+    M5.Display.fillRect(0, 0, Layout::SCREEN_W, Layout::CONTENT_H, TFT_BLACK);   // other layout
+    onEnter();
+    return;
+  }
+  if (_b.autoMode() && HIT_HOLD.contains(x, y)) {
+    Feedback::click();
+    _b.setHandHold(!_b.handHold());
+    drawHold();
+    drawInfo();
     return;
   }
   const bool a = _b.autoMode();

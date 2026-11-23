@@ -7,7 +7,8 @@
 #include "BrightnessControl.h"
 
 // Slider + -/+ buttons for screen brightness. With a light sensor (CoreS3) also
-// Manual / Auto buttons; in Auto the slider and -/+ set the offset (-50..+50).
+// Manual / Auto buttons; in Auto the slider and -/+ set the offset (-50..+50), and a
+// checkbox switches the hand hold (proximity sensor) on and off.
 class BrightnessPage : public Page {
 public:
   explicit BrightnessPage(BrightnessControl& brightness) : _b(brightness) {}
@@ -26,9 +27,11 @@ private:
   void drawModes();
   void drawSlider();
   void drawInfo();
+  void drawHold();
   void setFromX(int x);
 
   BrightnessControl& _b;
   int      _shownPct = -1, _shownLux = -1;
+  bool     _shownHeld = false;
   uint32_t _infoAt = 0;
 };

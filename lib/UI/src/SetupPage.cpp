@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "SetupPage.h"
+#include "Widgets.h"
 #include <M5Unified.h>
 #include <string.h>
 #include "Geometry.h"
@@ -71,17 +72,7 @@ void arrowButton(const Rect& r, bool up, bool enabled) {
   else    M5.Display.fillTriangle(cx - 9, cy - 5, cx + 9, cy - 5, cx, cy + 6, c);
 }
 
-void checkbox(int x, int y, bool on) {
-  M5.Display.fillRect(x, y, 22, 22, on ? COL_GREEN : (uint16_t)TFT_BLACK);
-  M5.Display.drawRect(x, y, 22, 22, on ? COL_GREEN : (uint16_t)TFT_LIGHTGREY);
-  M5.Display.drawRect(x + 1, y + 1, 20, 20, on ? COL_GREEN : (uint16_t)TFT_LIGHTGREY);
-  if (on) {   // tick
-    for (int d = 0; d < 3; d++) {
-      M5.Display.drawLine(x + 5, y + 11 + d, x + 9, y + 15 + d, TFT_BLACK);
-      M5.Display.drawLine(x + 9, y + 15 + d, x + 17, y + 6 + d, TFT_BLACK);
-    }
-  }
-}
+void checkbox(int x, int y, bool on) { Widgets::drawCheckbox(x, y, on); }
 
 // "2026-11-07-1432" -> "2026-11-07 14:32"
 void readable(const char* v, char* out, size_t len) {
