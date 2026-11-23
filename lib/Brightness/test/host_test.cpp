@@ -1,0 +1,237 @@
+// SPDX-FileCopyrightText: 2026 Sven Gruenitz
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Host test for BrightnessCalc (no Arduino needed):
+//   c++ -std=c++17 -Ilib/Brightness/src lib/Brightness/test/host_test.cpp lib/Brightness/src/BrightnessCalc.cpp -o /tmp/brightness_test && /tmp/brightness_test
+// Feeds light and proximity readings at the sensor's rates (500 ms / 50 ms) and checks the
+// curve, smoothing, hysteresis, hand hold, the 30 s rule and the baseline.
+#include "BrightnessCalc.h"
+#include <cmath>
+#include <cstdio>
+#include <functional>
+
+static int failures = 0;
+#define CHECK(c, ...) do { if (!(c)) { printf("FAIL %s:%d: ", __FILE__, __LINE__); \
+  printf(__VA_ARGS__); printf("\n"); failures++; } } while (0)
+
+using B = BrightnessCalc;
+
+// Runs from t0 to t1 (ms): proximity every 50 ms, light every 500 ms, like BrightnessControl.
+// `shown` follows what light() returns. check(t) runs after every step.
+struct Sim {
+  B b;
+  uint32_t t = 0;
+  int shown = 100;
+  std::function<float(uint32_t)> lux = [](uint32_t) { return 200.0f; };
+  std::function<int(uint32_t)> prox = [](uint32_t) { return 20; };
+  void run(uint32_t ms, const std::function<void(uint32_t)>& check = nullptr) {
+    const uint32_t end = t + ms;
+    while (t != end) {
+      t += 50;
+      if (b.holdEnabled()) b.proximity(t, (uint16_t)prox(t));
+      if (t % 500 == 0) { const int p = b.light(t, lux(t), shown); if (p >= 0) shown = p; }
+      if (check) check(t);
+    }
+  }
+};
+
+int main() {
+  // --- Curve ---
+  CHECK(B::percentFor(1, 0) == 5, "1 lux: %d", B::percentFor(1, 0));
+  CHECK(B::percentFor(0, 0) == 5, "0 lux: %d", B::percentFor(0, 0));
+  CHECK(B::percentFor(0.3f, 0) == 5, "0.3 lux: %d", B::percentFor(0.3f, 0));
+  CHECK(B::percentFor(16000, 0) == 100, "16000 lux: %d", B::percentFor(16000, 0));
+  CHECK(B::percentFor(100000, 0) == 100, "100000 lux: %d", B::percentFor(100000, 0));
+  CHECK(B::percentFor(200, 0) == 57, "200 lux: %d", B::percentFor(200, 0));   // as on the Core2
+  CHECK(B::percentFor(1000, 0) == 73, "1000 lux: %d", B::percentFor(1000, 0));
+  CHECK(B::percentFor(200, 20) == 77, "200 lux +20: %d", B::percentFor(200, 20));
+  CHECK(B::percentFor(200, -50) == 7, "200 lux -50: %d", B::percentFor(200, -50));
+  CHECK(B::percentFor(1, -50) == 5, "1 lux -50: %d", B::percentFor(1, -50));
+  CHECK(B::percentFor(16000, 50) == 100, "16000 lux +50: %d", B::percentFor(16000, 50));
+  CHECK(B::percentFor(1, 50) == 55, "1 lux +50: %d", B::percentFor(1, 50));
+  {
+    int prev = 0;
+    bool mono = true;
+    for (float l = 0.5f; l < 20000; l *= 1.1f) { const int p = B::percentFor(l, 0); if (p < prev) mono = false; prev = p; }
+    CHECK(mono, "curve not monotonic");
+  }
+  {
+    B b;
+    b.setOffset(99);  CHECK(b.offset() == 50, "offset clamp high: %d", b.offset());
+    b.setOffset(-99); CHECK(b.offset() == -50, "offset clamp low: %d", b.offset());
+  }
+
+  // --- First reading and smoothing ---
+  {
+    B b;
+    CHECK(b.lux() < 0, "lux before the first reading: %f", b.lux());
+    CHECK(b.target() == 5, "target before the first reading: %d", b.target());
+    CHECK(b.light(1000, 200, 100) == 57, "first reading is taken as it is");
+    CHECK(fabsf(b.lux() - 200) < 0.5f, "first lux: %f", b.lux());
+    b.restart();
+    CHECK(b.lux() < 0, "restart forgets the reading");
+    CHECK(b.light(1500, 16000, 57) == 100, "after restart: as it is");
+  }
+  {
+    // Step 200 -> 16000 lux: after one time constant (3 s) 63 % of the way in log10.
+    Sim s;
+    s.b.setHoldEnabled(false);
+    s.run(5000);
+    CHECK(s.shown == 57, "settled at 200 lux: %d", s.shown);
+    s.lux = [](uint32_t) { return 16000.0f; };
+    s.run(3000);
+    const float want = log10f(200) + (log10f(16000) - log10f(200)) * (1 - expf(-1));
+    CHECK(fabsf(log10f(s.b.lux()) - want) < 0.01f, "after 3 s: log %.3f, want %.3f", log10f(s.b.lux()), want);
+    bool up = true;
+    int prev = s.shown;
+    s.run(17000, [&](uint32_t) { if (s.shown < prev) up = false; prev = s.shown; });
+    CHECK(up, "brightness went down on the way up");
+    CHECK(s.shown == 100, "after 20 s at 16000 lux: %d", s.shown);
+    // and down to 1 lux: reaches the 5 % limit (the limits skip the hysteresis)
+    s.lux = [](uint32_t) { return 1.0f; };
+    s.run(30000);
+    CHECK(s.shown == 5, "after 30 s at 1 lux: %d", s.shown);
+  }
+
+  // --- Hysteresis ---
+  {
+    B b;
+    b.light(0, 200, 57);
+    CHECK(b.light(500, 200, 56) == -1, "1 point off: kept");
+    CHECK(b.light(1000, 200, 55) == 57, "2 points off: changed");
+    B c;
+    c.light(0, 1, 6);
+    CHECK(c.light(500, 1, 6) == 5, "the 5 %% limit is reached despite the hysteresis");
+    B d;
+    d.light(0, 16000, 99);
+    CHECK(d.light(500, 16000, 99) == 100, "the 100 %% limit is reached despite the hysteresis");
+  }
+
+  // --- Hand hold ---
+  {
+    Sim s;
+    s.run(10000);
+    CHECK(s.shown == 57 && !s.b.held(), "start: %d held %d", s.shown, s.b.held());
+    CHECK(fabsf(s.b.baseline() - 20) < 0.01f, "baseline: %f", s.b.baseline());
+    // A hand at 10 s: held at once; its shadow (2 lux) is left out.
+    s.prox = [](uint32_t t) { return t < 15000 ? 300 : 20; };
+    s.lux = [](uint32_t t) { return t < 15000 ? 2.0f : 200.0f; };
+    uint32_t heldAt = 0, freeAt = 0;
+    s.run(10000, [&](uint32_t t) {
+      if (s.b.held() && !heldAt) heldAt = t;
+      if (heldAt && !s.b.held() && !freeAt) freeAt = t;
+    });
+    CHECK(heldAt == 10050, "held at %u, want 10050 (first reading)", heldAt);
+    CHECK(freeAt == 17000, "free at %u, want 17000 (2 s after the hand left at 15000)", freeAt);
+    CHECK(s.shown == 57, "brightness kept: %d", s.shown);
+    CHECK(fabsf(s.b.lux() - 200) < 1, "light kept: %f", s.b.lux());
+  }
+  {
+    // Shadow that stays after the hand: brightness follows once the hold ends.
+    Sim s;
+    s.run(5000);
+    s.prox = [](uint32_t t) { return t < 6000 ? 300 : 20; };
+    s.lux = [](uint32_t) { return 2.0f; };
+    s.run(1000);
+    CHECK(s.shown == 57 && s.b.held(), "held: %d", s.shown);
+    s.run(2500);   // free at 8000
+    CHECK(!s.b.held() && s.shown < 57, "follows after the hold: %d held %d", s.shown, s.b.held());
+  }
+  {
+    // Near / far thresholds: > 120 above the baseline is near, < 70 is gone again.
+    Sim s;
+    s.run(2000);
+    s.prox = [](uint32_t) { return 140; };   // exactly 120 above: not near
+    s.run(500);
+    CHECK(!s.b.held(), "120 above counts as near");
+    Sim n;
+    n.run(2000);
+    n.prox = [](uint32_t) { return 150; };
+    n.run(200);
+    CHECK(n.b.held(), "130 above: not near");
+    n.prox = [](uint32_t) { return 100; };  // 80 above: still near
+    n.run(3000);
+    CHECK(n.b.held(), "80 above ended the hold");
+    n.prox = [](uint32_t) { return 80; };   // 60 above: gone, hold 2 s more
+    n.run(1950);
+    CHECK(n.b.held(), "hold ended before 2 s");
+    n.run(100);
+    CHECK(!n.b.held(), "hold didn't end after 2 s");
+  }
+  {
+    // 30 s near: part of the mounting, becomes the baseline; a lower reading pulls it back.
+    Sim s;
+    s.run(5000);
+    s.prox = [](uint32_t) { return 300; };
+    uint32_t freeAt = 0;
+    s.run(40000, [&](uint32_t t) { if (!s.b.held() && !freeAt) freeAt = t; });
+    CHECK(freeAt >= 37000 && freeAt <= 37200, "free at %u, want ~37050 (30 s + 2 s)", freeAt);
+    CHECK(fabsf(s.b.baseline() - 300) < 1, "new baseline: %f", s.b.baseline());
+    s.prox = [](uint32_t) { return 420; };  // 120 above the new baseline: not near
+    s.run(1000);
+    CHECK(!s.b.held(), "420 near a 300 baseline");
+    s.prox = [](uint32_t) { return 20; };
+    s.run(100);
+    CHECK(fabsf(s.b.baseline() - 20) < 0.1f, "baseline follows a lower reading at once: %f", s.b.baseline());
+    s.prox = [](uint32_t) { return 300; };
+    s.run(100);
+    CHECK(s.b.held(), "a hand after the baseline came back");
+  }
+  {
+    // Slow baseline rise: 60 s time constant, never while near.
+    Sim s;
+    s.run(2000);
+    s.prox = [](uint32_t) { return 100; };   // 80 above: not near
+    s.run(60000);
+    const float want = 100 - 80 * expf(-1);
+    CHECK(fabsf(s.b.baseline() - want) < 1.5f, "after 60 s: %f, want %f", s.b.baseline(), want);
+    CHECK(!s.b.held(), "held while rising");
+    Sim n;
+    n.run(2000);
+    n.prox = [](uint32_t) { return 300; };
+    n.run(20000);
+    CHECK(fabsf(n.b.baseline() - 20) < 0.01f, "baseline rose while near: %f", n.b.baseline());
+  }
+  {
+    // A gap in the proximity readings (I2C error) doesn't jump the baseline.
+    B b;
+    b.proximity(0, 20);
+    b.proximity(3000, 100);
+    CHECK(fabsf(b.baseline() - 20) < 0.01f, "baseline after a 3 s gap: %f", b.baseline());
+  }
+  {
+    // Hold off: proximity ignored, light followed; switching off ends a hold.
+    Sim s;
+    s.run(5000);
+    s.prox = [](uint32_t) { return 300; };
+    s.run(200);
+    CHECK(s.b.held(), "not held");
+    s.b.setHoldEnabled(false);
+    CHECK(!s.b.held(), "switching off didn't end the hold");
+    s.lux = [](uint32_t) { return 2.0f; };
+    s.run(5000);
+    CHECK(!s.b.held() && s.shown < 40, "hold off: %d held %d", s.shown, s.b.held());
+    s.b.setHoldEnabled(true);
+    s.run(200);
+    CHECK(s.b.held(), "switched on again: a hand near isn't held");
+  }
+  {
+    // millis() wraps during a hold.
+    Sim s;
+    s.t = 0xFFFFFFFFu - 9999u - 49u;   // keeps t a multiple of 50 apart from the wrap
+    s.t -= s.t % 50;
+    s.run(5000);
+    s.prox = [&](uint32_t) { return 300; };
+    s.run(1000);
+    CHECK(s.b.held(), "not held before the wrap");
+    s.prox = [](uint32_t) { return 20; };
+    uint32_t n = 0;
+    bool freed = false;
+    s.run(6000, [&](uint32_t) { n += 50; if (!s.b.held() && !freed) { freed = true; CHECK(n >= 2000 && n <= 2100, "freed %u ms after, want 2000", n); } });
+    CHECK(freed, "hold never ended across the wrap");
+  }
+
+  if (failures) { printf("%d failure(s)\n", failures); return 1; }
+  printf("BrightnessCalc: all tests passed\n");
+  return 0;
+}
