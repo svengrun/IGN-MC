@@ -14,6 +14,7 @@ off), so the script waits until it has booted, and --series keeps the port open:
 open the pages one after the other while it runs. Needs pyserial (the
 PlatformIO Python has it: ~/.platformio/penv/bin/python). A shot takes a few
 seconds at 115200 baud; black areas send fastest.
+Manual: tools/screenshot.md (options, and how each picture in docs/img is made).
 """
 import argparse
 import os

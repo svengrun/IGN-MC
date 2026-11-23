@@ -23,9 +23,11 @@ everything until a "/*" (echoed as "/"), like a P-Mag that just powered up.
   LS: 12.345 /C-3            [+12 +11 +10 +11 ms]   controller sent (with byte gaps)
   LR: 12.360 cFC                                    simulator sent
 (--side R gives RS / RR.) --control FIFO takes "key=value" lines at run time,
-e.g. echo craw=0xFE > /tmp/left.ctl.
+with or without the screen, e.g. echo craw=0xFE > /tmp/left.ctl. Besides the
+fields, online=0/1, ramp=0/1 and jitter=0/1 work there and with --set.
 
 Standard library only (no pyserial).
+Manual: tools/pmag_sim.md.
 
   python3 tools/pmag_sim.py /dev/cu.usbserial-XXXX      # real port, TUI
   python3 tools/pmag_sim.py --pty                       # virtual port, prints its name
@@ -73,6 +75,7 @@ FIELDS = [
     ("stream",   "Stream (/I)",           0,   1,   1,   0,   lambda v: ["off", "hex"][v]),
 ]
 SPEC = {f[0]: f for f in FIELDS}
+FLAGS = ("online", "ramp", "jitter")   # on/off switches (0 / 1); also keys space, r, j on the screen
 
 EOL = "\r"   # line ending of replies, echoes and frames (--eol)
 EOLS = {"crlf": "\r\n", "cr": "\r", "lfcr": "\n\r", "lf": "\n"}
@@ -261,6 +264,7 @@ class Ignition:
         head, arg = body[:1], body[1:]
         if s["drop"] > 0 and head in "MNCDLT" and arg:   # a lost setting command
             s["drop"] -= 1
+            self.echo_line = None          # lost on the line: the P-Mag never saw it, so no echo
             self.log(f"RX    /{body}  (dropped, {s['drop']} more to drop)")
             return
 
@@ -345,7 +349,7 @@ class Ignition:
 
 
 # ---- TUI ---------------------------------------------------------------------
-def run_tui(scr, ign, lines):
+def run_tui(scr, ign, lines, poll_control):
     curses.curs_set(0)
     scr.timeout(10)
     curses.use_default_colors()
@@ -368,6 +372,7 @@ def run_tui(scr, ign, lines):
         r, _, _ = select.select([ign.port.fd], [], [], 0)
         if r:
             ign.feed(ign.port.read())
+        poll_control(0)
         ign.tick()
 
         scr.erase()
@@ -436,7 +441,7 @@ def main():
     ap.add_argument("--pty", action="store_true", help="create a virtual serial port instead")
     ap.add_argument("--headless", action="store_true", help="no TUI, log to stdout")
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
-                    help="initial value, keys: " + " ".join(SPEC))
+                    help="initial value, keys: " + " ".join(list(SPEC) + list(FLAGS)))
     ap.add_argument("--log", metavar="FILE", help="timestamped line log of both directions")
     ap.add_argument("--side", choices=["L", "R"], default="L", help="log prefix: L (LS/LR) or R (RS/RR)")
     ap.add_argument("--no-echo", action="store_true", help="don't echo commands back")
@@ -468,10 +473,20 @@ def main():
 
     def apply(kv):
         k, _, v = kv.strip().partition("=")
-        if k not in SPEC:
-            return f"unknown key {k}"
-        ign.s[k] = clamp(k, round((float(v) - 0.5) * 10) if k == "volts" else int(v, 0))
-        msg = f"set {k}={ign.s[k]}"
+        try:
+            if k in FLAGS:
+                on = int(v, 0) != 0
+                setattr(ign, k, on)
+                if k == "ramp":
+                    ign.ramp_t0 = time.monotonic()
+                msg = f"set {k}={int(on)}"
+            elif k in SPEC:
+                ign.s[k] = clamp(k, round((float(v) - 0.5) * 10) if k == "volts" else int(v, 0))
+                msg = f"set {k}={ign.s[k]}"
+            else:
+                return f"unknown key {k}"
+        except ValueError:
+            return f"bad value {kv.strip()!r}"
         log(msg)
         if wire:
             wire.write(f"# {time.monotonic() - ign.t0:8.3f} {msg}\n")
@@ -490,31 +505,36 @@ def main():
         ctl = os.open(a.control, os.O_RDWR | os.O_NONBLOCK)   # RDWR: no EOF when writers close
     ctl_buf = b""
 
+    def poll_control(timeout):
+        """Apply any key=value lines waiting in the control pipe."""
+        nonlocal ctl_buf
+        if ctl is None or not select.select([ctl], [], [], timeout)[0]:
+            return
+        ctl_buf += os.read(ctl, 256)
+        while b"\n" in ctl_buf:
+            cmd, ctl_buf = ctl_buf.split(b"\n", 1)
+            if cmd.strip():
+                err = apply(cmd.decode(errors="replace"))
+                if err:
+                    log(err)
+
     if a.pty:
         print(f"Virtual port: {port.name}", flush=True)
     if a.headless:
         log(f"listening on {port.name}")
         try:
             while True:
-                fds = [port.fd] + ([ctl] if ctl is not None else [])
-                r, _, _ = select.select(fds, [], [], 0.01)
+                r, _, _ = select.select([port.fd], [], [], 0.01)
                 if port.fd in r:
                     ign.feed(port.read())
-                if ctl is not None and ctl in r:
-                    ctl_buf += os.read(ctl, 256)
-                    while b"\n" in ctl_buf:
-                        cmd, ctl_buf = ctl_buf.split(b"\n", 1)
-                        if cmd.strip():
-                            err = apply(cmd.decode())
-                            if err:
-                                log(err)
+                poll_control(0)
                 ign.tick()
         except KeyboardInterrupt:
             pass
     else:
         if a.pty:
             time.sleep(1.5)
-        curses.wrapper(run_tui, ign, lines)
+        curses.wrapper(run_tui, ign, lines, poll_control)
 
 
 if __name__ == "__main__":

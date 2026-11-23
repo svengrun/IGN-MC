@@ -5,6 +5,7 @@
 
 Sets rpm and phase on the generator and checks the Core2's "TD:" log lines,
 read over USB serial ("Log to USB serial" must be on, Setup page).
+Manual: tools/tda_bench.md (every test, its pass criteria, generator notes).
 
   ~/.platformio/penv/bin/python tools/tda_bench.py --check     # links only
   ~/.platformio/penv/bin/python tools/tda_bench.py             # all tests, ~5 min
