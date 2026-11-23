@@ -12,7 +12,7 @@ constexpr float MIN_PIN_VOLTS = 0.05f;            // below this: no input, don't
 }  // namespace
 
 void BusVoltage::begin() {
-  pinMode(_pin, INPUT);                           // G35 is input-only, no pull-up
+  pinMode(_pin, INPUT);                           // no pull-up (Core2 G35, CoreS3 G10)
   analogSetPinAttenuation(_pin, ADC_11db);        // up to ~3.1 V at the pin, ~24 V bus
   update();
 }

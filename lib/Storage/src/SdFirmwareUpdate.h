@@ -13,7 +13,7 @@
 
 namespace SdFirmwareUpdate {
 
-enum class Result : uint8_t { Ok, OpenFailed, NotFirmware, NotIgnMc, TooBig, ReadError, WriteError, Verify };
+enum class Result : uint8_t { Ok, OpenFailed, NotFirmware, NotIgnMc, WrongBoard, TooBig, ReadError, WriteError, Verify };
 
 using Progress = void (*)(void* ctx, int percent);
 

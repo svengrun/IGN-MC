@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
-// Aircraft bus voltage, read on the adapter PCBA's sense input (G35).
+// Aircraft bus voltage, read on the adapter PCBA's sense input (Core2 G35, CoreS3 G10:
+// the same M-Bus pin).
 // The bus goes through a ~0.4 V protection diode and a 100k / 15k divider:
 // V_bus = V_pin * 115 / 15 + 0.4 V. 0 V = no aircraft power. No UI code in here.
 

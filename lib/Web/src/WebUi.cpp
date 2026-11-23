@@ -254,6 +254,15 @@ void WebUi::handleUpload() {
       if (!_upOk) return;
       if (_upDone == 0 && (up.currentSize == 0 || up.buf[0] != 0xE9))
         return refuseUpload("Not an ESP32 firmware image");
+      if (_upDone == 0) {   // built for another chip: the bootloader would refuse it
+        const int chip = FwImage::chipId(up.buf, up.currentSize);
+        if (chip != CONFIG_IDF_FIRMWARE_CHIP_ID) {
+          char why[64];
+          snprintf(why, sizeof(why), "Firmware for another board (%s, this one is %s)",
+                   FwImage::chipName(chip), FwImage::chipName(CONFIG_IDF_FIRMWARE_CHIP_ID));
+          return refuseUpload(why);
+        }
+      }
       _img.feed(up.buf, up.currentSize);
       if (Update.write(up.buf, up.currentSize) != up.currentSize)
         return refuseUpload("Write to flash failed");

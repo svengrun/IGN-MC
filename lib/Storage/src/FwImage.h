@@ -24,6 +24,13 @@ public:
   static int compare(const char* a, const char* b);
   static bool validVersion(const char* v);   // YYYY-MM-DD-HHMM
 
+  // Chip an app image was built for, from its header (bytes 12..13, little endian):
+  // 0 = ESP32 (Core2), 9 = ESP32-S3 (CoreS3). -1 if the first n bytes aren't an
+  // image header (too short, or no 0xE9 magic). The bootloader refuses an image for
+  // another chip, so an install of one would only roll back: refuse it up front.
+  static int chipId(const uint8_t* head, size_t n);
+  static const char* chipName(int id);   // "ESP32", "ESP32-S3", or "chip <id>"
+
 private:
   void step(uint8_t c);
 

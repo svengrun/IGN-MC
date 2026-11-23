@@ -70,6 +70,18 @@ int main() {
   assert(!FwImage::validVersion("2026-11-20-145"));
   assert(!FwImage::validVersion("2026-11-20-14500"));
 
+  // chipId / chipName: header bytes 12..13
+  uint8_t head[24] = {0xE9};
+  assert(FwImage::chipId(head, sizeof(head)) == 0);
+  head[12] = 9;
+  assert(FwImage::chipId(head, sizeof(head)) == 9);
+  assert(FwImage::chipId(head, 15) == -1);
+  head[0] = 0x00;
+  assert(FwImage::chipId(head, sizeof(head)) == -1);
+  assert(std::strcmp(FwImage::chipName(0), "ESP32") == 0);
+  assert(std::strcmp(FwImage::chipName(9), "ESP32-S3") == 0);
+  assert(std::strcmp(FwImage::chipName(5), "chip 5") == 0);
+
   std::printf("FwImage host test: all passed\n");
   return 0;
 }

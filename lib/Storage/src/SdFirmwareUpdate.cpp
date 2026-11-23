@@ -5,12 +5,18 @@
 #include <Arduino.h>
 #include <Update.h>
 #include "FwTrial.h"
+#include "FwImage.h"
+#include <sdkconfig.h>
 
 namespace SdFirmwareUpdate {
 
 namespace {
 constexpr uint8_t IMAGE_MAGIC = 0xE9;   // first byte of every ESP32 app image
 constexpr size_t CHUNK = 4096;
+// Images built for another chip (a Core2 image on a CoreS3 or the other way round).
+bool otherChip(const uint8_t* head, size_t n) {
+  return FwImage::chipId(head, n) != CONFIG_IDF_FIRMWARE_CHIP_ID;
+}
 }  // namespace
 
 namespace {
@@ -28,6 +34,7 @@ Result check(SdStorage& sd, const char* name, uint32_t* size, char* version, siz
   int n = 0;
   while (!img.found() && done < *size && (n = sd.read(buf, CHUNK)) > 0) {
     if (done == 0 && buf[0] != IMAGE_MAGIC) { sd.closeRead(); return Result::NotFirmware; }
+    if (done == 0 && otherChip(buf, n)) { sd.closeRead(); return Result::WrongBoard; }
     img.feed(buf, n);
     done += n;
     yield();
@@ -44,6 +51,7 @@ Result install(SdStorage& sd, const char* name, Progress progress, void* ctx) {
 
   int n = sd.read(buf, CHUNK);
   if (n <= 0 || buf[0] != IMAGE_MAGIC || size < 1024) { sd.closeRead(); return Result::NotFirmware; }
+  if (otherChip(buf, n)) { sd.closeRead(); return Result::WrongBoard; }
   FwTrial::confirm();   // the IDF refuses an install while the running image is on trial
   if (!Update.begin(size, U_FLASH)) { sd.closeRead(); return Result::TooBig; }
   FwImage img;
@@ -75,6 +83,7 @@ const char* message(Result r) {
     case Result::OpenFailed:  return "Can't open the file";
     case Result::NotFirmware: return "Not a firmware file";
     case Result::NotIgnMc:    return "Not an IGN-MC firmware";
+    case Result::WrongBoard:  return "Firmware for another board";
     case Result::TooBig:      return "File too big";
     case Result::ReadError:   return "SD read error";
     case Result::WriteError:  return "Flash write error";

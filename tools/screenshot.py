@@ -26,7 +26,8 @@ import zlib
 import serial
 from serial.tools import list_ports
 
-CORE2_USB = {(0x1A86, 0x55D4), (0x10C4, 0xEA60)}   # same list as flasher/flash_m5.py
+CORE2_USB = {(0x1A86, 0x55D4), (0x10C4, 0xEA60),   # Core2, same list as flasher/flash_m5.py
+             (0x303A, 0x1001), (0x303A, 0x8119)}  # CoreS3 (ESP32-S3 USB serial / JTAG)
 HEADER = b"IGN-MC-SCREENSHOT "
 END = b"\nIGN-MC-SCREENSHOT-END\n"
 # The display reads back 6 bits per colour (0..252): stretch to 0..255.
@@ -36,9 +37,9 @@ SCALE = bytes(min(255, round(v * 255 / 252)) for v in range(256))
 def find_port():
     ports = sorted(p.device for p in list_ports.comports() if (p.vid, p.pid) in CORE2_USB)
     if not ports:
-        sys.exit("No Core2 found on USB (use --port)")
+        sys.exit("No Core2 / CoreS3 found on USB (use --port)")
     if len(ports) > 1:
-        print("Several Core2s found, using %s (others: %s)" % (ports[0], ", ".join(ports[1:])))
+        print("Several boards found, using %s (others: %s)" % (ports[0], ", ".join(ports[1:])))
     return ports[0]
 
 

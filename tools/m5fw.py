@@ -4,8 +4,9 @@
 #  - writes src/FwVersion.h (FW_VERSION = build time, to the minute, or
 #    IGN_MC_FW_VERSION if set; only
 #    rewritten when it changes, so only main.cpp recompiles)
-#  - after linking, copies firmware.bin to firmware/ign-mc-<version>.m5fw for the
-#    Setup page's SD card update (the newest 5 are kept, older emag-*.m5fw included).
+#  - after linking, copies firmware.bin to firmware/ign-mc-<version>.m5fw (Core2) or
+#    firmware/ign-mc-cores3-<version>.m5fw (CoreS3) for the Setup page's SD card
+#    update (the newest 5 per board are kept, older emag-*.m5fw with the Core2's).
 import os
 import re
 import shutil
@@ -13,7 +14,11 @@ import time
 
 Import("env")
 
-KEEP = 5   # .m5fw files kept in firmware/
+KEEP = 5   # .m5fw files kept in firmware/, per board
+
+# File name prefix per PlatformIO environment. The firmware refuses an image for the
+# other board's chip, so the name only helps people pick the right file.
+PREFIX = {"m5stack-cores3": "ign-mc-cores3-"}.get(env.subst("$PIOENV"), "ign-mc-")
 
 project = env.subst("$PROJECT_DIR")
 # A release build (GitHub Actions, tag fw-YYYY-MM-DD-HHMM) passes the tag's
@@ -33,13 +38,18 @@ if old != text:
 def make_m5fw(source, target, env):
     out_dir = os.path.join(project, "firmware")
     os.makedirs(out_dir, exist_ok=True)
-    dst = os.path.join(out_dir, "ign-mc-%s.m5fw" % version)
+    dst = os.path.join(out_dir, "%s%s.m5fw" % (PREFIX, version))
     shutil.copyfile(str(target[0]), dst)
     print("SD card firmware: %s" % os.path.relpath(dst, project))
-    # Keep the newest KEEP builds.
+    # Keep the newest KEEP builds of this board.
     # Sorted by version, so builds from before the rename (emag-*) go first.
-    old = sorted((f for f in os.listdir(out_dir)
-                  if f.startswith(("ign-mc-", "emag-")) and f.endswith(".m5fw")),
+    def mine(f):
+        if not f.endswith(".m5fw"):
+            return False
+        if PREFIX != "ign-mc-":
+            return f.startswith(PREFIX)
+        return f.startswith(("ign-mc-", "emag-")) and not f.startswith("ign-mc-cores3-")
+    old = sorted((f for f in os.listdir(out_dir) if mine(f)),
                  key=lambda f: f.rsplit("-", 4)[-4:])
     for f in old[:-KEEP]:
         os.remove(os.path.join(out_dir, f))

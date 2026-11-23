@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Sven Gruenitz
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Flash firmware to M5Stack Core2s over USB serial and check the version it runs.
+"""Flash firmware to M5Stack Core2s / CoreS3s over USB serial and check the version it runs.
 
   python3 flash_m5.py ../firmware/ign-mc-2026-11-11-1051.m5fw
   python3 flash_m5.py                     the one .m5fw next to this script (release zip)
   python3 flash_m5.py FILE --port /dev/cu.usbserial-5C9A0574631
-  python3 flash_m5.py FILE --all          every Core2 attached, one after another
-  python3 flash_m5.py --list              attached Core2s and the firmware they run
+  python3 flash_m5.py FILE --all          every board of the image's kind, one after another
+  python3 flash_m5.py --list              attached Core2s / CoreS3s and the firmware they run
 
 FILE is a .m5fw (same as firmware.bin) from the firmware/ folder. Without FILE, the
 .m5fw next to this script is used if there is exactly one (as in the release zip).
-Writes, like PlatformIO: bootloader 0x1000, partition table 0x8000, OTA selector
-0xe000 (boot_app0, so the Core2 boots this app even after an SD / web update put
-it on the other slot) and the app at 0x10000. The three boot files are in boot/.
-Then the Core2 restarts and is asked "version" over USB; the answer must match
+The board comes from the image header (chip ESP32 = Core2, ESP32-S3 = CoreS3 / CoreS3 SE,
+built with `pio run -e m5stack-cores3`); a port of the other kind isn't flashed.
+Writes, like PlatformIO: bootloader (0x1000 Core2, 0x0 CoreS3), partition table 0x8000,
+OTA selector 0xe000 (boot_app0, so the board boots this app even after an SD / web
+update put it on the other slot) and the app at 0x10000. The boot files are in boot/
+(Core2) and boot/esp32s3/ (CoreS3).
+Then the board restarts and is asked "version" over USB; the answer must match
 the version inside FILE.
 
 Needs pyserial and esptool, and sets them up by itself: if the Python it runs
@@ -97,14 +100,22 @@ ensure_dependencies()
 import serial                                 # noqa: E402
 from serial.tools import list_ports           # noqa: E402
 
-BOOT = os.path.join(HERE, "boot")
-PARTS = [(0x1000, "bootloader.bin"), (0x8000, "partitions.bin"), (0xE000, "boot_app0.bin")]
 APP_OFFSET = 0x10000
-APP_SLOT_SIZE = 0x640000          # default_16MB.csv: app0 / app1
-CORE2_USB = {(0x1A86, 0x55D4), (0x10C4, 0xEA60)}   # CH9102 (Core2 v1.1 and later v1.0), CP2104
+APP_SLOT_SIZE = 0x640000          # default_16MB.csv: app0 / app1 (both boards)
+# Per board, keyed by the image header's chip id (bytes 12..13).
+BOARDS = {
+    0: dict(name="Core2", chip="esp32", boot=os.path.join(HERE, "boot"), freq="40m",
+            parts=[(0x1000, "bootloader.bin"), (0x8000, "partitions.bin"), (0xE000, "boot_app0.bin")],
+            usb={(0x1A86, 0x55D4), (0x10C4, 0xEA60)}),   # CH9102 (v1.1, later v1.0), CP2104
+    9: dict(name="CoreS3", chip="esp32s3", boot=os.path.join(HERE, "boot", "esp32s3"), freq="80m",
+            parts=[(0x0, "bootloader.bin"), (0x8000, "partitions.bin"), (0xE000, "boot_app0.bin")],
+            usb={(0x303A, 0x1001), (0x303A, 0x8119)}),   # ESP32-S3 USB serial / JTAG
+}
+ALL_USB = set().union(*(b["usb"] for b in BOARDS.values()))
 DRIVER_HINT = ("Check the USB cable (some only charge). The Core2's USB chip needs a driver on "
                "Windows and on macOS before 11: WCH CH9102 (Core2 v1.1 and most v1.0) or "
-               "Silicon Labs CP210x (early v1.0), from the chip maker's website.")
+               "Silicon Labs CP210x (early v1.0), from the chip maker's website. The CoreS3 "
+               "needs no driver.")
 TAG = re.compile(rb"(?:IGN-MC|EMAG)-FW-VERSION:(\d{4}-\d\d-\d\d-\d{4})")   # EMAG = before the rename
 VERSION = re.compile(rb"\d{4}-\d\d-\d\d-\d{4}")
 
@@ -120,17 +131,29 @@ def file_version(path):
 
 
 def check_image(path):
+    """Size and board (BOARDS entry) of the image, or exit."""
     data = open(path, "rb").read()
     if len(data) < 1024 or data[0] != 0xE9:
         sys.exit("%s: not an ESP32 app image (no 0xE9 magic)" % path)
     if len(data) > APP_SLOT_SIZE:
         sys.exit("%s: %d bytes, larger than the %d byte app slot" % (path, len(data), APP_SLOT_SIZE))
-    return len(data)
+    chip = data[12] | data[13] << 8
+    if chip not in BOARDS:
+        sys.exit("%s: built for chip id %d, neither a Core2 nor a CoreS3" % (path, chip))
+    return len(data), BOARDS[chip]
 
 
-def core2_ports():
-    return sorted((p for p in list_ports.comports() if (p.vid, p.pid) in CORE2_USB),
+def board_ports(usb=ALL_USB):
+    return sorted((p for p in list_ports.comports() if (p.vid, p.pid) in usb),
                   key=lambda p: p.device)
+
+
+def port_board(port):
+    """BOARDS entry for a port, by its USB id; None if unknown (e.g. given with --port)."""
+    for p in list_ports.comports():
+        if p.device == port:
+            return next((b for b in BOARDS.values() if (p.vid, p.pid) in b["usb"]), None)
+    return None
 
 
 def esptool_cmd():
@@ -145,25 +168,39 @@ def esptool_cmd():
 
 
 def query_version(port, timeout=20.0):
-    """Open the port (restarts the Core2), ask "version" until it answers.
+    """Open the port (restarts a Core2, not a CoreS3), ask "version" until it answers.
 
     Returns (version, how): how = "query" for the firmware's answer, "boot" for
     the "Firmware ..." line older builds print when USB logging is on.
+    The CoreS3's USB port goes away while it restarts, so opening is retried.
     """
-    try:
-        s = serial.Serial(port, 115200, timeout=0.1)
-    except serial.SerialException as e:
-        return None, "port error: %s" % e
+    start = time.time()
+    while True:
+        try:
+            s = serial.Serial(port, 115200, timeout=0.1)
+            break
+        except serial.SerialException as e:
+            if time.time() - start > min(timeout, 10.0):
+                return None, "port error: %s" % e
+            time.sleep(0.3)
     buf = b""
     boot_version = None
-    start = time.time()
-    next_ask = start + 1.0
+    next_ask = time.time() + 1.0
     try:
         while time.time() - start < timeout:
             if time.time() >= next_ask:
                 s.write(b"\nversion\n")
                 next_ask = time.time() + 0.5
-            buf += s.read(512)
+            try:
+                buf += s.read(512)
+            except serial.SerialException:   # CoreS3: port gone during a restart
+                s.close()
+                time.sleep(0.3)
+                try:
+                    s = serial.Serial(port, 115200, timeout=0.1)
+                except serial.SerialException:
+                    pass
+                continue
             m = TAG.search(buf)
             if m:
                 return m.group(1).decode(), "query"
@@ -179,61 +216,66 @@ def query_version(port, timeout=20.0):
                   "with USB logging on" % timeout)
 
 
-def flash(port, image, baud):
-    cmd = esptool_cmd() + ["--chip", "esp32", "--port", port, "--baud", str(baud),
+def flash(port, image, baud, board):
+    cmd = esptool_cmd() + ["--chip", board["chip"], "--port", port, "--baud", str(baud),
                            "--before", "default_reset", "--after", "hard_reset",
-                           "write_flash", "-z", "--flash_mode", "dio", "--flash_freq", "40m",
+                           "write_flash", "-z", "--flash_mode", "dio", "--flash_freq", board["freq"],
                            "--flash_size", "detect"]
-    for offset, name in PARTS:
-        cmd += ["0x%x" % offset, os.path.join(BOOT, name)]
+    for offset, name in board["parts"]:
+        cmd += ["0x%x" % offset, os.path.join(board["boot"], name)]
     cmd += ["0x%x" % APP_OFFSET, image]
     return subprocess.call(cmd) == 0   # esptool prints its own progress
 
 
-def flash_one(port, image, want, baud):
+def flash_one(port, image, want, baud, board):
     print("\n=== %s" % port)
+    other = port_board(port)
+    if other is not None and other is not board:
+        print("FAILED: %s is a %s, the firmware is for the %s" % (port, other["name"], board["name"]))
+        return False
     running, how = query_version(port, timeout=8.0)
     print("Running now: %s" % (running if running else "unknown (%s)" % how))
     print("Flashing %s (%s) at %d baud" % (os.path.basename(image), want or "version unknown", baud))
     t0 = time.time()
-    ok = flash(port, image, baud)
+    ok = flash(port, image, baud, board)
     if not ok and baud != 115200:
         print("\nFlash failed at %d baud, retrying at 115200" % baud)
-        ok = flash(port, image, 115200)
+        ok = flash(port, image, 115200, board)
     if not ok:
         print("FAILED: esptool could not write %s" % port)
         return False
-    print("Written in %.0f s. Waiting for the Core2 to report its version..." % (time.time() - t0))
+    print("Written in %.0f s. Waiting for the %s to report its version..." % (time.time() - t0, board["name"]))
     got, how = query_version(port)
     if got is None:
         print("NOT VERIFIED: %s" % how)
         return False
     if want and got != want:
-        print("FAILED: Core2 runs %s, expected %s" % (got, want))
+        print("FAILED: %s runs %s, expected %s" % (board["name"], got, want))
         return False
     note = "" if how == "query" else " (from its boot line)"
-    print("OK: Core2 runs %s%s" % (got, note))
+    print("OK: %s runs %s%s" % (board["name"], got, note))
     return True
 
 
 def main():
     sys.stdout.reconfigure(line_buffering=True)   # keep our lines in order with esptool's
-    ap = argparse.ArgumentParser(description="Flash IGN-MC firmware to M5Stack Core2s over USB.")
+    ap = argparse.ArgumentParser(description="Flash IGN-MC firmware to M5Stack Core2s / CoreS3s over USB.")
     ap.add_argument("firmware", nargs="?", help=".m5fw or .bin app image")
-    ap.add_argument("--port", help="serial port (default: the only Core2 attached)")
-    ap.add_argument("--all", action="store_true", help="flash every attached Core2")
-    ap.add_argument("--list", action="store_true", help="list attached Core2s and their versions")
+    ap.add_argument("--port", help="serial port (default: the only board of the image's kind attached)")
+    ap.add_argument("--all", action="store_true", help="flash every attached board of the image's kind")
+    ap.add_argument("--list", action="store_true", help="list attached Core2s / CoreS3s and their versions")
     ap.add_argument("--baud", type=int, default=460800, help="flash speed (default 460800, "
                     "falls back to 115200 if that fails)")
     a = ap.parse_args()
 
-    ports = [p.device for p in core2_ports()]
     if a.list:
+        ports = [p.device for p in board_ports()]
         if not ports:
-            sys.exit("No Core2 attached.\n" + DRIVER_HINT)
+            sys.exit("No Core2 or CoreS3 attached.\n" + DRIVER_HINT)
         for p in ports:
             v, how = query_version(p, timeout=8.0)
-            print("%s  %s" % (p, v if v else "unknown (%s)" % how))
+            print("%s  %-6s  %s" % (p, (port_board(p) or {}).get("name", "?"),
+                                    v if v else "unknown (%s)" % how))
         return
     if not a.firmware:
         here = sorted(f for f in os.listdir(HERE) if f.endswith(".m5fw"))
@@ -246,25 +288,27 @@ def main():
     image = os.path.abspath(a.firmware)
     if not os.path.isfile(image):
         sys.exit("%s: no such file" % a.firmware)
-    for _, name in PARTS:
-        if not os.path.isfile(os.path.join(BOOT, name)):
-            sys.exit("boot/%s missing" % name)
-    size = check_image(image)
+    size, board = check_image(image)
+    for _, name in board["parts"]:
+        if not os.path.isfile(os.path.join(board["boot"], name)):
+            sys.exit("%s missing" % os.path.relpath(os.path.join(board["boot"], name), HERE))
     want, tagged = file_version(image)
-    print("Firmware %s: %d bytes, version %s%s" % (os.path.basename(image), size, want or "unknown",
-                                                    "" if tagged or not want else " (older build)"))
+    print("Firmware %s: %d bytes, %s, version %s%s" % (os.path.basename(image), size, board["name"],
+                                                        want or "unknown",
+                                                        "" if tagged or not want else " (older build)"))
+    ports = [p.device for p in board_ports(board["usb"])]
 
     if a.port:
         targets = [a.port]
     elif not ports:
-        sys.exit("No Core2 attached (looked for USB %s).\n%s" %
-                 (", ".join("%04X:%04X" % u for u in sorted(CORE2_USB)), DRIVER_HINT))
+        sys.exit("No %s attached (looked for USB %s).\n%s" %
+                 (board["name"], ", ".join("%04X:%04X" % u for u in sorted(board["usb"])), DRIVER_HINT))
     elif a.all or len(ports) == 1:
         targets = ports
     else:
         for i, p in enumerate(ports, 1):
             print("  %d  %s" % (i, p))
-        choice = input("Several Core2s attached. Flash which (number, or a = all)? ").strip()
+        choice = input("Several %ss attached. Flash which (number, or a = all)? " % board["name"]).strip()
         if choice.lower() == "a":
             targets = ports
         elif choice.isdigit() and 1 <= int(choice) <= len(ports):
@@ -272,7 +316,7 @@ def main():
         else:
             sys.exit("Nothing flashed")
 
-    results = [(p, flash_one(p, image, want, a.baud)) for p in targets]
+    results = [(p, flash_one(p, image, want, a.baud, board)) for p in targets]
     print("\nSummary")
     for p, ok in results:
         print("  %-36s %s" % (p, "OK" if ok else "FAILED"))
