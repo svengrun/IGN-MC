@@ -2,23 +2,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
+#include <stdint.h>
 #include "Page.h"
 #include "BrightnessControl.h"
 
-// Slider + -/+ buttons for screen brightness.
+// Slider + -/+ buttons for screen brightness. With a light sensor (CoreS3) also
+// Manual / Auto buttons; in Auto the slider and -/+ set the offset (-50..+50).
 class BrightnessPage : public Page {
 public:
   explicit BrightnessPage(BrightnessControl& brightness) : _b(brightness) {}
 
   void onEnter() override;
+  void update() override;
   bool onTouchDown(int x, int y) override;
   void onDrag(int x, int y) override;
   void onDragEnd(int x, int y) override;
   void onTap(int x, int y) override;
 
+  struct Layout1;   // positions with / without the Manual / Auto buttons (BrightnessPage.cpp)
+
 private:
+  const Layout1& layout() const;
+  void drawModes();
   void drawSlider();
+  void drawInfo();
   void setFromX(int x);
 
   BrightnessControl& _b;
+  int      _shownPct = -1, _shownLux = -1;
+  uint32_t _infoAt = 0;
 };

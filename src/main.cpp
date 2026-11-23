@@ -24,6 +24,7 @@
 #include <Wire.h>
 #include "Rs232Port.h"
 #include "BrightnessControl.h"
+#include "LightSensor.h"
 #include "BusVoltage.h"
 #include "PageManager.h"
 #include "Geometry.h"
@@ -125,6 +126,9 @@ Rs232Port portA("Port A", Serial1, PORT_A_RX, PORT_A_TX, BAUD_A, SERIAL_CFG);
 Rs232Port portB("Port B", Serial2, PORT_B_RX, PORT_B_TX, BAUD_B, SERIAL_CFG);
 
 BrightnessControl brightness;
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+LightSensor lightSensor;   // CoreS3 ambient light (not on the SE): auto brightness
+#endif
 BusVoltage busVoltage(BUS_SENSE_PIN);
 TachInput tachLeft(TACH_LEFT_PIN, 0, TACH_PPR);     // MCPWM capture CAP0
 TachInput tachRight(TACH_RIGHT_PIN, 1, TACH_PPR);   // MCPWM capture CAP1
@@ -449,6 +453,9 @@ void setup() {
   M5.Display.setRotation(1);       // landscape, 320x240
   M5.Display.fillScreen(TFT_BLACK);
 
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+  brightness.setSensor(&lightSensor);
+#endif
   brightness.begin();
   Feedback::begin();               // touch click (Setup page switch)
   busVoltage.begin();
@@ -473,6 +480,8 @@ void setup() {
                       M5.Power.Axp2101.readRegister8(0x16));
   else
     serialLog.console("Power: PMIC type %d, charging off", (int)M5.Power.getType());
+  if (brightness.hasSensor())
+    serialLog.console("Light sensor: found, brightness %s", brightness.autoMode() ? "auto" : "manual");
   if (!tachLeftOk)  serialLog.console("Tach left: capture setup failed");
   if (!tachRightOk) serialLog.console("Tach right: capture setup failed");
   serialLog.console("Tach ppr: left %u, right %u", tachLeft.ppr(), tachRight.ppr());
@@ -508,6 +517,7 @@ void loop() {
     tachRight.update();
     busVoltage.update();           // aircraft bus, shown on the web page
   }
+  brightness.update();             // auto brightness (CoreS3 light sensor)
   serialLog.update();
   wifi.update();
   for (char ev[80]; wifi.nextEvent(ev, sizeof(ev));) serialLog.console("%s", ev);

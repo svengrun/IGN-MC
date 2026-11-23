@@ -8,51 +8,125 @@
 #include "Widgets.h"
 
 namespace {
-constexpr int  TRACK_X = 30, TRACK_W = 260, TRACK_Y = 120, TRACK_H = 10;
-constexpr Rect SLIDER_BAND = {0, 95, 320, 55};   // touches starting here drag the slider
-constexpr Rect BTN_MINUS   = { 30, 165, 80, 44};
-constexpr Rect BTN_PLUS    = {210, 165, 80, 44};
-constexpr int  STEP        = 5;
+constexpr int STEP = 5;
+
 }  // namespace
+
+struct BrightnessPage::Layout1 {
+  int labelY, infoY, trackY;
+  Rect band, minus, plus, clear;
+};
+
+namespace {
+using Layout1 = BrightnessPage::Layout1;
+// Without a light sensor (Core2, CoreS3 SE): slider + -/+ only, as always.
+constexpr Layout1 PLAIN = {80, 0, 120, {0, 95, 320, 55}, {30, 165, 80, 44}, {210, 165, 80, 44},
+                           {0, 50, 320, 110}};
+// With one (CoreS3): Manual / Auto buttons on top; in Auto the slider sets the offset.
+constexpr Layout1 MODES = {98, 122, 140, {0, 126, 320, 40}, {30, 172, 80, 44}, {210, 172, 80, 44},
+                           {0, 84, 320, 82}};
+constexpr Rect BTN_MANUAL = { 30, 40, 125, 36};
+constexpr Rect BTN_AUTO   = {165, 40, 125, 36};
+// Touches land low on the Core2 (see WifiPage): hit areas reach below the buttons.
+constexpr Rect HIT_MANUAL = {  0, 32, 160, 56};
+constexpr Rect HIT_AUTO   = {160, 32, 160, 56};
+constexpr int  TRACK_X = 30, TRACK_W = 260, TRACK_H = 10;
+constexpr uint16_t SELECTED = 0x2A73;   // ~ #2a4f97, as the Setup page's primary buttons
+}  // namespace
+
+const Layout1& BrightnessPage::layout() const { return _b.hasSensor() ? MODES : PLAIN; }
 
 void BrightnessPage::onEnter() {
   M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
   M5.Display.setTextDatum(middle_center);
   M5.Display.setTextSize(2);
-  M5.Display.drawString("Display", 160, 24);
+  M5.Display.drawString("Display", 160, _b.hasSensor() ? 18 : 24);
+  if (_b.hasSensor()) drawModes();
   drawSlider();
-  Widgets::drawButton(BTN_MINUS, "-", TFT_DARKGREY);
-  Widgets::drawButton(BTN_PLUS,  "+", TFT_DARKGREY);
+  Widgets::drawButton(layout().minus, "-", TFT_DARKGREY);
+  Widgets::drawButton(layout().plus,  "+", TFT_DARKGREY);
+}
+
+void BrightnessPage::drawModes() {
+  Widgets::drawButton(BTN_MANUAL, "Manual", _b.autoMode() ? TFT_DARKGREY : SELECTED);
+  Widgets::drawButton(BTN_AUTO,   "Auto",   _b.autoMode() ? SELECTED : TFT_DARKGREY);
 }
 
 void BrightnessPage::drawSlider() {
+  const Layout1& L = layout();
   // Clear only the label + slider area to avoid flicker while dragging.
-  M5.Display.fillRect(0, 50, Layout::SCREEN_W, 110, TFT_BLACK);
+  M5.Display.fillRect(L.clear.x, L.clear.y, L.clear.w, L.clear.h, TFT_BLACK);
 
+  M5.Display.setFont(&fonts::Font0);
   M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
   M5.Display.setTextDatum(middle_center);
   M5.Display.setTextSize(3);
-  M5.Display.drawString(String(_b.percent()) + " %", 160, 80);
+  const int ty = L.trackY + TRACK_H / 2;
+  if (!_b.autoMode()) {
+    M5.Display.drawString(String(_b.percent()) + " %", 160, L.labelY);
+    const int minP = BrightnessControl::MIN_PCT, maxP = BrightnessControl::MAX_PCT;
+    const int knobX = TRACK_X + (_b.percent() - minP) * TRACK_W / (maxP - minP);
+    M5.Display.fillRoundRect(TRACK_X, L.trackY, TRACK_W, TRACK_H, 5, TFT_DARKGREY);
+    if (knobX > TRACK_X)
+      M5.Display.fillRoundRect(TRACK_X, L.trackY, knobX - TRACK_X, TRACK_H, 5, TFT_BLUE);
+    M5.Display.fillCircle(knobX, ty, 14, TFT_WHITE);
+  } else {
+    char s[16];
+    snprintf(s, sizeof(s), "Offset %+d", _b.offset());
+    M5.Display.drawString(s, 160, L.labelY);
+    const int minO = BrightnessControl::MIN_OFFSET, maxO = BrightnessControl::MAX_OFFSET;
+    const int mid = TRACK_X + TRACK_W / 2;
+    const int knobX = TRACK_X + (_b.offset() - minO) * TRACK_W / (maxO - minO);
+    M5.Display.fillRoundRect(TRACK_X, L.trackY, TRACK_W, TRACK_H, 5, TFT_DARKGREY);
+    if (knobX != mid)   // bar from the middle (0) to the knob
+      M5.Display.fillRect(knobX < mid ? knobX : mid, L.trackY, abs(knobX - mid), TRACK_H, TFT_BLUE);
+    M5.Display.fillRect(mid - 1, L.trackY - 4, 2, TRACK_H + 8, TFT_LIGHTGREY);   // 0 mark
+    M5.Display.fillCircle(knobX, ty, 14, TFT_WHITE);
+    drawInfo();
+  }
+}
 
-  const int minP = BrightnessControl::MIN_PCT, maxP = BrightnessControl::MAX_PCT;
-  int knobX = TRACK_X + (_b.percent() - minP) * TRACK_W / (maxP - minP);
-  M5.Display.fillRoundRect(TRACK_X, TRACK_Y, TRACK_W, TRACK_H, 5, TFT_DARKGREY);
-  if (knobX > TRACK_X)
-    M5.Display.fillRoundRect(TRACK_X, TRACK_Y, knobX - TRACK_X, TRACK_H, 5, TFT_BLUE);
-  M5.Display.fillCircle(knobX, TRACK_Y + TRACK_H / 2, 14, TFT_WHITE);
+// Auto: what the screen is at now and the light it follows.
+void BrightnessPage::drawInfo() {
+  const Layout1& L = layout();
+  char s[40];
+  if (_b.lux() < 0) snprintf(s, sizeof(s), "Screen %d %%, reading light...", _b.percent());
+  else snprintf(s, sizeof(s), "Screen %d %%, light %.0f lux", _b.percent(), _b.lux());
+  M5.Display.setFont(&fonts::Font2);
+  M5.Display.setTextSize(1);
+  M5.Display.setTextDatum(middle_center);
+  M5.Display.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+  M5.Display.fillRect(0, L.infoY - 8, Layout::SCREEN_W, 16, TFT_BLACK);
+  M5.Display.drawString(s, 160, L.infoY);
+  M5.Display.setFont(&fonts::Font0);
+  _shownPct = _b.percent();
+  _shownLux = (int)_b.lux();
+  _infoAt = millis();
+}
+
+void BrightnessPage::update() {
+  if (!_b.autoMode() || millis() - _infoAt < 500) return;
+  if (_b.percent() != _shownPct || (int)_b.lux() != _shownLux) drawInfo();
 }
 
 void BrightnessPage::setFromX(int x) {
+  if (_b.autoMode()) {
+    const int minO = BrightnessControl::MIN_OFFSET, maxO = BrightnessControl::MAX_OFFSET;
+    int off = minO + ((x - TRACK_X) * (maxO - minO) + TRACK_W / 2) / TRACK_W;
+    if (abs(off) <= 2) off = 0;   // easy to get back to 0
+    if (_b.setOffset(off)) drawSlider();
+    return;
+  }
   const int minP = BrightnessControl::MIN_PCT, maxP = BrightnessControl::MAX_PCT;
   int pct = minP + (x - TRACK_X) * (maxP - minP) / TRACK_W;
   if (_b.set(pct)) drawSlider();
 }
 
 bool BrightnessPage::onTouchDown(int x, int y) {
-  if (!SLIDER_BAND.contains(x, y)) return false;   // not ours: allow swipe/tap
+  if (!layout().band.contains(x, y)) return false;   // not ours: allow swipe/tap
   Feedback::click();
   setFromX(x);
-  return true;                                     // claim: drag the slider, no page swipe
+  return true;                                       // claim: drag the slider, no page swipe
 }
 
 void BrightnessPage::onDrag(int x, int y) { setFromX(x); }
@@ -60,11 +134,21 @@ void BrightnessPage::onDrag(int x, int y) { setFromX(x); }
 void BrightnessPage::onDragEnd(int x, int y) { _b.save(); }
 
 void BrightnessPage::onTap(int x, int y) {
+  if (_b.hasSensor() && (HIT_MANUAL.contains(x, y) || HIT_AUTO.contains(x, y))) {
+    const bool on = HIT_AUTO.contains(x, y);
+    if (on == _b.autoMode()) { Feedback::refuse(); return; }   // already selected
+    Feedback::click();
+    _b.setAuto(on);
+    drawModes();
+    drawSlider();
+    return;
+  }
+  const bool a = _b.autoMode();
   bool changed = false;
-  if (BTN_MINUS.contains(x, y))     changed = _b.adjust(-STEP);
-  else if (BTN_PLUS.contains(x, y)) changed = _b.adjust(+STEP);
+  if (layout().minus.contains(x, y))     changed = a ? _b.adjustOffset(-STEP) : _b.adjust(-STEP);
+  else if (layout().plus.contains(x, y)) changed = a ? _b.adjustOffset(+STEP) : _b.adjust(+STEP);
   else return;
-  if (!changed) { Feedback::refuse(); return; }   // already at 5 % / 100 %
+  if (!changed) { Feedback::refuse(); return; }   // already at the limit
   Feedback::click();
   drawSlider();
   _b.save();
