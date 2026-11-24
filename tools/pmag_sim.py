@@ -179,6 +179,9 @@ class Ignition:
         self.rx = bytearray()
         self.pending = []                 # (due time, bytes)
         self.next_frame = 0.0
+        self.frames = 0                   # stream frames sent (not logged one by one: too many)
+        self.tx_lines = 0                 # all lines sent: frames, replies, echoes
+        self.rx_lines = 0                 # all lines received
         self.ramp_t0 = time.monotonic()
 
     # ---- input -------------------------------------------------------------
@@ -187,6 +190,7 @@ class Ignition:
         for b in data:
             self.rxt.append(now)
             if b == 0x0D:
+                self.rx_lines += 1
                 raw = bytes(self.rx)
                 line = raw.decode("ascii", "replace").replace("\n", "")
                 self.wire_line("S", self.rxt[0], raw, self.rxt)
@@ -218,6 +222,7 @@ class Ignition:
         for b in data:
             if b in (0x0D, 0x0A):
                 if self.txbuf:
+                    self.tx_lines += 1
                     self.wire_line("R", self.txt, bytes(self.txbuf))
                     self.txbuf.clear()
             else:
@@ -333,6 +338,7 @@ class Ignition:
         if s["stream"] and self.online and now >= self.next_frame:
             self.next_frame = now + 1 / s["rate"]
             self.send(self.frame())
+            self.frames += 1
         self.port.flush()
 
     def frame(self):
@@ -377,8 +383,10 @@ def run_tui(scr, ign, lines, poll_control):
 
         scr.erase()
         h, w = scr.getmaxyx()
+        stream = "sending" if ign.s["stream"] and ign.online else "off"
         flags = (f"{'ONLINE' if ign.online else 'OFFLINE'}  ramp:{'on' if ign.ramp else 'off'}"
-                 f"  jitter:{'on' if ign.jitter else 'off'}  adv:{'manual' if ign.manual else 'auto'}")
+                 f"  jitter:{'on' if ign.jitter else 'off'}  adv:{'manual' if ign.manual else 'auto'}"
+                 f"  stream:{stream}  TX {ign.tx_lines} lines ({ign.frames} frames)  RX {ign.rx_lines} lines")
         put(scr, 0, 0, f"P-Mag simulator  {ign.port.name}", curses.A_BOLD)
         put(scr, 1, 0, flags)
         for i, (key, label, *_rest) in enumerate(FIELDS):
@@ -422,11 +430,14 @@ def run_tui(scr, ign, lines, poll_control):
                 pass
         elif ch == ord(" "):
             ign.online = not ign.online
+            ign.log(f"key   {'ONLINE' if ign.online else 'OFFLINE: ignores everything, stream stopped'}")
         elif ch == ord("r"):
             ign.ramp = not ign.ramp
             ign.ramp_t0 = time.monotonic()
+            ign.log(f"key   rpm ramp {'on' if ign.ramp else 'off'}")
         elif ch == ord("j"):
             ign.jitter = not ign.jitter
+            ign.log(f"key   jitter {'on' if ign.jitter else 'off'}")
 
 
 def put(scr, y, x, text, attr=0):
