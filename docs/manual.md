@@ -7,7 +7,7 @@ subtitle: "Ignition Monitor & Configurator for two P-Mag / E-Mag ignitions"
 Editing this manual:
 - Text: plain Markdown. GitHub shows it formatted; CI turns it into a PDF (tools/build_manual.sh).
 - Drawings: docs/img/*.svg, plain SVG text. Edit in a text editor or any SVG editor.
-- Screenshots: docs/img/screen_*.png, taken from the Core2 over USB with
+- Screenshots: docs/img/screen_*.png, taken from the Core2 or CoreS3 over USB with
   tools/screenshot.py (see "Updating the screenshots" at the end).
 -->
 
@@ -188,6 +188,42 @@ Drag the slider's knob or tap **−** / **+** to set the screen brightness (5–
 Only a touch on or next to the knob moves it; a swipe that starts elsewhere on the
 bar changes the page.
 The setting is kept after power-off.
+
+### CoreS3: automatic brightness
+
+![Brightness page on the CoreS3, Auto](img/screen_brightness_auto.png)
+
+The CoreS3 has a light sensor in the top edge of the front, above the screen.
+Its Brightness page has two buttons at the top:
+
+- **Manual:** the slider and **−** / **+** set the brightness, as on the Core2.
+- **Auto:** the screen follows the light around the unit:
+
+  | Light | Screen (offset 0) |
+  |---|---|
+  | Dark cockpit, about 2 lux | about 13 % |
+  | Lit room, about 120 lux | about 50 % |
+  | Bright light, about 800 lux | about 70 % |
+  | Sunlight | 100 % |
+
+  Changes are smoothed over about 3 seconds, and changes of less than
+  2 points are left out, so the screen doesn't flicker.
+
+In Auto the slider sets an **offset** instead: −50 to +50 points added to the
+automatic level, for example +10 to keep the screen always a little brighter.
+It snaps to 0 near the middle; **−** / **+** change it by 5.
+
+**Hold while hand is near** (on by default): when a hand comes close to the
+sensor, for example reaching for the screen, the brightness stays where it is
+until 2 seconds after the hand is gone, so the hand's shadow doesn't dim the
+screen. Something that stays close for more than 30 seconds (a mounting part)
+counts as normal and no longer holds it.
+
+The line below the slider shows the screen level and the light the sensor
+reads: "Screen 41 %, light 39 lux". While a hand holds the level it says
+"held: hand near" in yellow.
+
+Manual or Auto, the offset and the hold setting are kept after power-off.
 
 ## 4.2 E-Mag: live data
 
@@ -541,7 +577,7 @@ FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
 
 - **Text:** edit `docs/manual.md`.
 - **Drawings:** edit `docs/img/*.svg`.
-- **Screenshots:** connect the Core2 over USB, open the page on the device,
+- **Screenshots:** connect the Core2 (or CoreS3) over USB, open the page on the device,
   then run
 
   ```

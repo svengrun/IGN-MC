@@ -301,7 +301,14 @@ void sendScreenshot() {
   if (w > Layout::SCREEN_W) return;
   Serial.printf("\nIGN-MC-SCREENSHOT %d %d RLE24\n", w, h);
   for (int y = 0; y < h; y++) {
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+    // On the CoreS3 (3-wire SPI, data in on the D/C pin) M5GFX's read-back spoils 2 pixels in
+    // every 32 bytes of one read, at 16 and at 8 MHz alike (striped grey in the shots; the
+    // screen is fine, 2026-11-24). Pieces of 10 pixels (30 bytes) stay below that.
+    for (int x = 0; x < w; x += 10) M5.Display.readRectRGB(x, y, min(10, w - x), 1, px + x * 3);
+#else
     M5.Display.readRectRGB(0, y, w, 1, px);
+#endif
     size_t n = 0;
     for (int x = 0; x < w;) {
       const uint8_t* c = px + x * 3;
