@@ -11,8 +11,8 @@ static const char WEB_PAGE[] PROGMEM = R"HTML(<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>IGN-MC</title>
 <style>
-:root{--bg:#f6f6f4;--card:#fff;--tx:#1d1d1b;--mut:#6b6b66;--bd:#d9d8d2;--acc:#2a62b8;--ok:#2e7d32;--warn:#a86a00;--bad:#c62828;--okbg:#e5f3e6;--badbg:#fbe9e9;--in:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#161615;--card:#22221f;--tx:#ecebe6;--mut:#a3a29b;--bd:#3c3b37;--acc:#6ea2ef;--ok:#7bc67e;--warn:#e0a640;--bad:#ef7070;--okbg:#1f3321;--badbg:#3a1f1f;--in:#2b2b28}}
+:root{--bg:#f6f6f4;--card:#fff;--tx:#1d1d1b;--mut:#6b6b66;--bd:#d9d8d2;--acc:#2a62b8;--ok:#2e7d32;--warn:#a86a00;--bad:#c62828;--okbg:#e5f3e6;--badbg:#fbe9e9;--in:#fff;--v1:#0f8a7e;--v2:#8a4fbf}
+@media(prefers-color-scheme:dark){:root{--bg:#161615;--card:#22221f;--tx:#ecebe6;--mut:#a3a29b;--bd:#3c3b37;--acc:#6ea2ef;--ok:#7bc67e;--warn:#e0a640;--bad:#ef7070;--okbg:#1f3321;--badbg:#3a1f1f;--in:#2b2b28;--v1:#4fc3b5;--v2:#b98ae8}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,system-ui,sans-serif}
 main{max-width:760px;margin:0 auto;padding:12px 16px 40px}
 h1{font-size:20px;font-weight:600;margin:4px 0}h2{font-size:16px;font-weight:600;margin:0 0 8px}
@@ -32,7 +32,7 @@ select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{
 #log{height:320px;overflow:auto;background:var(--bg);border-radius:8px;padding:6px 8px;margin:0;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
 .tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.tile[hidden]{display:none}
 .tile{background:var(--bg);border-radius:8px;padding:8px 10px}.tile .l{font-size:12px;color:var(--mut)}
-.tile .v{font-size:19px;font-weight:600}.tile .s{font-size:12px;color:var(--mut)}
+.tile .v{font-size:19px;font-weight:600}.key{display:inline-block;width:10px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}.tile .s{font-size:12px;color:var(--mut)}
 @media(max-width:480px){.tile{padding:6px 8px}.tile .v{font-size:16px}}
 .banner{background:var(--badbg);color:var(--bad);border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:14px}
 </style></head><body><main>
@@ -59,11 +59,11 @@ select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{
 <div id="pwNote" class="mut" style="margin-top:8px"></div></section>
 
 <section id="vibCard" hidden><div class="row sp"><h2>Vibration</h2><span id="vibAt" class="mut"></span></div>
-<div class="tiles"><div class="tile"><div class="l">Total</div><div class="v" id="vibRms">--</div><div class="s">all frequencies</div></div>
-<div class="tile"><div class="l">1x crank</div><div class="v" id="vibX1">--</div><div class="s">prop balance</div></div>
-<div class="tile"><div class="l">2x crank</div><div class="v" id="vibX2">--</div><div class="s">firing</div></div></div>
-<div class="mut" style="margin-top:10px">Total, last 60 s</div>
-<canvas id="vibTrend" style="width:100%;height:70px;display:block;margin-top:4px;background:var(--bg);border-radius:8px"></canvas>
+<div class="tiles"><div class="tile"><div class="l"><i class="key" style="background:var(--acc)"></i>Total</div><div class="v" id="vibRms">--</div><div class="s">all frequencies</div></div>
+<div class="tile"><div class="l"><i class="key" style="background:var(--v1)"></i>1x crank</div><div class="v" id="vibX1">--</div><div class="s">prop balance</div></div>
+<div class="tile"><div class="l"><i class="key" style="background:var(--v2)"></i>2x crank</div><div class="v" id="vibX2">--</div><div class="s">firing</div></div></div>
+<div class="mut" style="margin-top:10px">Last 60 s</div>
+<canvas id="vibTrend" style="width:100%;height:90px;display:block;margin-top:4px;background:var(--bg);border-radius:8px"></canvas>
 <div id="vibNote" class="mut" style="margin-top:8px"></div></section>
 
 <section><div class="row sp"><h2>Log</h2><div class="row"><button id="pause">Pause</button><button id="clr">Clear view</button><button id="dl">Download</button></div></div>
@@ -82,23 +82,25 @@ const F=[
  {k:'d',name:'Start delay',opts:r(0,8).map(v=>[v,''+v])},
  {k:'t',name:'Tach ppr',opts:r(1,2).map(v=>[v,''+v])}];
 function r(a,b){const o=[];for(let v=a;v<=b;v++)o.push(v);return o}
-let vibHist=[],vibN=-1;   // vibration trend: {t (ms), rms, lost} per 1 s window, last 60 s
+let vibHist=[],vibN=-1;   // vibration trend: {t (ms), rms, x1, x2 (null without orders), lost} per 1 s window, last 60 s
 function vibTrend(){const c=$('vibTrend'),d=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(!w)return;
  c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.scale(d,d);g.clearRect(0,0,w,h);
- const cs=getComputedStyle(document.documentElement),acc=cs.getPropertyValue('--acc').trim(),mut=cs.getPropertyValue('--mut').trim();
- const now=Date.now(),t0=now-60000;let top=0.01;for(const p of vibHist)top=Math.max(top,p.rms);top*=1.15;
+ const cs=getComputedStyle(document.documentElement),col=k=>cs.getPropertyValue(k).trim(),mut=col('--mut');
+ const now=Date.now(),t0=now-60000;let top=0.01;for(const p of vibHist)top=Math.max(top,p.rms,p.x1||0,p.x2||0);top*=1.15;
  g.font='11px system-ui,sans-serif';g.fillStyle=mut;g.textBaseline='top';g.fillText(top.toFixed(3)+' g',6,4);
  g.textBaseline='bottom';g.fillText('60 s',6,h-3);g.textAlign='right';g.fillText('now',w-6,h-3);
  const pw=w-36;   // plot width: the line ends left of the "now" label
- g.strokeStyle=acc;g.lineWidth=1.5;g.beginPath();let prev=null;
- for(const p of vibHist){const x=(p.t-t0)/60000*pw,y=h-18-(p.rms/top)*(h-32);
-  if(prev&&p.t-prev.t<2500)g.lineTo(x,y);else g.moveTo(x,y);prev=p}
- g.stroke()}
+ for(const [k,c,lw] of [['x2','--v2',1.5],['x1','--v1',1.5],['rms','--acc',2]]){   // total on top
+  g.strokeStyle=col(c);g.lineWidth=lw;g.lineJoin='round';g.beginPath();let prev=null;
+  for(const p of vibHist){if(p[k]==null){prev=null;continue}   // no 1x / 2x below 300 rpm: gap
+   const x=(p.t-t0)/60000*pw,y=h-18-(p[k]/top)*(h-32);
+   if(prev&&p.t-prev.t<2500)g.lineTo(x,y);else g.moveTo(x,y);prev=p}
+  g.stroke()}}
 function vibPaint(v){$('vibCard').hidden=!v;if(!v)return;
  $('vibAt').textContent=v.rpm>0?'at '+v.rpm+' rpm':'engine stopped';
  $('vibRms').textContent=v.n?v.rms.toFixed(3)+' g':'--';
  $('vibX1').textContent=v.o?v.x1.toFixed(3)+' g':'--';$('vibX2').textContent=v.o?v.x2.toFixed(3)+' g':'--';
- const now=Date.now();if(v.n&&v.n!==vibN)vibHist.push({t:now,rms:v.rms,lost:v.lost});vibN=v.n;
+ const now=Date.now();if(v.n&&v.n!==vibN)vibHist.push({t:now,rms:v.rms,x1:v.o?v.x1:null,x2:v.o?v.x2:null,lost:v.lost});vibN=v.n;
  vibHist=vibHist.filter(p=>p.t>now-60000);
  const lost=vibHist.length?v.lost-vibHist[0].lost:0;
  $('vibNote').textContent=(v.o?'':'1x and 2x need the engine above 300 rpm · ')+'g RMS per second, depends on the mounting: compare with earlier readings'+(lost>0?' · '+lost+(lost>1?' windows':' window')+' lost in the last minute':'');
