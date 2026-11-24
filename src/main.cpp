@@ -26,6 +26,11 @@
 #include "BrightnessControl.h"
 #include "LightSensor.h"
 #include "BusVoltage.h"
+#include "SupplyMonitor.h"
+#if defined(CONFIG_IDF_TARGET_ESP32S3)   // vibration logging: CoreS3 only (user's choice)
+#include "Accelerometer.h"
+#include "VibrationCalc.h"
+#endif
 #include "PageManager.h"
 #include "Geometry.h"
 #include "ConfigPage.h"
@@ -121,6 +126,8 @@ constexpr uint32_t TACH_UPDATE_MS = 250;
 // Rpm and TDA log line (SD, USB serial, web log) while a tach is turning. The TDA average
 // has a 1 s time constant, so a shorter interval adds little.
 constexpr uint32_t TACH_LOG_MS = 1000;
+// Power chip line (5 V input, current, temperature; SD, USB, web log), always.
+constexpr uint32_t SUPPLY_LOG_MS = 10000;
 
 Rs232Port portA("Port A", Serial1, PORT_A_RX, PORT_A_TX, BAUD_A, SERIAL_CFG);
 Rs232Port portB("Port B", Serial2, PORT_B_RX, PORT_B_TX, BAUD_B, SERIAL_CFG);
@@ -130,6 +137,13 @@ BrightnessControl brightness;
 LightSensor lightSensor;   // CoreS3 ambient light + proximity: auto brightness
 #endif
 BusVoltage busVoltage(BUS_SENSE_PIN);
+SupplyMonitor supply;
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+Accelerometer accel;
+VibrationCalc vibration;                // 1 s windows from the accelerometer
+VibrationCalc::Result lastVibration;    // latest window, for the USB line "vib"
+uint32_t vibWindows = 0, vibLost = 0;   // since power-on: windows, FIFO overflows
+#endif
 TachInput tachLeft(TACH_LEFT_PIN, 0, TACH_PPR);     // MCPWM capture CAP0
 TachInput tachRight(TACH_RIGHT_PIN, 1, TACH_PPR);   // MCPWM capture CAP1
 
@@ -174,6 +188,63 @@ void onIgnitionPpr(void*, int side, uint8_t ppr) {
   tachSide[side]->setPpr(ppr);
   tachPrefs.putUChar(PPR_KEY[side], ppr);
   serialLog.console("Tach %s: %u ppr (from the ignition)", side ? "right" : "left", ppr);
+}
+
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+// Vibration (CoreS3 only): the accelerometer's FIFO is read every loop; each full 1 s window is
+// analysed, and logged while a tach turns:
+//   VB: 123.456 rpm 1800 rms 0.123 1x 0.045 2x 0.067 g   (g RMS; "1x --" below 300 rpm)
+// " lost N" = N FIFO overflows (a busy loop(), samples dropped) since the last line;
+// a window with a gap is dropped, so every logged window is 1 s without gaps.
+float tachRpm() {
+  const float l = tachLeft.rpm(), r = tachRight.rpm();
+  return l > 0 && r > 0 ? (l + r) / 2 : l > 0 ? l : r;
+}
+
+void logVibration() {
+  static uint32_t lostSinceLine = 0;
+  if (!accel.present()) return;
+  static float buf[3 * 64];
+  for (;;) {
+    bool gap;
+    const int n = accel.read(buf, 64, &gap);
+    if (gap) { vibration.clear(); vibLost++; lostSinceLine++; }
+    for (int i = 0; i < n; i++) {
+      vibration.add(buf[3 * i], buf[3 * i + 1], buf[3 * i + 2]);
+      if (!vibration.full()) continue;
+      const float rpm = tachRpm();
+      lastVibration = vibration.compute(rpm);
+      vibration.clear();
+      vibWindows++;
+      if (rpm <= 0) { lostSinceLine = 0; continue; }   // gaps only count while it turns
+      char orders[40] = "1x -- 2x --";
+      if (lastVibration.orders)
+        snprintf(orders, sizeof(orders), "1x %.3f 2x %.3f", lastVibration.x1, lastVibration.x2);
+      char lost[16] = "";
+      if (lostSinceLine) snprintf(lost, sizeof(lost), " lost %lu", (unsigned long)lostSinceLine);
+      serialLog.record("VB", "rpm %d rms %.3f %s g%s", (int)rpm, lastVibration.rms, orders, lost);
+      lostSinceLine = 0;
+    }
+    if (n < 64) return;
+  }
+}
+#endif
+
+// Power chip, every SUPPLY_LOG_MS (readings every 250 ms in loop()):
+//   PW: 12.345 5V 5.02 (4.98..5.05) 0.31 A USB 0.00 V chip 41.2 C bus 13.9 V
+// 5V = its input from the adapter PCBA (average, min..max), A = drawn from it, USB = USB-C
+// (Core2 / AXP192 only, as the current), bus = aircraft bus at the PCBA's sense input.
+void logSupply() {
+  static uint32_t last = 0;
+  if (!supply.present() || millis() - last < SUPPLY_LOG_MS) return;
+  last = millis();
+  SupplyMonitor::Stats st;
+  if (!supply.take(&st)) return;
+  char amps[16] = "", usb[20] = "";
+  if (st.amps >= 0) snprintf(amps, sizeof(amps), " %.2f A", st.amps);
+  if (st.usb >= 0) snprintf(usb, sizeof(usb), " USB %.2f V", st.usb);
+  serialLog.record("PW", "5V %.2f (%.2f..%.2f)%s%s chip %.1f C bus %.1f V", st.v, st.vMin, st.vMax,
+                   amps, usb, st.tempC, busVoltage.volts());
 }
 
 // One line per TACH_LOG_MS while a tach turns (and one with 0 rpm after it
@@ -243,6 +314,15 @@ void answerUsbCommand() {
       buf[n] = 0;
       if (strcmp(buf, "version") == 0) Serial.println(FW_TAG);
       else if (strcmp(buf, "screenshot") == 0) sendScreenshot();
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+      else if (strcmp(buf, "vib") == 0) {   // latest vibration window, also with the engine stopped
+        if (!accel.present()) Serial.println("VIB: no accelerometer");
+        else Serial.printf("VIB: %.0f Hz, windows %lu, lost %lu, rms %.4f 1x %.4f 2x %.4f g%s\n",
+                           accel.sampleHz(), (unsigned long)vibWindows, (unsigned long)vibLost,
+                           lastVibration.rms, lastVibration.x1, lastVibration.x2,
+                           lastVibration.orders ? "" : " (no orders)");
+      }
+#endif
       else if (strncmp(buf, "page ", 5) == 0) {   // "page 1".."page 5": like a swipe or touch button,
         const int i = buf[5] >= '1' && buf[5] <= '9' && buf[6] == 0 ? buf[5] - '1' : -1;
         // so blocked pages stay blocked; refused during the boot check (pages not started yet)
@@ -491,6 +571,15 @@ void setup() {
   if (!tachLeftOk)  serialLog.console("Tach left: capture setup failed");
   if (!tachRightOk) serialLog.console("Tach right: capture setup failed");
   serialLog.console("Tach ppr: left %u, right %u", tachLeft.ppr(), tachRight.ppr());
+  if (supply.begin()) serialLog.console("Supply log: %s, every %lu s", supply.chipName(),
+                                        (unsigned long)(SUPPLY_LOG_MS / 1000));
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+  if (accel.begin() &&
+      vibration.begin(accel.sampleHz(), min(VibrationCalc::MAX_SAMPLES, (int)lroundf(accel.sampleHz()))))
+    serialLog.console("Vibration: BMI270, %.0f samples/s", accel.sampleHz());
+  else
+    serialLog.console("Vibration: off (%s)", accel.why());
+#endif
   wifi.begin();
   serialLog.console("Wi-Fi: %s", wifi.mode() == WifiManager::Mode::Off ? "off"
                                  : wifi.mode() == WifiManager::Mode::Ap ? wifi.apSsid() : "client");
@@ -522,6 +611,7 @@ void loop() {
     tachLeft.update();
     tachRight.update();
     busVoltage.update();           // aircraft bus, shown on the web page
+    supply.update();               // power chip readings for the PW: line
   }
   brightness.update();             // auto brightness (CoreS3 light sensor)
   serialLog.update();
@@ -561,6 +651,10 @@ void loop() {
     pages.update();
   }
   logTach();
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+  logVibration();
+#endif
+  logSupply();
   answerUsbCommand();
 }
 
