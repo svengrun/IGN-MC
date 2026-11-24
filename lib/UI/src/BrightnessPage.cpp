@@ -36,6 +36,9 @@ constexpr Rect BTN_AUTO   = {165, 40, 125, 36};
 constexpr Rect HIT_MANUAL = {  0, 32, 160, 56};
 constexpr Rect HIT_AUTO   = {160, 32, 160, 56};
 constexpr int  TRACK_X = 30, TRACK_W = 260, TRACK_H = 10;
+// Only a touch this close to the knob (x) grabs it; elsewhere on the bar a swipe changes page
+// (a full-width grab caught too many page swipes, user's choice 2026-11-24).
+constexpr int  KNOB_GRAB = 35;
 constexpr uint16_t SELECTED = 0x2A73;   // ~ #2a4f97, as the Setup page's primary buttons
 }  // namespace
 
@@ -84,8 +87,7 @@ void BrightnessPage::drawSlider() {
   const int ty = L.trackY + TRACK_H / 2;
   if (!_b.autoMode()) {
     M5.Display.drawString(String(_b.percent()) + " %", 160, L.labelY);
-    const int minP = BrightnessControl::MIN_PCT, maxP = BrightnessControl::MAX_PCT;
-    const int knobX = TRACK_X + (_b.percent() - minP) * TRACK_W / (maxP - minP);
+    const int knobX = this->knobX();
     M5.Display.fillRoundRect(TRACK_X, L.trackY, TRACK_W, TRACK_H, 5, TFT_DARKGREY);
     if (knobX > TRACK_X)
       M5.Display.fillRoundRect(TRACK_X, L.trackY, knobX - TRACK_X, TRACK_H, 5, TFT_BLUE);
@@ -94,9 +96,8 @@ void BrightnessPage::drawSlider() {
     char s[16];
     snprintf(s, sizeof(s), "Offset %+d", _b.offset());
     M5.Display.drawString(s, 160, L.labelY);
-    const int minO = BrightnessControl::MIN_OFFSET, maxO = BrightnessControl::MAX_OFFSET;
     const int mid = TRACK_X + TRACK_W / 2;
-    const int knobX = TRACK_X + (_b.offset() - minO) * TRACK_W / (maxO - minO);
+    const int knobX = this->knobX();
     M5.Display.fillRoundRect(TRACK_X, L.trackY, TRACK_W, TRACK_H, 5, TFT_DARKGREY);
     if (knobX != mid)   // bar from the middle (0) to the knob
       M5.Display.fillRect(knobX < mid ? knobX : mid, L.trackY, abs(knobX - mid), TRACK_H, TFT_BLUE);
@@ -133,6 +134,15 @@ void BrightnessPage::update() {
   if (_b.percent() != _shownPct || (int)_b.lux() != _shownLux) drawInfo();
 }
 
+int BrightnessPage::knobX() const {
+  if (_b.autoMode()) {
+    const int minO = BrightnessControl::MIN_OFFSET, maxO = BrightnessControl::MAX_OFFSET;
+    return TRACK_X + (_b.offset() - minO) * TRACK_W / (maxO - minO);
+  }
+  const int minP = BrightnessControl::MIN_PCT, maxP = BrightnessControl::MAX_PCT;
+  return TRACK_X + (_b.percent() - minP) * TRACK_W / (maxP - minP);
+}
+
 void BrightnessPage::setFromX(int x) {
   if (_b.autoMode()) {
     const int minO = BrightnessControl::MIN_OFFSET, maxO = BrightnessControl::MAX_OFFSET;
@@ -147,13 +157,14 @@ void BrightnessPage::setFromX(int x) {
 }
 
 bool BrightnessPage::onTouchDown(int x, int y) {
-  if (!layout().band.contains(x, y)) return false;   // not ours: allow swipe/tap
+  const int k = knobX();
+  if (!layout().band.contains(x, y) || abs(x - k) > KNOB_GRAB) return false;   // swipe / tap
   Feedback::click();
-  setFromX(x);
-  return true;                                       // claim: drag the slider, no page swipe
+  _grabDx = k - x;    // the knob keeps its place under the finger: no jump on touch
+  return true;        // claim: drag the slider, no page swipe
 }
 
-void BrightnessPage::onDrag(int x, int y) { setFromX(x); }
+void BrightnessPage::onDrag(int x, int y) { setFromX(x + _grabDx); }
 
 void BrightnessPage::onDragEnd(int x, int y) { _b.save(); }
 

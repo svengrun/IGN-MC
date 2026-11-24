@@ -184,7 +184,9 @@ page.
 
 ![Brightness page](img/screen_brightness.png)
 
-Drag the slider or tap **−** / **+** to set the screen brightness (5–100 %).
+Drag the slider's knob or tap **−** / **+** to set the screen brightness (5–100 %).
+Only a touch on or next to the knob moves it; a swipe that starts elsewhere on the
+bar changes the page.
 The setting is kept after power-off.
 
 ## 4.2 E-Mag: live data

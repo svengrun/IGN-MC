@@ -29,9 +29,11 @@ private:
   void drawInfo();
   void drawHold();
   void setFromX(int x);
+  int  knobX() const;   // the knob's centre on the track
 
   BrightnessControl& _b;
   int      _shownPct = -1, _shownLux = -1;
   bool     _shownHeld = false;
   uint32_t _infoAt = 0;
+  int      _grabDx = 0;   // knob x minus finger x at the touch
 };
