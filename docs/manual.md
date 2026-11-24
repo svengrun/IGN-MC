@@ -289,7 +289,7 @@ Shows the settings of both ignitions side by side, read from the ignitions:
 
 | Row | Meaning |
 |---|---|
-| ADV shift deg | ADV shift (advance shift) in degrees |
+| ADV shift | ADV shift (advance shift) in degrees |
 | Max ADV | Max ADV (maximum advance) in degrees |
 | Max RPM | Overspeed limit: the ignition stops firing above it |
 | Prop angle | Propeller position in degrees, updated about once a second |
