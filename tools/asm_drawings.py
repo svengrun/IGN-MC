@@ -151,10 +151,10 @@ def step1():
         d.text(tx, ty, 'Insert', 13, anc, 'bold', C['red'])
     px, py = P(*CORE2[0])
     d.line(px + 2, py - 9, px + 12, 118, '#888', 1)
-    d.text(px + 30, 112, 'Core2 screw (step 8)', 11, 'end', fill=C['note'])
+    d.text(px + 30, 112, 'Core2 / CoreS3 screw (step 8)', 11, 'end', fill=C['note'])
     px, py = P(*CORE2[1])
     d.line(px - 6, py + 8, 60, 362, '#888', 1)
-    d.text(20, 376, 'Core2 screw (step 8)', 11, 'start', fill=C['note'])
+    d.text(20, 376, 'Core2 / CoreS3 screw (step 8)', 11, 'start', fill=C['note'])
     d.text(cx, 410, 'Back of the frame', 13, 'middle', 'bold')
     d.text(cx, 426, '(the face that lies on the panel)', 11, 'middle', fill=C['note'])
 
@@ -239,11 +239,11 @@ def step2():
         d.text(cx, 290, cap, 13, 'middle', 'bold' if kind == 'ok' else 'normal')
     cx = 125; X = lambda y: cx + y * s
     d.line(X(12), yb - 34, X(16), yb - 54, '#555', 1)
-    d.text(X(16), yb - 58, 'long pins: into the Core2', 11, 'middle', fill=C['note'])
+    d.text(X(16), yb - 58, 'long pins: into the Core2 / CoreS3', 11, 'middle', fill=C['note'])
     d.line(X(-10.5), yb + 1.6 * s + 3.6 * s, X(-10.5), yb + 34, '#555', 1)
     d.text(X(-23), yb + 46, 'optocouplers: down = solder side', 11, 'start', fill=C['note'])
-    d.text(365, 312, ['The Core2 won\'t seat fully;', 'pins may not reach.'], 11, 'middle', fill=C['note'])
-    d.text(605, 312, ['The Core2 can\'t go on', 'straight.'], 11, 'middle', fill=C['note'])
+    d.text(365, 312, ['The Core2 / CoreS3 won\'t', 'seat fully; pins may not reach.'], 11, 'middle', fill=C['note'])
+    d.text(605, 312, ['The Core2 / CoreS3 can\'t', 'go on straight.'], 11, 'middle', fill=C['note'])
     d.text(20, 362, 'Tip: solder one pin at each end first, check flat and square, reheat to correct, then solder the other 28 pins.',
            12, 'start', fill=C['txt'])
     d.save('asm_2_header.svg')
@@ -359,7 +359,7 @@ def step3():
 # ---------------------------------------------------------------- step 4: trim + clean
 def step4():
     d = D(720, 330, 'Step 4: Trim the DA-15 pins, clean the board',
-          'The Core2 sits directly on this side of the board, so the pins must be short.')
+          'The Core2 / CoreS3 sits directly on this side of the board, so the pins must be short.')
     for cx, kind in ((140, 'before'), (400, 'after')):
         s, yb = 22, 210
         d.rect(cx - 110, yb, 220, 1.6 * s, C['pcb'], C['pcb_s'], 1.2)
@@ -380,7 +380,7 @@ def step4():
             d.text(cx + 2.77 * s + 28, yb - 4, '≤ 1 mm', 13, 'start', 'bold')
             d.ok(cx - 92, 110)
             d.text(cx, 290, 'After: short and smooth', 13, 'middle', 'bold')
-        d.text(cx + 106, yb - 5.5 * s, 'Core2 side up', 11, 'end', fill=C['note'])
+        d.text(cx + 106, yb - 5.5 * s, 'Core2 / CoreS3 side up', 11, 'end', fill=C['note'])
     d.line(520, 80, 520, 300, '#ddd', 1)
     # cleaning
     bx, by = 600, 150
@@ -397,7 +397,7 @@ def step4():
 # ---------------------------------------------------------------- step 5: board into the frame
 def step5():
     d = D(720, 520, 'Step 5: Screw the board into the frame',
-          'Seen from the open side, where the Core2 goes. Top of the drawing = top of the Core2 screen.')
+          'Seen from the open side, where the Core2 / CoreS3 goes. Top of the drawing = top of its screen.')
     S, cx, cy = 5.4, 280, 275
     P = lambda x, y: (cx + x * S, cy - y * S)
     d.rect(cx - 31 * S, cy - 31 * S, 62 * S, 62 * S, C['frame'], C['frame_s'], 1.5, rx=4 * S)
@@ -428,9 +428,9 @@ def step5():
         px, py = P(x, y)
         d.circ(px, py, 1.6 * S, '#e9ecef', C['pcb_s'], 1)
         d.circ(px, py, 2.6 * S, 'none', C['orange'], 2, 'stroke-dasharray="4 3"')
-    d.text(24, 196, ['H5: leave empty', '(Core2 screw, step 8)'], 11, 'start', fill=C['orange'])
+    d.text(24, 196, ['H5: leave empty', '(Core2 / CoreS3 screw, step 8)'], 11, 'start', fill=C['orange'])
     d.line(110, 186, P(-22, 22)[0] - 10, P(-22, 22)[1] + 10, C['orange'], 1.2)
-    d.text(520, 404, ['H6: leave empty', '(Core2 screw, step 8)'], 11, 'start', fill=C['orange'])
+    d.text(520, 404, ['H6: leave empty', '(Core2 / CoreS3 screw, step 8)'], 11, 'start', fill=C['orange'])
     d.line(518, 400, P(22, -22)[0] + 14, P(22, -22)[1] - 4, C['orange'], 1.2)
     lx, ly = 520, 190
     for n, t in [(1, 'Jackposts back in from the back, as in step 3 (snug).'),
@@ -490,7 +490,7 @@ def step6():
 
 # ---------------------------------------------------------------- step 7: Core2 onto the pins
 def step7():
-    d = D(740, 470, 'Step 7: Put the Core2 on the header: all 30 pins in their holes',
+    d = D(740, 470, 'Step 7: Put the Core2 / CoreS3 on the header: all 30 pins in their holes',
           'This is the step that matters most. Look from two sides before you press.')
     # side view
     S, cx, yb = 4.0, 175, 300
@@ -510,8 +510,8 @@ def step7():
         d.line(y, yb - (8.34 + gap) * S + 2, y, yb - 8.34 * S - 3, C['blue'], 1, dash='4 3')
     d.line(X(-34), yb - (8.34 + gap + 10) * S, X(-34), yb - 9 * S, '#333', 2.2, 'end')
     d.line(X(34), yb - (8.34 + gap + 10) * S, X(34), yb - 9 * S, '#333', 2.2, 'end')
-    d.text(X(0), yb - (8.34 + gap + 7) * S + 4, 'Core2 (back open)', 12, 'middle', 'bold', '#ddd')
-    d.text(X(0), yb + 8.8 * S + 22, ['Line up both ends of the socket over the pins,', 'then lower the Core2 straight down.',
+    d.text(X(0), yb - (8.34 + gap + 7) * S + 4, 'Core2 / CoreS3 (back open)', 12, 'middle', 'bold', '#ddd')
+    d.text(X(0), yb + 8.8 * S + 22, ['Line up both ends of the socket over the pins,', 'then lower the Core2 / CoreS3 straight down.',
                                     'Press evenly. If it doesn\'t go easily, lift it', 'off and look again: never force it.'],
            12, 'middle', lh=16)
 
@@ -530,17 +530,17 @@ def step7():
                C['green'] if kind == 'ok' else C['red'], 2, rx=2)
         (d.ok if kind == 'ok' else d.bad)(x0, yc)
         d.text(x0 + 20, yc + 30, cap, 12, 'start', 'bold' if kind == 'ok' else 'normal')
-    d.text(x0 + 20, 86, 'Seen from above: pins (dots), Core2 socket (frame)', 11, 'start', fill=C['note'])
+    d.text(x0 + 20, 86, 'Seen from above: pins (dots), its socket (frame)', 11, 'start', fill=C['note'])
     d.rect(20, 418, 700, 42, '#fbeaea', C['red'], 1, rx=4)
-    d.text(370, 435, ['A Core2 put on one pin or one row off connects the wrong pins, for example 5 V to a signal pin.',
-                      'It can damage the Core2 or the board as soon as power is applied.'], 12, 'middle', 'bold', C['red'], lh=16)
+    d.text(370, 435, ['A Core2 / CoreS3 put on one pin or one row off connects the wrong pins, for example 5 V to a signal pin.',
+                      'It can damage the unit or the board as soon as power is applied.'], 12, 'middle', 'bold', C['red'], lh=16)
     d.save('asm_7_core2_pins.svg')
 
 
 # ---------------------------------------------------------------- step 8: Core2 screws
 def step8():
-    d = D(740, 460, 'Step 8: Screw the Core2 to the frame (two M3 screws, different lengths)',
-          'From the back, through the frame and the board, into the Core2.')
+    d = D(740, 460, 'Step 8: Screw the unit to the frame (two M3 screws, different lengths)',
+          'From the back, through the frame and the board, into the Core2 or CoreS3.')
     # front view
     S, cx, cy = 2.9, 135, 215
     d.rect(cx - 27 * S, cy - 27 * S, 54 * S, 54 * S, C['core'], '#111', 2, rx=6 * S)
@@ -553,7 +553,7 @@ def step8():
         ty = cy - 27 * S - 10 if y > 0 else cy + 27 * S + 22
         d.text(px, ty, lab, 14, 'middle', 'bold', col)
     d.text(cx, cy + 27 * S + 50, 'Front: which corner gets which', 12, 'middle', 'bold')
-    d.text(cx, cy + 27 * S + 66, '(screen up, red buttons at the bottom)', 11, 'middle', fill=C['note'])
+    d.text(cx, cy + 27 * S + 66, ['(screen up; at the bottom: the Core2\'s', 'red buttons or the CoreS3\'s red circle)'], 11, 'middle', fill=C['note'])
     # back view
     S2, bx, by = 3.0, 380, 215
     P = frame_back(d, bx, by, S2)
@@ -614,7 +614,7 @@ def step9():
     d.rect(X(1.2), Y(12.3), 7.2 * S, 24.6 * S, C['steel'], C['steel_s'], 1.1)
     for u in (U, -U):
         rod(X, Y, u, S)
-    d.text(X(15.8), cy + 4, 'Core2', 12, 'middle', 'bold', '#ddd')
+    d.text(X(15.8), cy - 4, ['Core2', 'or', 'CoreS3'], 11, 'middle', 'bold', '#ddd')
     d.text(X(4.4), Y(42) - 8, 'Frame', 12, 'middle', 'bold')
     d.text(X(-1.5), Y(48) - 8, 'Panel', 12, 'middle', 'bold')
     d.line(X(22.8) - 8, Y(46), X(22.8) - 44, Y(46), '#888', 1.5, 'end')

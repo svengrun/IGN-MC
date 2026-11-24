@@ -1,20 +1,20 @@
 # Screenshots (`tools/screenshot.py`)
 
-`screenshot.py` saves the Core2's screen as a PNG over USB. The pictures in the user manual
+`screenshot.py` saves the screen of the unit (Core2 or CoreS3) as a PNG over USB. The pictures in the user manual
 (`docs/img/*.png`) are made with it.
 
 ## Running it
 
 It needs pyserial; the PlatformIO Python has it.
 
-**One shot**, from the first Core2 found:
+**One shot**, from the first unit found:
 
 ```bash
 ~/.platformio/penv/bin/python tools/screenshot.py docs/img/screen_config.png
 ```
 
 **Several shots**, keeping the port open. The script asks for a file name before each shot
-(`.png` is added); an empty name ends. Open the page or state on the Core2 first, then type
+(`.png` is added); an empty name ends. Open the page or state on the unit first, then type
 the name.
 
 ```bash
@@ -30,14 +30,15 @@ the name.
 | Option | Does |
 |---|---|
 | `out` | PNG file, or the folder for `--series` |
-| `--port PORT` | Serial port. Default: the first Core2 found (CH9102 or CP210x USB chip); if there are several, the others are listed |
+| `--port PORT` | Serial port. Default: the first unit found (Core2: CH9102 or CP210x USB chip, `/dev/cu.usbserial-*`; CoreS3: its own USB, `/dev/cu.usbmodem*`); if there are several, the others are listed |
 | `--series` | Several shots, one file name each |
 | `--crop X,Y,W,H` | Save only this part of the 320 × 240 screen (applies to every shot of a series) |
 
 ## What happens
 
-1. **Opening the port restarts the Core2.** This happens on macOS even with DTR / RTS off.
-   The script sends `version` until the firmware answers (up to 20 s).
+1. **Opening the port restarts the unit.** This happens on macOS even with DTR / RTS off,
+   on both boards. The script sends `version` until the firmware answers (up to 20 s), then
+   waits 2 s more: the startup check answers `version` too, and the shot would show it.
 2. **The shot:** the script sends the line `screenshot`. The firmware answers with the screen
    as it is, run-length coded (`sendScreenshot()` in `main.cpp`). One shot takes a few
    seconds at 115200 baud; black areas send fastest.
@@ -46,7 +47,7 @@ the name.
 4. **Output:** the script prints the file name, size and time per shot.
 
 Because of the restart, use `--series` for more than one shot, or for a state that takes
-setting up: the port opens once and the Core2 stays as it is between shots. The firmware
+setting up: the port opens once and the unit stays as it is between shots. The firmware
 must be 2026-11-14-1927 or newer.
 
 **Opening a page over USB:** the firmware also takes the line `page 1` … `page 5`. It opens
@@ -61,7 +62,7 @@ the script holds the port nothing else can, so touch or swipe on the device inst
 ## The screens in the manual
 
 Unless noted, each picture is the full screen (320 × 240) and lives in `docs/img/`. The
-"How to get it" column says what the Core2 needs to show. Values given with "e.g." are
+"How to get it" column says what the unit needs to show. Values given with "e.g." are
 suggestions, not necessarily the ones used for the current pictures.
 
 **Tools used for setting up the screens:**
@@ -74,7 +75,7 @@ suggestions, not necessarily the ones used for the current pictures.
 
 | File | Shows | How to get it |
 |---|---|---|
-| `screen_boot.png` | Startup: "Checking tach..." | The boot check lasts 1.5 s. One way: restart the Core2 (RST) while `--series` waits for a name, and press Enter at once |
+| `screen_boot.png` | Startup: "Checking tach..." | The boot check lasts 1.5 s. One way: restart the unit (RST) while `--series` waits for a name, and press Enter at once |
 | `screen_boot_paused.png` | Startup paused, with "Start other firmware" | Restart, touch the screen during the boot check, then shoot. Also used in the firmware update section |
 | `screen_brightness.png` | Brightness page | Page 1 |
 | `screen_emag.png` | E-Mag page with coil bars | Page 2, both simulators streaming, tach below 2000 rpm |
@@ -127,6 +128,6 @@ The generator drives the tachs with CH1 on the left. +2 generator degrees on CH2
   2 s. Shoot once the screen has settled.
 - **The shot is taken as the screen is when the line arrives.** Anything that changes during
   the few seconds of sending, such as a changing value, may show half old and half new.
-- **Several Core2s connected:** give `--port`. Never use the `BG04*` ports: they are the
+- **Several units connected:** give `--port`. Never use the `BG04*` ports: they are the
   RS-232 adapters for the simulators.
 - **Check the result:** open the PNG before committing it, especially `screen_wifi.png`.

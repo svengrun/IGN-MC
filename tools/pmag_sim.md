@@ -8,9 +8,9 @@ It needs only Python 3's standard library (no pyserial) and runs on macOS.
 
 ## Setup
 
-**Wiring:** each adapter goes to one side of the Core2 adapter's DA-15:
+**Wiring:** each adapter goes to one side of the adapter board's DA-15 (Core2 or CoreS3):
 
-| Side | Core2 RX (adapter TX goes here) | Core2 TX (adapter RX goes here) |
+| Side | Unit RX (adapter TX goes here) | Unit TX (adapter RX goes here) |
 |---|---|---|
 | Left (port A) | pin 15 | pin 8 |
 | Right (port B) | pin 6 | pin 14 |
@@ -167,7 +167,9 @@ This tests the Config page's `/*` retry for a silent side.
 ## Screen (without `--headless`)
 
 The screen lists the fields on the left and the log on the right. The top line shows online /
-offline, ramp, jitter and the advance mode.
+offline, ramp, jitter, the advance mode, the stream (sending or off) and the lines sent (TX, of
+them stream frames) and received (RX) so far. The log lists the commands received and the keys
+pressed; stream frames aren't logged (several a second), only counted in the top line.
 
 | Key | Does |
 |---|---|
@@ -222,12 +224,12 @@ LR:   12.360 cFC
 #   15.002 set drop=2
 ```
 
-- `LS` / `RS`: what the controller (the Core2) sent, with the gaps between its bytes. The gaps
+- `LS` / `RS`: what the controller (the IGN-MC unit) sent, with the gaps between its bytes. The gaps
   show whether a command came as one burst or one character at a time.
 - `LR` / `RR`: what the simulator sent.
 - Non-printable bytes are shown as `<1B>`.
 
-Compare it with the Core2's SD log of the same run to check timing from both ends.
+Compare it with the unit's SD log of the same run to check timing from both ends.
 
 ## Limits
 

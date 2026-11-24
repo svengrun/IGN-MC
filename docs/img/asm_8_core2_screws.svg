@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 460" width="740" height="460" font-family="Helvetica, Arial, sans-serif">
 <defs><marker id="ar-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/></marker><marker id="ar-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f6fb4"/></marker><marker id="ar-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e8b57"/></marker><marker id="ar-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#c7d0da"/><line x1="0" y1="0" x2="0" y2="6" stroke="#8592a0" stroke-width="1.1"/></pattern><pattern id="knurl" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><rect width="5" height="5" fill="#d6a929"/><line x1="0" y1="0" x2="0" y2="5" stroke="#8a6a10" stroke-width="1"/></pattern></defs>
 <rect width="740" height="460" fill="#ffffff"/>
-<text x="370.0" y="28.0" font-size="17" text-anchor="middle" font-weight="bold" fill="#222" ><tspan x="370.0" dy="0.0">Step 8: Screw the Core2 to the frame (two M3 screws, different lengths)</tspan></text>
-<text x="370.0" y="48.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#555" ><tspan x="370.0" dy="0.0">From the back, through the frame and the board, into the Core2.</tspan></text>
+<text x="370.0" y="28.0" font-size="17" text-anchor="middle" font-weight="bold" fill="#222" ><tspan x="370.0" dy="0.0">Step 8: Screw the unit to the frame (two M3 screws, different lengths)</tspan></text>
+<text x="370.0" y="48.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#555" ><tspan x="370.0" dy="0.0">From the back, through the frame and the board, into the Core2 or CoreS3.</tspan></text>
 <rect x="56.7" y="136.7" width="156.6" height="156.6" rx="17.4" fill="#2b2b2b" stroke="#111" stroke-width="2" />
 <rect x="74.1" y="154.1" width="121.8" height="89.9" rx="0.0" fill="#0b0b0b" stroke="#444" stroke-width="1" />
 <circle cx="97.3" cy="264.3" r="2.6" fill="#c0392b" stroke="none" stroke-width="0" />
@@ -13,7 +13,7 @@
 <circle cx="198.8" cy="278.8" r="9.0" fill="none" stroke="#c0392b" stroke-width="2.4" />
 <text x="198.8" y="315.3" font-size="14" text-anchor="middle" font-weight="bold" fill="#c0392b" ><tspan x="198.8" dy="0.0">M3 × 22</tspan></text>
 <text x="135.0" y="343.3" font-size="12" text-anchor="middle" font-weight="bold" fill="#222" ><tspan x="135.0" dy="0.0">Front: which corner gets which</tspan></text>
-<text x="135.0" y="359.3" font-size="11" text-anchor="middle" font-weight="normal" fill="#555" ><tspan x="135.0" dy="0.0">(screen up, red buttons at the bottom)</tspan></text>
+<text x="135.0" y="359.3" font-size="11" text-anchor="middle" font-weight="normal" fill="#555" ><tspan x="135.0" dy="0.0">(screen up; at the bottom: the Core2's</tspan><tspan x="135.0" dy="14.3">red buttons or the CoreS3's red circle)</tspan></text>
 <rect x="287.0" y="122.0" width="186.0" height="186.0" rx="12.0" fill="#dfe4ea" stroke="#4d5966" stroke-width="1.5" />
 <polygon points="396.2,173.9 363.8,178.4 363.8,251.6 396.2,256.1" fill="#fff" stroke="#4d5966" stroke-width="1.2" stroke-linejoin="round" />
 <circle cx="380.0" cy="165.0" r="4.9" fill="#fff" stroke="#4d5966" stroke-width="1.2" />

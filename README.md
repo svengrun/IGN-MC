@@ -1,7 +1,7 @@
 # IGN-MC: Ignition Monitor & Configurator
 
 A cockpit display and setup tool for two Emagair E-Mag / P-Mag electronic
-ignitions, built on an M5Stack Core2 (ESP32, 320x240 touch screen) and a small
+ignitions, built on an M5Stack Core2 or CoreS3 (ESP32 / ESP32-S3, 320x240 touch screen) and a small
 adapter board that connects it to both ignitions over RS-232 & tach signals.
 
 > **Not certified for use in aircraft.** IGN-MC is an experimental project.
@@ -32,16 +32,18 @@ adapter board that connects it to both ignitions over RS-232 & tach signals.
   second, to the SD card, USB and the web page.
 - **Firmware update** from the SD card, from the web page, or over USB with the
   flasher script.
-- **Power**: runs on the aircraft bus (or USB on the bench). The Core2's
-  battery is removed for safety, so the unit switches off with aircraft power.
+- **Power**: runs on the aircraft bus (or USB on the bench). The battery is
+  removed for safety, so the unit switches off with aircraft power.
+- **CoreS3 extras**: automatic screen brightness from its light sensor, and
+  vibration logging (total, 1x and 2x crank order) from its accelerometer.
 
 ## Hardware
 
 | Part | |
 |---|---|
-| M5Stack Core2 |
-| Core2 adapter PCBA rev A | Plugs into the Core2's M-Bus. Two RS-232 transceivers, two optocoupled tach inputs, a 5 V buck converter from the aircraft bus, bus-voltage sense. One DA-15 connector to the aircraft. |
-| Enclosure | 3D-printable panel adapter that holds the Core2 and the board |
+| M5Stack Core2 or CoreS3 | The CoreS3 has no touch buttons below the screen (swipes only), but it has a light sensor, a proximity sensor and an accelerometer, which the IGN-MC firmware uses for automatic screen brightness (held while a hand is near) and vibration logging |
+| Core2 adapter PCBA rev A | Plugs into the M-Bus of either board. Two RS-232 transceivers, two optocoupled tach inputs, a 5 V buck converter from the aircraft bus, bus-voltage sense. One DA-15 connector to the aircraft. |
+| Enclosure | 3D-printable panel adapter that holds the Core2 (or CoreS3) and the board |
 
 Everything needed to order and build the board (Gerbers, BOM, pick-and-place,
 schematic, EasyEDA source, ordering settings, DA-15 pinout, power limits) is in
@@ -58,7 +60,7 @@ Each release also has it as a PDF.
 - the adapter board, ordered with its SMT parts fitted (J1 and J2 are
   soldered by hand);
 - the printed frame (`mech/`);
-- an M5Stack Core2;
+- an M5Stack Core2 or CoreS3;
 - the DA-15 connector, the pin header, inserts, screws and rods;
 - a soldering iron with a heat-set insert tip.
 
@@ -80,10 +82,10 @@ The full parts and tools list is in section 1 of the guide.
 
 ## Installing it
 
-- **USB**: the flasher writes a `.m5fw` to every attached Core2 and checks the
+- **USB**: the flasher writes a `.m5fw` to every attached unit and checks the
   version it runs afterwards. It sets up its own Python dependencies on the
   first run. See [`flasher/README.md`](flasher/README.md). Easiest for a new
-  Core2: download `IGN-MC-flasher-<version>.zip` from the release, unzip it and
+  unit: download `IGN-MC-flasher-<version>.zip` from the release, unzip it and
   run `python3 flash_m5.py` in that folder; it flashes the firmware in the zip.
 
   ```
@@ -95,17 +97,19 @@ The full parts and tools list is in section 1 of the guide.
   open Setup, pick the file and tap Install.
 - **Web page**: Firmware section, choose the file, Upload.
 
-The SD card and web updates need the engine stopped.
+The SD card and web updates need the engine stopped. Each board has its own
+firmware file: `ign-mc-<version>.m5fw` for the Core2, `ign-mc-cores3-<version>.m5fw`
+for the CoreS3; a file for the other board is refused.
 
-NOTE: The first ever flash of a M5Stack Core2 needs to be done via USB.
+NOTE: The first ever flash of a Core2 or CoreS3 needs to be done via USB.
 
 ## Using it
 
 The full user manual is [`docs/manual.md`](docs/manual.md); each release also
 has it as a PDF.
 
-Swipe left and right to change pages, or use the three touch buttons below the
-screen: left = Brightness, middle = live data, right = Config. Setup and Wi-Fi
+Swipe left and right to change pages, or on the Core2 use the three touch buttons
+below the screen: left = Brightness, middle = live data, right = Config. Setup and Wi-Fi
 are reached by swiping.
 
 | Page | |
@@ -152,7 +156,7 @@ mech/                 enclosure (STEP files and the scripts that generate them)
   generator as left and right tach and checks the device's readings: accuracy,
   alarm, missed pulses, jitter, dropouts, sweeps, rough idle, soak and a mag
   check. Manual: [`tools/tda_bench.md`](tools/tda_bench.md).
-- **Screenshots** (`tools/screenshot.py`): saves the Core2's screen as a PNG
+- **Screenshots** (`tools/screenshot.py`): saves the unit's screen as a PNG
   over USB; the pictures in the user manual are made with it. Manual, with how
   each picture is set up: [`tools/screenshot.md`](tools/screenshot.md).
 - **GitHub Actions** builds the firmware and runs the host tests on every

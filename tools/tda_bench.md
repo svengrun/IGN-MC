@@ -2,7 +2,7 @@
 
 `tda_bench.py` tests IGN-MC's timing divergence alarm (TDA) without an engine. A Rigol
 DG902 Pro two-channel generator stands in for the two tach signals. The script sets rpm,
-phase and waveform on the generator and reads the Core2's `TD:` log lines over USB.
+phase and waveform on the generator and reads the unit's `TD:` log lines over USB (Core2 or CoreS3).
 
 ## Setup
 
@@ -11,7 +11,7 @@ port 5025, and the default address is `192.168.20.35` (`--ip`).
 
 **Wiring:**
 
-| Generator | Core2 adapter (DA-15) |
+| Generator | Adapter board (DA-15) |
 |---|---|
 | CH1 | left tach input (pin 7) |
 | CH2 | right tach input (pin 4) |
@@ -22,10 +22,12 @@ If CH1 is on the right tach input, pass `--left-ch 2`.
 **Signal:** square wave, with the amplitude and offset set by hand on the generator's panel.
 The script never writes voltages, offset or load.
 
-**Core2:**
-- IGN-MC firmware, connected over USB.
+**The unit (Core2 or CoreS3):**
+- IGN-MC firmware, connected over USB. A CoreS3 needs `--port /dev/cu.usbmodem...` (the
+  default pattern finds only a Core2).
 - "Log to USB serial" on (Setup page). Without it there are no `TD:` lines, and the script
-  stops.
+  stops. A new unit has it off; to tick it, switch the generator outputs off first (above
+  50 rpm the engine lock blocks the Setup page).
 - Tach ppr 2 on both sides, the default.
 
 **Python:** the PlatformIO one, which has pyserial:
@@ -36,15 +38,15 @@ The script never writes voltages, offset or load.
 
 **Before the tests start**, the script:
 1. Reads `*IDN?` and stops unless the generator is a DG902 Pro.
-2. Opens the Core2's USB port (`/dev/cu.usbserial-5C*`, or `--port`). On macOS this restarts
-   the Core2, so the script waits up to 10 s for `TD:` lines.
+2. Opens the unit's USB port (`/dev/cu.usbserial-5C*`, or `--port`). On macOS this restarts
+   the unit, so the script waits up to 10 s for `TD:` lines.
 3. Stops if no `TD:` lines come. The usual cause is generator outputs that are off.
 
 **At the end**, the script puts back the frequency, phase, output state and frequency coupling
 it found. After a waveform or sequence test it also restores the burst, modulation and sweep
 settings, and checks that the levels and waveform haven't changed.
 
-## What the Core2 reports
+## What the unit reports
 
 One `TD:` line per second while a tach turns, and one at once whenever the TDA state changes:
 
@@ -300,12 +302,12 @@ event as it happens:
 - a reading more than 0.5° from 3;
 - no `TD:` lines for 5 s;
 - a gap of more than 1.5 s between lines;
-- a Core2 restart (time going backwards).
+- a restart (time going backwards).
 
 It prints a summary every 10 minutes. Pass: Ok throughout, no stalls or restarts, and the
 reading always within 0.5° of 3.
 
-Turn on SD logging and open the web page to load the Core2 at the same time. Bench result:
+Turn on SD logging and open the web page to load the unit at the same time. Bench result:
 90 min, 5390 lines, all Ok at +3.0.
 
 ## Mag check (`--magcheck`)

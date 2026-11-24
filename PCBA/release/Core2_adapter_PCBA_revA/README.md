@@ -10,6 +10,12 @@ to two Emagair E-Mag / P-Mag ignitions through one DA-15 connector:
 
 These files are the ones used for the first production run (JLCPCB, Oct 2026).
 
+**CoreS3:** the same board works on an M5Stack CoreS3 (not the CoreS3 SE), which has the
+same M-Bus layout. The signals sit at the same M-Bus positions, so they reach other GPIOs;
+the firmware (`cores3` build) uses the right ones (table below). Tested on a CoreS3 on
+2026-11-24: 5 V supply on aircraft power, bus-voltage sense, both RS-232 ports and both
+tach inputs.
+
 ## Board
 
 | | |
@@ -96,19 +102,20 @@ ordered board and need no action:
 
 RX = the unit receives from the ignition, TX = the unit sends to the ignition.
 
-| Pin | Signal | Core2 GPIO |
-|---|---|---|
-| 5 | +12 V aircraft | sensed on G35 |
-| 13 | Ground (power, RS-232 and tach share it) | GND |
-| 15 / 8 | RX / TX, left ignition | G13 / G14 |
-| 6 / 14 | RX / TX, right ignition | G19 / G27 |
-| 7 | Tach, left | G32 |
-| 4 | Tach, right | G33 |
-| 1–3, 9–12 | spare | |
+| Pin | Signal | Core2 GPIO | CoreS3 GPIO |
+|---|---|---|---|
+| 5 | +12 V aircraft | sensed on G35 | sensed on G10 |
+| 13 | Ground (power, RS-232 and tach share it) | GND | GND |
+| 15 / 8 | RX / TX, left ignition | G13 / G14 | G18 / G17 |
+| 6 / 14 | RX / TX, right ignition | G19 / G27 | G7 / G6 |
+| 7 | Tach, left | G32 | G2 |
+| 4 | Tach, right | G33 | G1 |
+| 1–3, 9–12 | spare | | |
 
-Other Core2 pins:
-- **G25 = RS-232 transmit enable** (10k pull-down). The transmitters stay off until the firmware drives it high.
-- **Rule for the firmware:** keep the Core2's own 5 V M-Bus output off, because this board feeds that bus.
+Other pins:
+- **RS-232 transmit enable** (Core2 G25, CoreS3 G5; 10k pull-down). The transmitters stay off until the firmware drives it high.
+- **Rule for the firmware:** keep the board's own 5 V M-Bus output off, because this board feeds that bus.
+- **CoreS3:** G1 / G2 are also the I2C pins of its red Grove port: leave that port empty.
 
 ## Power input
 
@@ -119,9 +126,9 @@ Other Core2 pins:
 | Above ~20 V | the SMBJ18CA TVS (D1) conducts and F1 (1.1 A polyfuse) trips. **Not for 24/28 V systems.** |
 | Reverse polarity | protected to −40 V (SS34) |
 | Buck output | ~5.3 V. It reaches the M-Bus 5 V pin through a Schottky diode, about 4.9 V there. |
-| Board logic | runs from the Core2 3.3 V rail |
+| Board logic | runs from the Core2 / CoreS3 3.3 V rail |
 
 ## Firmware
 
-The firmware for the Core2 is in the same IGN-MC repository (`src/`, `lib/`;
+The firmware for the Core2 and CoreS3 is in the same IGN-MC repository (`src/`, `lib/`;
 PlatformIO, M5Unified).

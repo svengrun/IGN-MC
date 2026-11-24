@@ -47,15 +47,18 @@ Safety rules built into the unit:
 
 ## 2.1 The unit
 
-IGN-MC is an M5Stack Core2 (a small computer with a 320 × 240 touch screen)
-with an adapter board on its back. The Core2's battery is removed, so the unit
-runs only while it has aircraft or USB power. The adapter board
-has the DA-15 connector, two RS-232 ports, two tach inputs and a power supply
-that runs the Core2 from the aircraft bus.
+IGN-MC is an M5Stack Core2 or CoreS3 (a small computer with a 320 × 240 touch
+screen) with an adapter board on its back. The battery is removed (the
+Core2's from inside, the CoreS3's with its base plate), so the unit runs only
+while it has aircraft or USB power. The adapter board has the DA-15
+connector, two RS-232 ports, two tach inputs and a power supply that runs the
+unit from the aircraft bus. Both boards work the same; the CoreS3 also has a
+light sensor for automatic screen brightness (4.1) and a vibration sensor
+(5. Web page), and no touch buttons below the screen.
 
 ## 2.2 Buttons and ports
 
-![Core2 buttons and ports](img/core2_buttons.svg)
+![Buttons and ports](img/core2_buttons.svg)
 
 | | Where | Use |
 |---|---|---|
@@ -63,9 +66,11 @@ that runs the Core2 from the aircraft bus.
 | USB-C | Left side, below the power button | Power on the bench, firmware install from a computer, USB log. |
 | microSD card slot | Bottom side, left of centre | Log files and firmware files (`.m5fw`). FAT16/32 or exFAT. |
 | Reset (RST) | Bottom side, near the right end | Press to restart. Settings stay as they were. |
-| Touch buttons | The three red dots below the screen | Left = Brightness, middle = E-Mag (live data), right = Config |
+| Touch buttons | The three red dots below the screen (Core2 only) | Left = Brightness, middle = E-Mag (live data), right = Config |
 
-The touch buttons are part of the touch screen, not mechanical buttons.
+The touch buttons are part of the touch screen, not mechanical buttons. The
+CoreS3 has its power button, reset button, USB-C and SD slot in the same
+places, but no touch buttons: swipe to change pages.
 
 **microSD card:** insert the card with its contacts on the screen side: with the
 screen facing you, you see the card's gold contacts as you push it in.
@@ -122,7 +127,8 @@ easy drop-in replacement.
 | Input | 7–18 V, made for 12 V aircraft systems. **Not for 24/28 V systems.** |
 | Aircraft fuse | **1 A fuse or circuit breaker** in the +12 V supply (pin 5). |
 | Protection | Reverse polarity up to −40 V. Above about 20 V a protection diode conducts and a 1.1 A self-resetting fuse trips. |
-| Battery | None: the Core2's battery is removed for safety and the firmware does not support it. Back-up power can be provided via the USB-C port. |
+| Battery | None: the battery is removed for safety (Core2: from inside; CoreS3: it is in the base plate, which comes off) and the firmware does not support it. Back-up power can be provided via the USB-C port. |
+| USB and aircraft together | Fine: the unit keeps running when either is connected or removed (tested on the CoreS3). |
 
 **Automatic power-on:** when external power (aircraft bus or USB) is applied,
 the unit automatically turns on.
@@ -168,7 +174,7 @@ side shows `--`.
 Swipe left or right to go to the next or previous page, or use the touch
 buttons below the screen. The dots at the bottom show which page is open.
 
-| Page | Touch button | Reached |
+| Page | Touch button (Core2) | Reached |
 |---|---|---|
 | Brightness | left | always |
 | E-Mag (live data) | middle | always |
@@ -459,13 +465,15 @@ only change while the Config page is open on the unit.
 # 6. Firmware update
 
 The version installed is shown on the Setup page ("Running:"). New versions
-come as `.m5fw` files.
+come as `.m5fw` files, one per board: `ign-mc-<version>.m5fw` for the Core2,
+`ign-mc-cores3-<version>.m5fw` for the CoreS3. A file for the other board is
+refused (SD, web page and USB flasher alike) and nothing is written.
 
 | Method | How |
 |---|---|
 | SD card | Copy the `.m5fw` to the card's root folder. On the Setup page pick it and tap **Install selected**, then **Install**. |
 | Web page | Firmware section: choose the file, **Install**. The file is uploaded, then the unit asks "Install from Wi-Fi?": tap **Install** on the unit within 2 minutes. **Cancel**, no answer or the engine starting cancels it. |
-| USB | With a computer: download `IGN-MC-flasher-<version>.zip` from the GitHub release. It holds the flasher and the firmware; its `README.md` explains how to run it. The first install on a new Core2 must be done this way. |
+| USB | With a computer: download `IGN-MC-flasher-<version>.zip` from the GitHub release. It holds the flasher and the firmware; its `README.md` explains how to run it. The first install on a new unit must be done this way. |
 
 SD card and web updates need the engine stopped. Keep the power on until 30
 seconds after the unit restarts (the install dialogs say "Keep power on 30 s
@@ -557,15 +565,19 @@ FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
 | Left settings not read recently | Not every setting of that side was read in the last 15 s | Wait until all values show, then write again. |
 | Config page not shown on the device | Settings can only be written while the Config page is open on the unit | Open the Config page on the unit. |
 | Not an IGN-MC firmware | The file is not IGN-MC firmware | Use a `.m5fw` from an IGN-MC release. |
+| Firmware for another board | The file is for the Core2 and the unit is a CoreS3, or the other way round | Use the file for this board: `ign-mc-cores3-…` for a CoreS3, `ign-mc-…` without "cores3" for a Core2. |
 | Not confirmed on the device in time | A web upload waited 2 minutes without **Install** on the unit | Upload again and tap **Install** on the unit. |
 
 # 9. Specifications
 
 | | |
 |---|---|
+| Unit | M5Stack Core2 or CoreS3, with the adapter board |
 | Display | 2.0" 320 × 240 colour touch screen |
 | Power input | 7–18 V (12 V aircraft systems) |
 | Battery | None (removed) |
+| Light sensor | CoreS3: automatic screen brightness |
+| Vibration sensor | CoreS3: total, 1x and 2x crank order, g RMS |
 | Ignition ports | 2 × RS-232, 9600 baud, not isolated |
 | Tach inputs | 2, optocoupled |
 | TDA | ±10° display, alarm above 6° for 2 s, armed from 450 rpm |
@@ -585,7 +597,7 @@ FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
   ```
 
   and type the file name for each page (for example `screen_config`).
-  Opening the USB port restarts the Core2 once; the script then stays
+  Opening the USB port restarts the unit once; the script then stays
   connected. Instead of touching the screen, a USB line `page 1` .. `page 5`
   opens a page (blocked pages stay blocked).
 - The Wi-Fi screenshot shows the access point password and QR code: blur

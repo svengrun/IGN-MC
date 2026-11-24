@@ -1,6 +1,6 @@
 ---
 title: "IGN-MC Assembly and Installation"
-subtitle: "Building the unit from the frame, the adapter board (PCBA rev A) and an M5Stack Core2"
+subtitle: "Building the unit from the frame, the adapter board (PCBA rev A) and an M5Stack Core2 or CoreS3"
 ---
 
 <!--
@@ -16,9 +16,13 @@ Drawings: docs/img/asm_*.svg, made by tools/asm_drawings.py from the rev 21 fram
 > Use it at your own risk.
 
 - Work on an anti-static mat or at least touch a grounded metal part before
-  you handle the board or the Core2.
-- The Core2's lithium battery comes out in step 6. Don't bend, puncture or
-  short it.
+  you handle the board or the Core2 / CoreS3.
+- The lithium battery comes out in step 6 (Core2: from inside; CoreS3: with
+  its base plate). Don't bend, puncture or short it.
+- The steps are written for the Core2; a CoreS3 goes together the same way,
+  except step 6. The frame was made and checked with a Core2: the CoreS3 has
+  the same outline, but check that it seats and the screws reach before you
+  tighten them.
 - Don't connect any power (aircraft or USB) until step 8 is done. The first
   power-up is on USB, to install the firmware (step 8a).
 
@@ -31,11 +35,11 @@ Drawings: docs/img/asm_*.svg, made by tools/asm_drawings.py from the rev 21 fram
 | J1: DA-15 female, vertical PCB mount | 1 | NorComp 172-015-213R011 |
 | 4-40 jackposts | 2 | Hold the DA-15 in the frame; the harness plug screws into them |
 | J2: 2 × 15 pin header, 2.54 mm | 1 | Sullins PRPC015DAAN-RC |
-| M5Stack Core2 | 1 | The back plate and the battery are removed (step 6) |
+| M5Stack Core2 or CoreS3 | 1 | Core2: the back plate and the battery are removed; CoreS3: the base plate, which holds the battery, is removed (step 6) |
 | Heat-set insert #6-32, L 1/4", D 5.4 mm | 2 | |
 | Screw M1.7 × 5 | 4 | Board to frame (H1 to H4) |
-| Screw M3 × 18 | 1 | Core2, top-left corner (seen from the front) |
-| Screw M3 × 22 | 1 | Core2, bottom-right corner (seen from the front) |
+| Screw M3 × 18 | 1 | Core2 / CoreS3, top-left corner (seen from the front) |
+| Screw M3 × 22 | 1 | Core2 / CoreS3, bottom-right corner (seen from the front) |
 | Threaded rod #6-32 × 3/4" | 2 | Into the inserts; they go through the panel |
 | Serrated flange nut #6-32, 18-8 stainless | 2 | Behind the panel |
 | Loctite 243 (medium strength, blue) | | Rods into the inserts |
@@ -55,9 +59,9 @@ Drawings: docs/img/asm_*.svg, made by tools/asm_drawings.py from the rev 21 fram
 3. Fit and solder the DA-15 (J1), with the frame as the jig
 4. Trim the DA-15 pins, clean the board
 5. Screw the board into the frame
-6. Open the Core2, take out the battery
-7. Put the Core2 on the header
-8. Screw the Core2 to the frame, then install the firmware and check the unit (8a)
+6. Open the Core2, take out the battery (CoreS3: take off the base plate)
+7. Put the Core2 / CoreS3 on the header
+8. Screw the Core2 / CoreS3 to the frame, then install the firmware and check the unit (8a)
 9. Threaded rods into the inserts, then into the panel
 
 # 2. Frame
@@ -92,7 +96,7 @@ in at an angle makes its rod lean, and the unit won't fit the panel holes.
 
 The board has parts on both sides. The side with the two large white
 optocouplers (U4, U5) is the **bottom**: it faces the frame and the panel.
-The M-Bus header goes on the other side, the **top**, where the Core2 sits.
+The M-Bus header goes on the other side, the **top**, where the Core2 / CoreS3 sits.
 
 ## Step 2: Solder the M-Bus header (J2)
 
@@ -107,8 +111,8 @@ The M-Bus header goes on the other side, the **top**, where the Core2 sits.
    pin and press the header down.
 5. Solder the other 28 pins.
 
-The long pins go into the Core2's socket in step 7. A header that is lifted
-or tilted keeps the Core2 from seating, or bends its pins.
+The long pins go into the Core2's / CoreS3's socket in step 7. A header that is lifted
+or tilted keeps the Core2 / CoreS3 from seating, or bends its pins.
 
 ## Step 3: Fit and solder the DA-15 (J1)
 
@@ -141,7 +145,7 @@ connector may not line up with the frame and the board won't sit right.
 ![](img/asm_4_trim_clean.svg)
 
 1. Trim the DA-15 pins on the top side with flush cutters, close to the
-   solder joints: no more than about 1 mm should stick out. The Core2 sits
+   solder joints: no more than about 1 mm should stick out. The Core2 / CoreS3 sits
    directly on this side of the board.
 2. Clean off the flux on **both** sides with isopropyl alcohol and a brush.
 3. Let the board dry completely.
@@ -158,11 +162,11 @@ connector may not line up with the frame and the board won't sit right.
 3. Screw four **M1.7 × 5** screws through holes **H1 to H4** into the frame.
    They thread into the plastic: turn gently and stop when snug, or the
    thread strips.
-4. Leave **H5 and H6** empty: the Core2 screws go through them in step 8.
+4. Leave **H5 and H6** empty: the Core2 / CoreS3 screws go through them in step 8.
 
-# 4. Core2
+# 4. Core2 or CoreS3
 
-## Step 6: Open the Core2, take out the battery
+## Step 6: Open the Core2, take out the battery (CoreS3: base plate)
 
 ![](img/asm_6_core2_prep.svg)
 
@@ -172,44 +176,49 @@ connector may not line up with the frame and the board won't sit right.
 4. Put the back plate, its screws and the battery aside; they aren't used.
    Recycle the battery properly.
 
+**CoreS3:** its battery sits in the base plate. Switch it off, unplug USB,
+remove the screws of the base plate and take the base plate off; the battery
+comes off with it, nothing to unplug inside. Put the base plate and its
+screws aside; they aren't used.
+
 IGN-MC is built to run without the battery: the unit runs only while it has
 aircraft or USB power, and the firmware does not support a battery.
 
-## Step 7: Put the Core2 on the header
+## Step 7: Put the Core2 / CoreS3 on the header
 
 ![](img/asm_7_core2_pins.svg)
 
 **This is the step that matters most.** The 30 pins of the M-Bus header must
-go into the 30 holes of the Core2's socket, with none left over at either end
+go into the 30 holes of the Core2's / CoreS3's socket, with none left over at either end
 and no row offset.
 
-1. Hold the Core2 over the frame, screen up, with its socket over the
+1. Hold the Core2 / CoreS3 over the frame, screen up, with its socket over the
    header.
 2. Look from two sides: both ends of the socket must be over the end pins,
    and both rows must line up.
-3. Lower the Core2 **straight down**, press evenly until it sits on the
+3. Lower it **straight down**, press evenly until it sits on the
    board.
 4. If it doesn't go on easily, lift it off and look again. Never force it:
    bent pins short against each other.
 
-A Core2 put on one pin or one row off connects the wrong pins, for example
-the 5 V supply to a signal pin. It can damage the Core2 or the board as soon
+A Core2 / CoreS3 put on one pin or one row off connects the wrong pins, for example
+the 5 V supply to a signal pin. It can damage the unit or the board as soon
 as power is applied.
 
-## Step 8: Screw the Core2 to the frame
+## Step 8: Screw the Core2 / CoreS3 to the frame
 
 ![](img/asm_8_core2_screws.svg)
 
 The two M3 screws have **different lengths**:
 
-| Corner, seen from the front (screen up, red buttons at the bottom) | Screw |
+| Corner, seen from the front (screen up; at the bottom: the Core2's red buttons or the CoreS3's red circle) | Screw |
 |---|---|
 | Top-left | **M3 × 18** |
-| Bottom-right (near the red buttons) | **M3 × 22** |
+| Bottom-right (near the red buttons / red circle) | **M3 × 22** |
 
-1. Hold the Core2 down on the frame and turn the unit over.
+1. Hold the Core2 / CoreS3 down on the frame and turn the unit over.
 2. Put each screw in from the back, through the frame and the board (H5 /
-   H6) into the Core2. Seen from the back the corners are mirrored: the
+   H6) into the Core2 / CoreS3. Seen from the back the corners are mirrored: the
    M3 × 22 is at the bottom-left and the M3 × 18 at the top-right.
 3. Tighten gently, snug only.
 4. The screw heads must sit fully in their recesses (6.2 mm wide, 2 mm
@@ -217,17 +226,19 @@ The two M3 screws have **different lengths**:
 
 ## Step 8a: Install the firmware and check the unit
 
-A new Core2 doesn't have the IGN-MC firmware yet. The first install has to
+A new Core2 or CoreS3 doesn't have the IGN-MC firmware yet. The first install has to
 be done over USB from a computer; later updates can come from the SD card or
 the web page.
 
 1. Download `IGN-MC-flasher-<version>.zip` from the latest release on the
    repository's GitHub Releases page and unzip it. It holds the flasher and
    that release's firmware.
-2. Connect the Core2 to the computer with a USB-C cable (no aircraft power).
+2. Connect the unit to the computer with a USB-C cable (no aircraft power).
+   A CoreS3 needs the CoreS3 firmware, `ign-mc-cores3-<version>.m5fw`; the
+   flasher refuses a file for the other board.
 3. In the unzipped folder, run `python3 flash_m5.py` (Windows:
    `py flash_m5.py`). The first run sets up what it needs (internet, about a
-   minute). It must end with **OK**: the Core2 then runs the version in the
+   minute). It must end with **OK**: the unit then runs the version in the
    zip. Python and USB drivers: see the README in the folder.
 4. Check the unit on USB power: it starts, shows "Checking tach..." and
    then the Config page.
