@@ -36,6 +36,24 @@ void SupplyMonitor::update() {
       return;
   }
   if (isnan(v)) return;
+  _live.valid = true;
+  _live.v = v;
+  _live.amps = (a >= 0 && !isnan(a)) ? a : -1;
+  if (_reads++ % 4 == 0) {           // temperature and USB-C once a second
+    switch (_chip) {
+#if !defined(CONFIG_IDF_TARGET_ESP32S3)
+      case Chip::Axp192:
+        _live.usb = M5.Power.Axp192.getACINVoltage();
+        _live.tempC = M5.Power.Axp192.getInternalTemperature();
+        break;
+#endif
+      case Chip::Axp2101:
+        _live.tempC = M5.Power.Axp2101.getInternalTemperature();
+        break;
+      default:
+        break;
+    }
+  }
   if (_n == 0 || v < _min) _min = v;
   if (_n == 0 || v > _max) _max = v;
   _sum += v;
@@ -65,7 +83,15 @@ bool SupplyMonitor::take(Stats* s) {
     default:
       break;
   }
+  _prevMin = _min;
   _n = 0;
   _sum = _ampSum = 0;
   return true;
+}
+
+SupplyMonitor::Live SupplyMonitor::live() const {
+  Live l = _live;
+  l.vMin = _n ? _min : l.v;
+  if (_prevMin >= 0 && _prevMin < l.vMin) l.vMin = _prevMin;
+  return l;
 }

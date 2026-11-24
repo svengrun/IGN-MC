@@ -30,6 +30,9 @@ tr:first-child td{border-top:0;color:var(--mut);font-size:13px}td select{width:1
 select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .bar{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin-top:8px}.bar div{height:100%;width:0;background:var(--acc)}
 #log{height:320px;overflow:auto;background:var(--bg);border-radius:8px;padding:6px 8px;margin:0;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.tile{background:var(--bg);border-radius:8px;padding:8px 10px}.tile .l{font-size:12px;color:var(--mut)}
+.tile .v{font-size:19px;font-weight:600}.tile .s{font-size:12px;color:var(--mut)}
 .banner{background:var(--badbg);color:var(--bad);border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:14px}
 </style></head><body><main>
 <div class="row sp"><h1>IGN-MC</h1><div class="row"><span id="eng" class="badge">…</span><span id="info" class="badge"></span></div></div>
@@ -47,6 +50,13 @@ select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{
 <div class="row"><input id="file" type="file"><button id="inst" class="pri">Install</button></div>
 <div class="bar"><div id="prog"></div></div><div id="fwMsg" class="msg"></div></section>
 
+<section id="pwCard" hidden><div class="row sp"><h2>Power</h2><span id="pwChip" class="mut"></span></div>
+<div class="tiles"><div class="tile"><div class="l">Aircraft bus</div><div class="v" id="pwBus">--</div></div>
+<div class="tile"><div class="l">5 V input</div><div class="v" id="pwV">--</div><div class="s" id="pwMin"></div></div>
+<div class="tile" id="pwATile"><div class="l">Current</div><div class="v" id="pwA">--</div></div>
+<div class="tile"><div class="l">Chip</div><div class="v" id="pwT">--</div></div></div>
+<div id="pwNote" class="mut" style="margin-top:8px"></div></section>
+
 <section><div class="row sp"><h2>Log</h2><div class="row"><button id="pause">Pause</button><button id="clr">Clear view</button><button id="dl">Download</button></div></div>
 <pre id="log"></pre></section>
 
@@ -57,9 +67,9 @@ select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{
 </main><script>
 const $=id=>document.getElementById(id);
 const F=[
- {k:'c',name:'Constellation shift',opts:r(-9,9).map(v=>[v,v+' · '+(v*1.4).toFixed(1)+'°'])},
- {k:'n',name:'Max advance',opts:r(14,35).map(v=>[v,v+' · '+(v*1.4).toFixed(1)+'°'])},
- {k:'m',name:'Max RPM',opts:r(0,16).map(v=>[v,v+' · '+v*256+' rpm'])},
+ {k:'c',name:'ADV shift',opts:r(-9,9).map(v=>[v,(v*1.4).toFixed(1)+'°'])},
+ {k:'n',name:'Max advance',opts:r(14,35).map(v=>[v,(v*1.4).toFixed(1)+'°'])},
+ {k:'m',name:'Max RPM',opts:r(0,16).map(v=>[v,v*256+' rpm'])},
  {k:'d',name:'Start delay',opts:r(0,8).map(v=>[v,''+v])},
  {k:'t',name:'Tach ppr',opts:r(1,2).map(v=>[v,''+v])}];
 function r(a,b){const o=[];for(let v=a;v<=b;v++)o.push(v);return o}
@@ -106,7 +116,14 @@ $('undo').onclick=()=>{edit=[{},{}];msg('cfgMsg','');paint()};
 
 async function poll(){try{const r=await fetch('/api/state');st=await r.json();const c=st.cfg;
  $('eng').textContent=st.locked?'Engine turning':'Engine stopped';$('eng').className='badge '+(st.locked?'bad':'ok');
- $('info').textContent='FW '+st.fw+(st.bus!==undefined?' · bus '+st.bus.toFixed(1)+' V':'');
+ $('info').textContent='FW '+st.fw;
+ const p=st.pw;$('pwCard').hidden=!p&&st.bus===undefined;
+ $('pwBus').textContent=st.bus!==undefined?st.bus.toFixed(1)+' V':'--';
+ $('pwChip').textContent=p?p.chip:'';
+ $('pwV').textContent=p?p.v.toFixed(2)+' V':'--';$('pwMin').textContent=p?'min '+p.vmin.toFixed(2):'';
+ $('pwATile').hidden=!p||p.a===undefined;if(p&&p.a!==undefined)$('pwA').textContent=p.a.toFixed(2)+' A';
+ $('pwT').textContent=p?p.t.toFixed(0)+' °C':'--';
+ $('pwNote').textContent=!p?'':(p.usb===undefined?'':p.usb>4?'USB-C connected: the unit runs from USB, so the 5 V current reads about 0 · ':'USB-C not connected · ')+'min = lowest 5 V in the last 10 to 20 s';
  if(writing&&(c.w==='done'||c.w==='failed'||c.w==='idle')){writing=false;
   if(c.w==='done'){edit=[{},{}];msg('cfgMsg',c.msg,'ok')}else msg('cfgMsg',c.msg||'Write stopped','bad')}
  else if(writing)msg('cfgMsg',c.msg,'warn');

@@ -356,10 +356,20 @@ WebUi::Hooks webHooks() {
     installPrompt.open(version, FW_VERSION, size);
   };
   h.statusExtra = [](String& j) {
-    char b[120];
+    char b[200];
     snprintf(b, sizeof(b), ",\"rpmL\":%d,\"rpmR\":%d,\"bus\":%.1f",
              (int)tachLeft.rpm(), (int)tachRight.rpm(), busVoltage.volts());
     j += b;
+    // Power chip, live (the web page's Power card): "pw":{chip,v,vmin,t[,a,usb]}
+    const SupplyMonitor::Live p = supply.live();
+    if (p.valid) {
+      int n = snprintf(b, sizeof(b), ",\"pw\":{\"chip\":\"%s\",\"v\":%.2f,\"vmin\":%.2f,\"t\":%.1f",
+                       supply.chipName(), p.v, p.vMin, p.tempC);
+      if (p.amps >= 0) n += snprintf(b + n, sizeof(b) - n, ",\"a\":%.2f", p.amps);
+      if (p.usb >= 0)  n += snprintf(b + n, sizeof(b) - n, ",\"usb\":%.2f", p.usb);
+      snprintf(b + n, sizeof(b) - n, "}");
+      j += b;
+    }
   };
   return h;
 }

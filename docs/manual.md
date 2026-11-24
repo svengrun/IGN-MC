@@ -289,7 +289,7 @@ Shows the settings of both ignitions side by side, read from the ignitions:
 
 | Row | Meaning |
 |---|---|
-| Shift deg | Advance shift (constellation shift) in degrees |
+| Shift deg | ADV shift (advance shift) in degrees |
 | Max adv deg | Maximum advance in degrees |
 | Max RPM | Overspeed limit: the ignition stops firing above it |
 | Prop angle | Propeller position in degrees, updated about once a second |
@@ -349,9 +349,9 @@ Open the address shown on the Wi-Fi page in a browser. The web page needs no
 internet connection and has no password (see Security in 4.5); settings can
 only change while the Config page is open on the unit.
 
-- **Status:** engine stopped or turning, and whether the unit shows its Config
-  page.
-- **Settings:** the settings of both ignitions (constellation shift, max
+- **Status:** engine stopped or turning, the firmware version, and whether
+  the unit shows its Config page.
+- **Settings:** the settings of both ignitions (ADV shift, max
   advance, max rpm, start delay, tach pulses per revolution, LED mode and
   ignition firmware). Edit a value, then **Write changes**. **Copy left to
   right** copies all left values to the right. **Undo edits** goes back to the
@@ -359,13 +359,17 @@ only change while the Config page is open on the unit.
   read back. Red means left and right differ. What each setting does: see 5.1.
 - **Firmware:** choose a `.m5fw` file and **Install**, then confirm on the
   unit (see 6. Firmware update).
+- **Power:** the aircraft bus, the 5 V the adapter board supplies (with the
+  lowest value of the last 10 to 20 s), the current drawn from it and the
+  temperature of the unit's power chip, updated live. With USB-C connected the
+  unit runs from USB, so the current reads about 0. The CoreS3 shows no current.
 - **Log:** the live log. **Pause**, **Clear view** and **Download**.
 - **Wi-Fi client:** enter your network's name and password, then **Save** or
   **Save and switch to client**.
 
 ## 5.1 The settings
 
-- **Advance shift:** moves the entire firing table (above low idle) up or
+- **ADV shift:** moves the entire firing table (above low idle) up or
   down in steps of 1.4°.
 - **Max advance:** caps the advance. The ignition never fires earlier than
   this, whatever its stored firing table asks for.

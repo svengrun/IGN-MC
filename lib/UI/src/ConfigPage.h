@@ -7,7 +7,7 @@
 #include "ConfigPoller.h"
 #include "EngineLock.h"
 
-// Configuration of both ignitions side by side: constellation shift, max
+// Configuration of both ignitions side by side: ADV shift, max
 // advance, max rpm and the current prop angle. Fields turn red when left and
 // right differ (prop angle: by more than 2 deg, measured around the circle).
 // The values come from ConfigPoller, which runs while this page is shown (it

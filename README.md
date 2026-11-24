@@ -18,7 +18,7 @@ adapter board that connects it to both ignitions over RS-232 & tach signals.
   bar and a number. Above 6 deg for 2 s it shows a red "CHECK IGNITION". It's
   independent of rpm and acceleration, and tolerant of missed pulses and a
   rough idle.
-- **Configuration**: reads constellation shift, max advance, max rpm, start
+- **Configuration**: reads ADV shift, max advance, max rpm, start
   delay, tach pulses per revolution, prop angle and firmware revision from
   both ignitions, and flags settings where left and right differ. Settings can
   be written from the web page, only with the engine stopped and only while
