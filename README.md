@@ -85,7 +85,8 @@ The full parts and tools list is in section 1 of the guide.
 - **USB**: the flasher writes a `.m5fw` to every attached unit and checks the
   version it runs afterwards. It sets up its own Python dependencies on the
   first run. See [`flasher/README.md`](flasher/README.md). Easiest for a new
-  unit: download `IGN-MC-flasher-<version>.zip` from the release, unzip it and
+  unit: download `IGN-MC-flasher-<version>.zip` (Core2) or
+  `IGN-MC-flasher-cores3-<version>.zip` (CoreS3) from the release, unzip it and
   run `python3 flash_m5.py` in that folder; it flashes the firmware in the zip.
 
   ```

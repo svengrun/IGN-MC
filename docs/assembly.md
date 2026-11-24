@@ -230,12 +230,12 @@ A new Core2 or CoreS3 doesn't have the IGN-MC firmware yet. The first install ha
 be done over USB from a computer; later updates can come from the SD card or
 the web page.
 
-1. Download `IGN-MC-flasher-<version>.zip` from the latest release on the
-   repository's GitHub Releases page and unzip it. It holds the flasher and
-   that release's firmware.
+1. Download the flasher zip for your board from the latest release on the
+   repository's GitHub Releases page and unzip it: `IGN-MC-flasher-<version>.zip`
+   for a Core2, `IGN-MC-flasher-cores3-<version>.zip` for a CoreS3. It holds the
+   flasher and that release's firmware for the board.
 2. Connect the unit to the computer with a USB-C cable (no aircraft power).
-   A CoreS3 needs the CoreS3 firmware, `ign-mc-cores3-<version>.m5fw`; the
-   flasher refuses a file for the other board.
+   The flasher refuses a zip for the other board and writes nothing.
 3. In the unzipped folder, run `python3 flash_m5.py` (Windows:
    `py flash_m5.py`). The first run sets up what it needs (internet, about a
    minute). It must end with **OK**: the unit then runs the version in the

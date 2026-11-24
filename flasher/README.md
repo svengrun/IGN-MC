@@ -11,9 +11,11 @@ python3 flash_m5.py ../firmware/ign-mc-2026-11-11-1051.m5fw
 Firmware files: your own builds in `firmware/`, or a release from the
 repository's GitHub Releases page.
 
-**Release zip:** each release also has `IGN-MC-flasher-<version>.zip`: this
-folder with that release's `.m5fw` already in it. Unzip it, connect the unit
-over USB and run, inside the unzipped folder:
+**Release zips:** each release also has one flasher zip per board:
+`IGN-MC-flasher-<version>.zip` (Core2) and `IGN-MC-flasher-cores3-<version>.zip`
+(CoreS3). Each is this folder with that board's boot files and that release's
+`.m5fw` already in it. Unzip the one for your board, connect the unit over USB and
+run, inside the unzipped folder:
 
 ```
 python3 flash_m5.py

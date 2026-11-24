@@ -473,7 +473,7 @@ refused (SD, web page and USB flasher alike) and nothing is written.
 |---|---|
 | SD card | Copy the `.m5fw` to the card's root folder. On the Setup page pick it and tap **Install selected**, then **Install**. |
 | Web page | Firmware section: choose the file, **Install**. The file is uploaded, then the unit asks "Install from Wi-Fi?": tap **Install** on the unit within 2 minutes. **Cancel**, no answer or the engine starting cancels it. |
-| USB | With a computer: download `IGN-MC-flasher-<version>.zip` from the GitHub release. It holds the flasher and the firmware; its `README.md` explains how to run it. The first install on a new unit must be done this way. |
+| USB | With a computer: download `IGN-MC-flasher-<version>.zip` (Core2) or `IGN-MC-flasher-cores3-<version>.zip` (CoreS3) from the GitHub release. It holds the flasher and that board's firmware; its `README.md` explains how to run it. The first install on a new unit must be done this way. |
 
 SD card and web updates need the engine stopped. Keep the power on until 30
 seconds after the unit restarts (the install dialogs say "Keep power on 30 s

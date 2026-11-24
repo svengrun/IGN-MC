@@ -1,7 +1,9 @@
 # Build the firmware and run the host tests on every push and pull request.
-# A tag fw-YYYY-MM-DD-HHMM also publishes a GitHub Release with the .m5fw and a
-# flasher zip (flasher/ plus that .m5fw, for the first install over USB), and the
-# firmware then reports that version (IGN_MC_FW_VERSION, tools/m5fw.py).
+# Both boards are built: Core2 (ign-mc-<version>.m5fw) and CoreS3 (ign-mc-cores3-<version>.m5fw).
+# A tag fw-YYYY-MM-DD-HHMM also publishes a GitHub Release with both .m5fw and a
+# flasher zip per board (flasher/ plus that board's .m5fw and boot files, for the first
+# install over USB), and the firmware then reports that version (IGN_MC_FW_VERSION,
+# tools/m5fw.py).
 # The user manual (docs/manual.md) and the assembly guide (docs/assembly.md) are built
 # as PDFs and attached to the release too.
 name: Build
@@ -61,7 +63,7 @@ jobs:
         run: echo "IGN_MC_FW_VERSION=${GITHUB_REF_NAME#fw-}" >> "$GITHUB_ENV"
 
       - name: Build firmware
-        run: pio run
+        run: pio run -e m5stack-core2 -e m5stack-cores3
 
       - name: Host test, TDA
         run: |
@@ -91,38 +93,35 @@ jobs:
       - name: Python scripts compile
         run: python -m py_compile flasher/flash_m5.py tools/pmag_sim.py tools/tda_bench.py tools/screenshot.py tools/asm_drawings.py mech/*.py
 
-      - name: Firmware file
-        id: fw
-        run: |
-          f=$(ls firmware/ign-mc-*.m5fw)
-          echo "file=$f" >> "$GITHUB_OUTPUT"
-          echo "name=$(basename "$f" .m5fw)" >> "$GITHUB_OUTPUT"
-
-      - name: Flasher zip
-        # IGN-MC-flasher-<version>/: flash_m5.py, README.md, boot/ and the .m5fw.
+      - name: Flasher zips
+        # One per board: IGN-MC-flasher-<version>.zip (Core2) and IGN-MC-flasher-cores3-<version>.zip,
+        # each a folder with flash_m5.py, README.md, that board's boot files and its .m5fw.
         # Run without arguments, flash_m5.py flashes the .m5fw next to it.
-        id: zip
         run: |
-          d="IGN-MC-flasher-${{ steps.fw.outputs.name }}"
-          d="${d/flasher-ign-mc-/flasher-}"
-          mkdir -p "zip/$d/boot"
-          cp flasher/flash_m5.py flasher/README.md "zip/$d/"
-          cp flasher/boot/*.bin "zip/$d/boot/"
-          cp "${{ steps.fw.outputs.file }}" "zip/$d/"
-          (cd zip && zip -qr "$d.zip" "$d")
-          echo "file=zip/$d.zip" >> "$GITHUB_OUTPUT"
-          echo "name=$d" >> "$GITHUB_OUTPUT"
+          mkdir -p dist
+          for f in firmware/ign-mc-*.m5fw; do
+            name=$(basename "$f" .m5fw)
+            d="IGN-MC-flasher-${name#ign-mc-}"
+            case "$name" in
+              ign-mc-cores3-*) boot=boot/esp32s3 ;;
+              *)               boot=boot ;;
+            esac
+            mkdir -p "zip/$d/$boot"
+            cp flasher/flash_m5.py flasher/README.md "zip/$d/"
+            cp flasher/$boot/*.bin "zip/$d/$boot/"
+            cp "$f" "zip/$d/"
+            (cd zip && zip -qr "../dist/$d.zip" "$d")
+            cp "$f" dist/
+          done
+          ls -l dist
+          test "$(ls dist/*.m5fw | wc -l)" -eq 2 && test "$(ls dist/*.zip | wc -l)" -eq 2
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ steps.fw.outputs.name }}
-          path: ${{ steps.fw.outputs.file }}
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ steps.zip.outputs.name }}
-          path: ${{ steps.zip.outputs.file }}
+          name: firmware
+          path: |
+            dist/*.m5fw
+            dist/*.zip
           if-no-files-found: error
 
   manual:
