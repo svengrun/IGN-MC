@@ -338,6 +338,10 @@ void answerUsbCommand() {
       buf[n] = 0;
       if (strcmp(buf, "version") == 0) Serial.println(FW_TAG);
       else if (strcmp(buf, "screenshot") == 0) sendScreenshot();
+      else if (strcmp(buf, "bus") == 0) {    // bus voltage to 3 decimals, 256 samples (calibration)
+        const float mv = busVoltage.pinMilliVolts(256);
+        Serial.printf("BUS: pin %.1f mV, bus %.3f V\n", mv, BusVoltage::toVolts(mv));
+      }
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
       else if (strcmp(buf, "vib") == 0) {   // latest vibration window, also with the engine stopped
         if (!accel.present()) Serial.println("VIB: no accelerometer");
