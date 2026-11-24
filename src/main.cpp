@@ -141,7 +141,8 @@ SupplyMonitor supply;
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
 Accelerometer accel;
 VibrationCalc vibration;                // 1 s windows from the accelerometer
-VibrationCalc::Result lastVibration;    // latest window, for the USB line "vib"
+VibrationCalc::Result lastVibration;    // latest window, for the USB line "vib" and the web page
+float lastVibrationRpm = 0;             // the rpm it was measured at
 uint32_t vibWindows = 0, vibLost = 0;   // since power-on: windows, FIFO overflows
 #endif
 TachInput tachLeft(TACH_LEFT_PIN, 0, TACH_PPR);     // MCPWM capture CAP0
@@ -214,6 +215,7 @@ void logVibration() {
       if (!vibration.full()) continue;
       const float rpm = tachRpm();
       lastVibration = vibration.compute(rpm);
+      lastVibrationRpm = rpm;
       vibration.clear();
       vibWindows++;
       if (rpm <= 0) { lostSinceLine = 0; continue; }   // gaps only count while it turns
@@ -370,6 +372,17 @@ WebUi::Hooks webHooks() {
       snprintf(b + n, sizeof(b) - n, "}");
       j += b;
     }
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+    // Vibration, latest 1 s window (the web page's Vibration card; only with a sensor):
+    // "vib":{n windows, rpm, rms, x1, x2, o = orders valid, lost = FIFO overflows since power-on}
+    if (accel.present()) {
+      snprintf(b, sizeof(b), ",\"vib\":{\"n\":%lu,\"rpm\":%d,\"rms\":%.4f,\"x1\":%.4f,\"x2\":%.4f,"
+               "\"o\":%d,\"lost\":%lu}", (unsigned long)vibWindows, (int)lastVibrationRpm,
+               lastVibration.rms, lastVibration.x1, lastVibration.x2, lastVibration.orders ? 1 : 0,
+               (unsigned long)vibLost);
+      j += b;
+    }
+#endif
   };
   return h;
 }

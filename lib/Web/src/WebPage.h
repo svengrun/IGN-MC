@@ -30,9 +30,10 @@ tr:first-child td{border-top:0;color:var(--mut);font-size:13px}td select{width:1
 select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .bar{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin-top:8px}.bar div{height:100%;width:0;background:var(--acc)}
 #log{height:320px;overflow:auto;background:var(--bg);border-radius:8px;padding:6px 8px;margin:0;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.tile[hidden]{display:none}
 .tile{background:var(--bg);border-radius:8px;padding:8px 10px}.tile .l{font-size:12px;color:var(--mut)}
 .tile .v{font-size:19px;font-weight:600}.tile .s{font-size:12px;color:var(--mut)}
+@media(max-width:480px){.tile{padding:6px 8px}.tile .v{font-size:16px}}
 .banner{background:var(--badbg);color:var(--bad);border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:14px}
 </style></head><body><main>
 <div class="row sp"><h1>IGN-MC</h1><div class="row"><span id="eng" class="badge">…</span><span id="info" class="badge"></span></div></div>
@@ -57,6 +58,14 @@ select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{
 <div class="tile"><div class="l">Chip</div><div class="v" id="pwT">--</div></div></div>
 <div id="pwNote" class="mut" style="margin-top:8px"></div></section>
 
+<section id="vibCard" hidden><div class="row sp"><h2>Vibration</h2><span id="vibAt" class="mut"></span></div>
+<div class="tiles"><div class="tile"><div class="l">Total</div><div class="v" id="vibRms">--</div><div class="s">all frequencies</div></div>
+<div class="tile"><div class="l">1x crank</div><div class="v" id="vibX1">--</div><div class="s">prop balance</div></div>
+<div class="tile"><div class="l">2x crank</div><div class="v" id="vibX2">--</div><div class="s">firing</div></div></div>
+<div class="mut" style="margin-top:10px">Total, last 60 s</div>
+<canvas id="vibTrend" style="width:100%;height:70px;display:block;margin-top:4px;background:var(--bg);border-radius:8px"></canvas>
+<div id="vibNote" class="mut" style="margin-top:8px"></div></section>
+
 <section><div class="row sp"><h2>Log</h2><div class="row"><button id="pause">Pause</button><button id="clr">Clear view</button><button id="dl">Download</button></div></div>
 <pre id="log"></pre></section>
 
@@ -73,6 +82,27 @@ const F=[
  {k:'d',name:'Start delay',opts:r(0,8).map(v=>[v,''+v])},
  {k:'t',name:'Tach ppr',opts:r(1,2).map(v=>[v,''+v])}];
 function r(a,b){const o=[];for(let v=a;v<=b;v++)o.push(v);return o}
+let vibHist=[],vibN=-1;   // vibration trend: {t (ms), rms, lost} per 1 s window, last 60 s
+function vibTrend(){const c=$('vibTrend'),d=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(!w)return;
+ c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.scale(d,d);g.clearRect(0,0,w,h);
+ const cs=getComputedStyle(document.documentElement),acc=cs.getPropertyValue('--acc').trim(),mut=cs.getPropertyValue('--mut').trim();
+ const now=Date.now(),t0=now-60000;let top=0.01;for(const p of vibHist)top=Math.max(top,p.rms);top*=1.15;
+ g.font='11px system-ui,sans-serif';g.fillStyle=mut;g.textBaseline='top';g.fillText(top.toFixed(3)+' g',6,4);
+ g.textBaseline='bottom';g.fillText('60 s',6,h-3);g.textAlign='right';g.fillText('now',w-6,h-3);
+ const pw=w-36;   // plot width: the line ends left of the "now" label
+ g.strokeStyle=acc;g.lineWidth=1.5;g.beginPath();let prev=null;
+ for(const p of vibHist){const x=(p.t-t0)/60000*pw,y=h-18-(p.rms/top)*(h-32);
+  if(prev&&p.t-prev.t<2500)g.lineTo(x,y);else g.moveTo(x,y);prev=p}
+ g.stroke()}
+function vibPaint(v){$('vibCard').hidden=!v;if(!v)return;
+ $('vibAt').textContent=v.rpm>0?'at '+v.rpm+' rpm':'engine stopped';
+ $('vibRms').textContent=v.n?v.rms.toFixed(3)+' g':'--';
+ $('vibX1').textContent=v.o?v.x1.toFixed(3)+' g':'--';$('vibX2').textContent=v.o?v.x2.toFixed(3)+' g':'--';
+ const now=Date.now();if(v.n&&v.n!==vibN)vibHist.push({t:now,rms:v.rms,lost:v.lost});vibN=v.n;
+ vibHist=vibHist.filter(p=>p.t>now-60000);
+ const lost=vibHist.length?v.lost-vibHist[0].lost:0;
+ $('vibNote').textContent=(v.o?'':'1x and 2x need the engine above 300 rpm · ')+'g RMS per second, depends on the mounting: compare with earlier readings'+(lost>0?' · '+lost+(lost>1?' windows':' window')+' lost in the last minute':'');
+ vibTrend()}
 let st=null,edit=[{},{}],sel={},writing=false;
 function msg(id,t,c){const e=$(id);e.textContent=t||'';e.className='msg '+(c||'')}
 async function post(url,body){const r=await fetch(url,{method:'POST',body,headers:{'X-IGN-MC':'1'}});
@@ -123,6 +153,7 @@ async function poll(){try{const r=await fetch('/api/state');st=await r.json();co
  $('pwV').textContent=p?p.v.toFixed(2)+' V':'--';$('pwMin').textContent=p?'min '+p.vmin.toFixed(2):'';
  $('pwATile').hidden=!p||p.a===undefined;if(p&&p.a!==undefined)$('pwA').textContent=p.a.toFixed(2)+' A';
  $('pwT').textContent=p?p.t.toFixed(0)+' °C':'--';
+ vibPaint(st.vib);
  $('pwNote').textContent=!p?'':(p.usb===undefined?'':p.usb>4?'USB-C connected: the unit runs from USB, so the 5 V current reads about 0 · ':'USB-C not connected · ')+'min = lowest 5 V in the last 10 to 20 s';
  if(writing&&(c.w==='done'||c.w==='failed'||c.w==='idle')){writing=false;
   if(c.w==='done'){edit=[{},{}];msg('cfgMsg',c.msg,'ok')}else msg('cfgMsg',c.msg||'Write stopped','bad')}

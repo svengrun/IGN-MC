@@ -363,6 +363,12 @@ only change while the Config page is open on the unit.
   lowest value of the last 10 to 20 s), the current drawn from it and the
   temperature of the unit's power chip, updated live. With USB-C connected the
   unit runs from USB, so the current reads about 0. The CoreS3 shows no current.
+- **Vibration** (CoreS3 only, shown when its vibration sensor works): the
+  vibration of the last second in g RMS: the total, the part at crank speed
+  (1x: prop and crank balance) and at twice crank speed (2x: firing), with a
+  line of the total over the last 60 s. 1x and 2x need the engine above
+  300 rpm. The numbers depend on how the unit is mounted: compare them with
+  your own earlier readings, for example before and after balancing the prop.
 - **Log:** the live log. **Pause**, **Clear view** and **Download**.
 - **Wi-Fi client:** enter your network's name and password, then **Save** or
   **Save and switch to client**.
