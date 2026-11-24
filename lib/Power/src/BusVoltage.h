@@ -5,7 +5,7 @@
 // Aircraft bus voltage, read on the adapter PCBA's sense input (Core2 G35, CoreS3 G10:
 // the same M-Bus pin).
 // The bus goes through a ~0.4 V protection diode and a 100k / 15k divider:
-// V_bus = V_pin * 115 / 15 + 0.4 V (Core2; the CoreS3 uses constants fitted to a meter). 0 V = no aircraft power. No UI code in here.
+// nominally V_bus = V_pin * 115 / 15 + 0.4 V; both boards use constants fitted to a meter. 0 V = no aircraft power. No UI code in here.
 
 #include <stdint.h>
 

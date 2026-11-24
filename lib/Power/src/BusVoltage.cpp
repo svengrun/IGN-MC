@@ -7,13 +7,16 @@
 namespace {
 constexpr int   SAMPLES       = 8;
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
+// Nominal: 100k over 15k = 115 / 15, plus ~0.4 V for the diode.
 // CoreS3: fitted to a meter at 11.0 / 12.5 / 14.0 V (2026-11-24, one unit, within 4 mV);
 // the nominal values below read 0.13..0.21 V high there.
 constexpr float DIVIDER       = 7.4875f;
 constexpr float DIODE_VOLTS   = 0.513f;
 #else
-constexpr float DIVIDER       = 115.0f / 15.0f;   // 100k over 15k
-constexpr float DIODE_VOLTS   = 0.4f;
+// Core2: fitted to a meter at 11.0 / 12.5 / 14.0 V (2026-11-24, one unit, within 5 mV); the
+// nominal 115 / 15 + 0.4 V read 0.42 V high there at every voltage.
+constexpr float DIVIDER       = 7.6301f;
+constexpr float DIODE_VOLTS   = 0.034f;
 #endif
 constexpr float MIN_PIN_VOLTS = 0.05f;            // below this: no input, don't add the diode drop
 }  // namespace
