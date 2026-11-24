@@ -29,6 +29,7 @@ table{width:100%;border-collapse:collapse;table-layout:fixed}td{padding:6px 4px;
 tr:first-child td{border-top:0;color:var(--mut);font-size:13px}td select{width:100%}
 select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .bar{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin-top:8px}.bar div{height:100%;width:0;background:var(--acc)}
+.chip{font-size:13px;padding:4px 10px;min-height:0;border-radius:8px;color:var(--mut)}.chip.on{background:var(--acc);border-color:var(--acc);color:var(--card)}.chip span{opacity:.75;margin-left:5px}
 #log{height:320px;overflow:auto;background:var(--bg);border-radius:8px;padding:6px 8px;margin:0;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all}
 .tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}.tile[hidden]{display:none}
 .tile{background:var(--bg);border-radius:8px;padding:8px 10px}.tile .l{font-size:12px;color:var(--mut)}
@@ -67,6 +68,8 @@ select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{
 <div id="vibNote" class="mut" style="margin-top:8px"></div></section>
 
 <section><div class="row sp"><h2>Log</h2><div class="row"><button id="pause">Pause</button><button id="clr">Clear view</button><button id="dl">Download</button></div></div>
+<div id="logChips" class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
+<div class="row" style="gap:8px;margin-bottom:8px"><input id="logQ" type="search" placeholder="Search, e.g. /I1 or Alarm" style="flex:1;min-width:0"><span id="logCnt" class="mut" style="white-space:nowrap"></span></div>
 <pre id="log"></pre></section>
 
 <section><h2>Wi-Fi client</h2>
@@ -180,15 +183,40 @@ $('inst').onclick=()=>{const f=$('file').files[0];if(!f){msg('fwMsg','Choose a .
  x.onerror=()=>{upBusy=false;msg('fwMsg','Upload stopped: the device refused it or the connection was lost','bad');$('inst').disabled=false};
  const d=new FormData();d.append('fw',f,f.name);$('inst').disabled=true;upBusy=true;msg('fwMsg','Uploading '+f.name,'warn');x.send(d)};
 
-let next=0,paused=false,all='';const log=$('log');
+// Log: "all" is what Download saves (everything); "view" holds the lines since Clear view,
+// shown through the filter (line-type chips + search). Lines that don't match are kept,
+// so changing the filter shows them again.
+let next=0,paused=false,all='',view=[],logCount={};const log=$('log');
+const LOG_GROUPS=[['Left serial',['LS','LR']],['Right serial',['RS','RR']],['Tach / TDA',['TD']],['Power',['PW']],
+ ['Vibration',['VB']],['Firmware',['FW']],['System',[]]];   // System: SYS and anything else
+const logGroup=l=>{const t=l.slice(0,l.indexOf(':'));for(const g of LOG_GROUPS)if(g[1].includes(t))return g[0];return 'System'};
+let logOff=new Set();try{logOff=new Set(JSON.parse(localStorage.getItem('logOff')||'[]'))}catch(e){}
+const logShown=l=>{if(logOff.has(logGroup(l)))return false;const q=$('logQ').value.toLowerCase();return !q||l.toLowerCase().includes(q)};
+const logChip={};   // built once (rebuilding them on every poll could swallow a tap)
+{const c=$('logChips'),a=document.createElement('button');a.className='chip';a.textContent='All';
+ a.onclick=()=>{logOff.clear();logFilter()};c.appendChild(a);
+ for(const [g] of LOG_GROUPS){const b=document.createElement('button'),k=document.createElement('span');
+  b.className='chip';b.textContent=g;b.appendChild(k);logChip[g]=[b,k];
+  b.onclick=()=>{logOff.has(g)?logOff.delete(g):logOff.add(g);logFilter()};c.appendChild(b)}}
+function logChips(){for(const [g] of LOG_GROUPS){const [b,k]=logChip[g];b.classList.toggle('on',!logOff.has(g));k.textContent=logCount[g]||0}}
+function logCnt(){let n=0;for(const l of view)if(logShown(l))n++;$('logCnt').textContent=n+' of '+view.length+' lines'}
+function logFilter(){try{localStorage.setItem('logOff',JSON.stringify([...logOff]))}catch(e){}
+ log.textContent=view.filter(logShown).join('');log.scrollTop=log.scrollHeight;logChips();logCnt()}
+function logAdd(add){const ls=add.split(/(?<=\n)/).filter(l=>l.trim());if(!ls.length)return;
+ for(const l of ls){view.push(l);const g=logGroup(l);logCount[g]=(logCount[g]||0)+1}
+ if(view.length>20000){view=view.slice(-15000);logCount={};for(const l of view){const g=logGroup(l);logCount[g]=(logCount[g]||0)+1}
+  log.textContent=view.filter(logShown).join('')}
+ else{const atEnd=log.scrollTop+log.clientHeight>=log.scrollHeight-20,sh=ls.filter(logShown).join('');
+  if(sh){log.textContent+=sh;if(atEnd)log.scrollTop=log.scrollHeight}}
+ logChips();logCnt()}
 async function logPoll(){if(!paused){try{const r=await fetch('/api/log?from='+next);const t=await r.text();
  const n=r.headers.get('X-Next');if(n!==null)next=+n;if(t){const add=t.replace(/\r/g,'');all+=add;if(all.length>2e6)all=all.slice(-1.5e6);
-  const atEnd=log.scrollTop+log.clientHeight>=log.scrollHeight-20;log.textContent+=add;
-  if(log.textContent.length>4e5)log.textContent=log.textContent.slice(-3e5);if(atEnd)log.scrollTop=log.scrollHeight}}catch(e){}}
+  logAdd(add)}}catch(e){}}
  setTimeout(logPoll,500)}
-logPoll();
+logChips();logCnt();logPoll();
+$('logQ').oninput=logFilter;
 $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume':'Pause'};
-$('clr').onclick=()=>{log.textContent=''};
+$('clr').onclick=()=>{view=[];logCount={};log.textContent='';logChips();logCnt()};
 $('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([all],{type:'text/plain'}));a.download='ign-mc-log.txt';a.click()};
 
 async function wifi(cli){const p=new URLSearchParams({ssid:$('ssid').value,pass:$('wpass').value});if(cli)p.append('client','1');

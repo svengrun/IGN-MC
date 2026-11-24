@@ -369,7 +369,14 @@ only change while the Config page is open on the unit.
   line of the total over the last 60 s. 1x and 2x need the engine above
   300 rpm. The numbers depend on how the unit is mounted: compare them with
   your own earlier readings, for example before and after balancing the prop.
-- **Log:** the live log. **Pause**, **Clear view** and **Download**.
+- **Log:** the live log. **Pause**, **Clear view** and **Download**. The buttons
+  below them pick which lines are shown: Left serial, Right serial, Tach / TDA,
+  Power, Vibration, Firmware and System, each with its number of lines. Tap one to
+  hide or show it; **All** shows everything again. The search field shows only
+  lines that contain the text (for example `/I1` or `Alarm`), and the count next
+  to it says how many lines are shown. Hidden lines are kept, so changing the
+  filter shows them again. **Download** always saves the full log. The browser
+  remembers which line types you hid.
 - **Wi-Fi client:** enter your network's name and password, then **Save** or
   **Save and switch to client**.
 
