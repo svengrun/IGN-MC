@@ -235,6 +235,9 @@ void WebUi::handleUpload() {
       _upDone = 0;
       _upPct = -1;
       _upSize = strtoul(_server.header("X-Size").c_str(), nullptr, 10);
+      // Without X-Size (curl and other clients) the progress follows Content-Length, which
+      // includes the multipart wrapping (a few hundred bytes): the bar ends just short of full.
+      _upTotal = _upSize ? _upSize : (size_t)max(0, _server.clientContentLength());
       _img.reset();
       if (!hostOk())      return refuseUpload("Wrong host name");
       if (!fromPage())    return refuseUpload("Missing X-IGN-MC header");
@@ -246,7 +249,7 @@ void WebUi::handleUpload() {
       _upOk = true;
       strcpy(_upMsg, "");
       _log.record("FW", "Web upload from %s started (%u KB), running %s", _upFrom,
-                  (unsigned)((_upSize + 512) / 1024), _version);
+                  (unsigned)((_upTotal + 512) / 1024), _version);
       if (_hooks.installBegin) _hooks.installBegin();
       break;
     }
@@ -267,8 +270,8 @@ void WebUi::handleUpload() {
       if (Update.write(up.buf, up.currentSize) != up.currentSize)
         return refuseUpload("Write to flash failed");
       _upDone += up.currentSize;
-      if (_upSize && _hooks.installProgress) {
-        const int pct = (int)(_upDone * 100 / _upSize);
+      if (_upTotal && _hooks.installProgress) {
+        const int pct = (int)(_upDone * 100 / _upTotal);
         if (pct != _upPct) { _upPct = pct; _hooks.installProgress(pct); }
       }
       break;
