@@ -475,6 +475,8 @@ Each log line starts with a type and the seconds since power-on:
 | `LS:` / `LR:` | Sent to / received from the left ignition |
 | `RS:` / `RR:` | Sent to / received from the right ignition |
 | `TD:` | Tach and TDA, once a second while the engine turns, e.g. `TD: 123.456 L1800 R1805 TDA +1.2 Ok G0/0` (+ = left leads; G = tach pulses dropped as glitches since power-on, left / right) |
+| `PW:` | Power, every 10 s: the unit's 5 V input as average (lowest..highest), the current (Core2 only), the USB-C voltage (Core2 only), the power chip's temperature and the aircraft bus, e.g. `PW: 10.006 5V 4.94 (4.93..4.95) chip 39.3 C bus 12.4 V` |
+| `VB:` | Vibration (CoreS3 only), g RMS: every second while the engine turns, every 10 s with it stopped, e.g. `VB: 123.456 rpm 1800 rms 0.123 1x 0.045 2x 0.067 g` (`1x -- 2x --` below 300 rpm; `lost N` = seconds dropped because the unit was busy) |
 | `FW:` | Firmware: the version running at each start, every update step (from the SD card or the web page, with the uploader's address), cancels, refusals, the first-start check and rollbacks |
 | `SYS:` | Unit messages, web log only (Wi-Fi events, startup) |
 

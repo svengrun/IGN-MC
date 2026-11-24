@@ -193,11 +193,13 @@ void onIgnitionPpr(void*, int side, uint8_t ppr) {
 
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
 // Vibration (CoreS3 only): the accelerometer's FIFO is read every loop; each full 1 s window is
-// analysed, and logged while a tach turns:
+// analysed, and logged every window while a tach turns, every VIB_IDLE_LOG_MS with the engine
+// stopped (that line is the latest window, not an average; rpm 0, "1x -- 2x --"):
 //   VB: 123.456 rpm 1800 rms 0.123 1x 0.045 2x 0.067 g   (g RMS; "1x --" below 300 rpm)
 // " lost N" = N FIFO overflows (a busy loop(), samples dropped) since the last line;
 // a window with a gap is dropped, so every logged window is 1 s without gaps.
 constexpr uint32_t VIB_READ_MS = 50;   // ~40 samples per read; the FIFO holds ~0.4 s
+constexpr uint32_t VIB_IDLE_LOG_MS = 10000;   // engine stopped: one VB line every 10 s
 
 float tachRpm() {
   const float l = tachLeft.rpm(), r = tachRight.rpm();
@@ -206,6 +208,8 @@ float tachRpm() {
 
 void logVibration() {
   static uint32_t lostSinceLine = 0;
+  static uint32_t lastIdleLine = 0;
+  static bool idleLogged = false;
   if (!accel.present()) return;
   static uint32_t lastRead = 0;   // every VIB_READ_MS, not every loop: polling the FIFO length
   if (millis() - lastRead < VIB_READ_MS) return;   // each pass cost ~650 ms/s on the CoreS3
@@ -223,7 +227,13 @@ void logVibration() {
       lastVibrationRpm = rpm;
       vibration.clear();
       vibWindows++;
-      if (rpm <= 0) { lostSinceLine = 0; continue; }   // gaps only count while it turns
+      if (rpm <= 0) {   // stopped: every VIB_IDLE_LOG_MS (the first stopped window at once)
+        if (idleLogged && millis() - lastIdleLine < VIB_IDLE_LOG_MS) continue;
+        idleLogged = true;
+        lastIdleLine = millis();
+      } else {
+        idleLogged = false;
+      }
       char orders[40] = "1x -- 2x --";
       if (lastVibration.orders)
         snprintf(orders, sizeof(orders), "1x %.3f 2x %.3f", lastVibration.x1, lastVibration.x2);
