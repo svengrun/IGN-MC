@@ -289,8 +289,8 @@ Shows the settings of both ignitions side by side, read from the ignitions:
 
 | Row | Meaning |
 |---|---|
-| Shift deg | ADV shift (advance shift) in degrees |
-| Max adv deg | Maximum advance in degrees |
+| ADV shift deg | ADV shift (advance shift) in degrees |
+| Max ADV | Max ADV (maximum advance) in degrees |
 | Max RPM | Overspeed limit: the ignition stops firing above it |
 | Prop angle | Propeller position in degrees, updated about once a second |
 
@@ -352,7 +352,7 @@ only change while the Config page is open on the unit.
 - **Status:** engine stopped or turning, the firmware version, and whether
   the unit shows its Config page.
 - **Settings:** the settings of both ignitions (ADV shift, max
-  advance, max rpm, start delay, tach pulses per revolution, LED mode and
+  ADV, max rpm, start delay, tach pulses per revolution, LED mode and
   ignition firmware). Edit a value, then **Write changes**. **Copy left to
   right** copies all left values to the right. **Undo edits** goes back to the
   values read. Edited fields are outlined until they have been written and
@@ -377,7 +377,7 @@ only change while the Config page is open on the unit.
 
 - **ADV shift:** moves the entire firing table (above low idle) up or
   down in steps of 1.4°.
-- **Max advance:** caps the advance. The ignition never fires earlier than
+- **Max ADV:** caps the advance. The ignition never fires earlier than
   this, whatever its stored firing table asks for.
 - **Max RPM:** an overspeed safety defence. If the engine suddenly unloads
   (for example, the prop comes off), it can overspeed to the point of
@@ -399,7 +399,7 @@ only change while the Config page is open on the unit.
    read back correctly is sent again, up to three times.
 3. Only when all values of a side match are they stored permanently in the
    ignition (command `/W`). If one doesn't match, nothing is stored for that
-   side and the page says which value failed, for example "Left max adv not
+   side and the page says which value failed, for example "Left max ADV not
    confirmed: nothing stored".
 4. The store counts only once the ignition answers it (it echoes every
    command). Without that answer `/W` is sent again, up to three times, and
@@ -503,7 +503,7 @@ FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
 | TDA left/right rpm differ | The two tachs read more than 10 % apart, so no comparison | Check both tach wires. If it stays, one ignition may be missing pulses. |
 | TDA tach ppr L2 R1 differ | The ignitions are set to different tach pulses per revolution | Set both to the same tach PPR on the web page (engine stopped). |
 | Write failed (Config title) | A settings write from the web page didn't finish | See the message on the web page (below). The settings are read again at once; check them before writing again. |
-| Left max adv not confirmed: nothing stored | A value didn't read back correctly after three tries, so that side wasn't stored. "Right not stored" means the left side was already stored. | Check the wiring and write again. Values sent before the failure may stay in the ignition's memory (not stored) until power-off. |
+| Left max ADV not confirmed: nothing stored | A value didn't read back correctly after three tries, so that side wasn't stored. "Right not stored" means the left side was already stored. | Check the wiring and write again. Values sent before the failure may stay in the ignition's memory (not stored) until power-off. |
 | Left /W not confirmed: may not be stored | The ignition didn't answer the store command (`/W`) after three tries | Check the wiring and write again. Until stored, the values sent are only in the ignition's memory until power-off. |
 | Stored, but not read back: Config page left | The settings were stored, but the Config page was left before the final read-back | Open the Config page and check the values. |
 | Read-back differs: left ppr | After the write, a value read back differs from the one written | Check the value and write again. |

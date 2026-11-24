@@ -18,7 +18,7 @@ constexpr ConfigPoller::Field SWEEP[] = {
   ConfigPoller::SHIFT, ConfigPoller::MAX_ADV, ConfigPoller::MAX_RPM, ConfigPoller::DELAY,
   ConfigPoller::PPR, ConfigPoller::FW, ConfigPoller::LED,
 };
-constexpr const char* NAME[ConfigPoller::SETTINGS] = {"shift", "max adv", "max RPM", "start delay", "ppr"};
+constexpr const char* NAME[ConfigPoller::SETTINGS] = {"ADV shift", "max ADV", "max RPM", "start delay", "ppr"};
 const char* NAME_OF(int f) { return f == ConfigPoller::LED ? "LED mode" : NAME[f]; }
 constexpr uint32_t VERIFY_DELAY_MS = 500;    // after the last /W, before reading back
 constexpr int SWEEP_LEN = sizeof(SWEEP) / sizeof(SWEEP[0]) * 2;
@@ -95,8 +95,8 @@ bool ConfigPoller::writable(int side) const {
 }
 
 bool ConfigPoller::valid(const Settings& s, const char** why) {
-  if (s.shift < SHIFT_MIN || s.shift > SHIFT_MAX)   { *why = "Shift out of range"; return false; }
-  if (s.maxAdv < ADV_MIN || s.maxAdv > ADV_MAX)     { *why = "Max advance out of range"; return false; }
+  if (s.shift < SHIFT_MIN || s.shift > SHIFT_MAX)   { *why = "ADV shift out of range"; return false; }
+  if (s.maxAdv < ADV_MIN || s.maxAdv > ADV_MAX)     { *why = "Max ADV out of range"; return false; }
   if (s.maxRpm > RPM_MAX)                           { *why = "Max RPM out of range"; return false; }
   if (s.delay > DELAY_MAX)                          { *why = "Start delay out of range"; return false; }
   if (s.ppr < PPR_MIN || s.ppr > PPR_MAX)           { *why = "Tach ppr out of range"; return false; }
@@ -327,7 +327,7 @@ void ConfigPoller::readReplies(int side) {
   }
 }
 
-// Sweep (L shift, R shift, L max adv, ..., L fw, R fw), then prop angle
+// Sweep (L ADV shift, R ADV shift, L max ADV, ..., L fw, R fw), then prop angle
 // alternating sides; the sweep repeats every REFRESH_MS.
 void ConfigPoller::sendNext() {
   int side;

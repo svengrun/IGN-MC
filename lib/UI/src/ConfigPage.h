@@ -27,7 +27,7 @@ public:
   bool available() const override { return !_lock.locked(); }
 
 private:
-  static constexpr int ROWS = 4;   // shift, max advance, max rpm, prop angle
+  static constexpr int ROWS = 4;   // ADV shift, max ADV, max rpm, prop angle
 
   struct Cell {                    // what is on screen, to redraw only on change
     char text[12] = {};

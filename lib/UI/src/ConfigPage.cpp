@@ -15,7 +15,7 @@ constexpr float    PROP_LIMIT_DEG  = 2.0f;
 using F = ConfigPoller::Field;
 constexpr F FIELD[] = {ConfigPoller::SHIFT, ConfigPoller::MAX_ADV, ConfigPoller::MAX_RPM, ConfigPoller::PROP};
 enum Row { SHIFT, MAX_ADV, MAX_RPM, PROP };
-constexpr const char* LABEL[] = {"Shift deg", "Max adv deg", "Max RPM", "Prop angle"};
+constexpr const char* LABEL[] = {"ADV shift deg", "Max ADV", "Max RPM", "Prop angle"};
 
 constexpr int LABEL_X = 4;
 constexpr int COL_X[2] = {164, 266};      // value column centres

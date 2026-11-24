@@ -61,7 +61,7 @@ ending. It comes after the reply delay (`delay`, default 10 ms).
 
 | Request | Reply |
 |---|---|
-| `c` | shift, one's complement for negatives (−1 = `FE`, −3 = `FC`), or `craw` if set |
+| `c` | ADV shift, one's complement for negatives (−1 = `FE`, −3 = `FC`), or `craw` if set |
 | `d` `l` `m` `n` `p` `t` `u` | the field of the same name |
 | `e` | temperature |
 | `w` | P-Mag volts, raw |
@@ -117,8 +117,8 @@ raw = (V − 0.5) × 10.
 | `frame` | stream frame length, bytes | 3..9 | 9 |
 | `rate` | stream frames per second | 1..20 | 5 |
 | `stream` | stream on (1) / off (0), as `/I1` / `/I0` | 0..1 | 0 |
-| `n` | max advance, steps | 14..35 | 20 |
-| `c` | shift, steps | −9..9 | 0 |
+| `n` | max ADV, steps | 14..35 | 20 |
+| `c` | ADV shift, steps | −9..9 | 0 |
 | `craw` | raw byte for the `c` reply, −1 = off (to test odd encodings) | −1..255 | −1 |
 | `m` | max rpm, × 256 | 0..16 | 12 |
 | `p` | prop angle, × 1.406° | 0..255 | 64 |
@@ -156,7 +156,7 @@ then answer only after the next `/*`, echoing just `/`.
 
 This tests the Config page's `/*` retry for a silent side.
 
-**Odd shift bytes (`craw`):** sends any raw byte as the `c` reply, for example `craw=0xFF`
+**Odd ADV shift bytes (`craw`):** sends any raw byte as the `c` reply, for example `craw=0xFF`
 (read as 0) or `craw=0xF6` (−9). `/C` with a value switches it off.
 
 **Other faults:**

@@ -77,7 +77,7 @@ select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{
 const $=id=>document.getElementById(id);
 const F=[
  {k:'c',name:'ADV shift',opts:r(-9,9).map(v=>[v,(v*1.4).toFixed(1)+'°'])},
- {k:'n',name:'Max advance',opts:r(14,35).map(v=>[v,(v*1.4).toFixed(1)+'°'])},
+ {k:'n',name:'Max ADV',opts:r(14,35).map(v=>[v,(v*1.4).toFixed(1)+'°'])},
  {k:'m',name:'Max RPM',opts:r(0,16).map(v=>[v,v*256+' rpm'])},
  {k:'d',name:'Start delay',opts:r(0,8).map(v=>[v,''+v])},
  {k:'t',name:'Tach ppr',opts:r(1,2).map(v=>[v,''+v])}];
