@@ -21,6 +21,7 @@ public:
   bool  begin();                     // after M5.begin(); false if no sensor answers
   bool  present() const { return _present; }
   bool  read(float* lux);            // latest reading; false on an I2C error
+  bool  newLight();                  // a light reading not read yet (status bit 2)
   bool  readProximity(uint16_t* counts);   // latest reading; false on an I2C error
   static constexpr float MAX_LUX = 16000.0f;   // saturated (bright sun) reads as this
 

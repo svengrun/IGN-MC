@@ -28,6 +28,12 @@ constexpr Layout1 MODES = {98, 122, 140, {0, 126, 320, 40}, {30, 172, 80, 44}, {
 // Auto: narrower -/+ with the hand hold checkbox between them.
 constexpr Layout1 AUTO  = {98, 122, 140, {0, 126, 320, 40}, {20, 172, 56, 44}, {244, 172, 56, 44},
                            {0, 84, 320, 82}};
+// Touch areas of -/+ : larger than drawn (touches land low; + reaches the right edge),
+// split at the hold checkbox in Auto.
+constexpr Rect HIT_MINUS      = {0, 160, 120, Layout::CONTENT_H - 160};
+constexpr Rect HIT_PLUS       = {200, 160, 120, Layout::CONTENT_H - 160};
+constexpr Rect HIT_MINUS_AUTO = {0, 160, 80, Layout::CONTENT_H - 160};
+constexpr Rect HIT_PLUS_AUTO  = {240, 160, 80, Layout::CONTENT_H - 160};
 constexpr int  HOLD_BOX_X = 88, HOLD_BOX_Y = 183;
 constexpr Rect HIT_HOLD   = {80, 166, 160, 60};   // box and text, reaching down to the dots
 constexpr Rect BTN_MANUAL = { 30, 40, 125, 36};
@@ -152,7 +158,9 @@ void BrightnessPage::setFromX(int x) {
     return;
   }
   const int minP = BrightnessControl::MIN_PCT, maxP = BrightnessControl::MAX_PCT;
-  int pct = minP + (x - TRACK_X) * (maxP - minP) / TRACK_W;
+  // Rounded, so the knob's own x (knobX) gives back the same percent: a touch on the knob
+  // without moving doesn't change it.
+  int pct = minP + ((x - TRACK_X) * (maxP - minP) + TRACK_W / 2) / TRACK_W;
   if (_b.set(pct)) drawSlider();
 }
 
@@ -187,8 +195,10 @@ void BrightnessPage::onTap(int x, int y) {
   }
   const bool a = _b.autoMode();
   bool changed = false;
-  if (layout().minus.contains(x, y))     changed = a ? _b.adjustOffset(-STEP) : _b.adjust(-STEP);
-  else if (layout().plus.contains(x, y)) changed = a ? _b.adjustOffset(+STEP) : _b.adjust(+STEP);
+  const Rect& hitMinus = a ? HIT_MINUS_AUTO : HIT_MINUS;
+  const Rect& hitPlus  = a ? HIT_PLUS_AUTO  : HIT_PLUS;
+  if (hitMinus.contains(x, y))     changed = a ? _b.adjustOffset(-STEP) : _b.adjust(-STEP);
+  else if (hitPlus.contains(x, y)) changed = a ? _b.adjustOffset(+STEP) : _b.adjust(+STEP);
   else return;
   if (!changed) { Feedback::refuse(); return; }   // already at the limit
   Feedback::click();

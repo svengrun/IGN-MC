@@ -257,8 +257,13 @@ void WebUi::handleUpload() {
       if (!_upOk) return;
       if (_upDone == 0 && (up.currentSize == 0 || up.buf[0] != 0xE9))
         return refuseUpload("Not an ESP32 firmware image");
-      if (_upDone == 0) {   // built for another chip: the bootloader would refuse it
-        const int chip = FwImage::chipId(up.buf, up.currentSize);
+      if (_upDone < sizeof(_upHead)) {   // built for another chip: the bootloader would refuse it
+        // The chip id is in header bytes 12..13: collect the first 16 bytes, whatever the
+        // chunk sizes, and check once they are all here.
+        const size_t k = min(up.currentSize, sizeof(_upHead) - _upDone);
+        memcpy(_upHead + _upDone, up.buf, k);
+        const int chip = _upDone + k < sizeof(_upHead) ? CONFIG_IDF_FIRMWARE_CHIP_ID
+                                                       : FwImage::chipId(_upHead, sizeof(_upHead));
         if (chip != CONFIG_IDF_FIRMWARE_CHIP_ID) {
           char why[64];
           snprintf(why, sizeof(why), "Firmware for another board (%s, this one is %s)",

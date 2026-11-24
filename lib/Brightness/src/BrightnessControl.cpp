@@ -6,6 +6,7 @@
 namespace {
 constexpr uint32_t READ_MS = 500;   // the sensor's light repeat rate
 constexpr uint32_t PROX_MS = 50;    // the sensor's proximity repeat rate
+constexpr uint32_t FIRST_READ_MS = 250;   // at begin(): wait this long for the first light reading
 }  // namespace
 
 BrightnessControl::BrightnessControl(const char* nvsNamespace) : _ns(nvsNamespace) {}
@@ -18,12 +19,22 @@ void BrightnessControl::begin() {
   _calc.setHoldEnabled(!_started || _prefs.getUChar("hold", 1));
   if (_sensor) _sensor->begin();
   _auto = hasSensor() && _started && _prefs.getUChar("auto", 0);
+  // Auto: start from the sensor's first real reading. Right after begin() its data registers
+  // still hold 0 (first integration takes ~110 ms), which would start the screen at 5 % and
+  // let the smoothing climb from there. Without a reading in time, the manual level until
+  // update() takes one (the first reading is taken as it is, not smoothed).
+  bool got = false;
   if (_auto) {
-    float lux;
-    if (_sensor->read(&lux)) _calc.light(millis(), lux, _pct);   // may still be 0: smoothing catches up
+    for (const uint32_t t0 = millis(); millis() - t0 < FIRST_READ_MS; delay(10)) {
+      float lux;
+      if (_sensor->newLight()) {
+        if (_sensor->read(&lux)) { _calc.light(millis(), lux, _pct); got = true; }
+        break;
+      }
+    }
     _lastRead = millis();
   }
-  apply(_auto ? _calc.target() : _manual);
+  apply(got ? _calc.target() : _manual);
 }
 
 void BrightnessControl::update() {

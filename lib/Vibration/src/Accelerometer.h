@@ -10,7 +10,8 @@
 // and streams it into the BMI270's 2 KB FIFO (headerless, accel only, 6 bytes per
 // sample: about 0.4 s), read in bursts from loop(). If loop() is away longer, the FIFO
 // is flushed and read() reports the gap. The real rate is measured in begin().
-// Written before a CoreS3 was available: untested on the device. No UI code in here.
+// Tested on the CoreS3 (2026-11-24): ~780 samples/s, axes +Z out of the screen, +Y up, +X right.
+// No UI code in here.
 
 #include <stdint.h>
 

@@ -12,7 +12,8 @@
 FILE is a .m5fw (same as firmware.bin) from the firmware/ folder. Without FILE, the
 .m5fw next to this script is used if there is exactly one (as in the release zip).
 The board comes from the image header (chip ESP32 = Core2, ESP32-S3 = CoreS3,
-built with `pio run -e m5stack-cores3`); a port of the other kind isn't flashed.
+built with `pio run -e m5stack-cores3`); a port of the other kind, or one
+that is neither (an RS-232 adapter), isn't flashed (--any-port overrides the latter).
 Writes, like PlatformIO: bootloader (0x1000 Core2, 0x0 CoreS3), partition table 0x8000,
 OTA selector 0xe000 (boot_app0, so the board boots this app even after an SD / web
 update put it on the other slot) and the app at 0x10000. The boot files are in boot/
@@ -168,7 +169,7 @@ def esptool_cmd():
 
 
 def query_version(port, timeout=20.0):
-    """Open the port (restarts a Core2, not a CoreS3), ask "version" until it answers.
+    """Open the port (on macOS this restarts either board), ask "version" until it answers.
 
     Returns (version, how): how = "query" for the firmware's answer, "boot" for
     the "Firmware ..." line older builds print when USB logging is on.
@@ -227,11 +228,15 @@ def flash(port, image, baud, board):
     return subprocess.call(cmd) == 0   # esptool prints its own progress
 
 
-def flash_one(port, image, want, baud, board):
+def flash_one(port, image, want, baud, board, any_port=False):
     print("\n=== %s" % port)
     other = port_board(port)
     if other is not None and other is not board:
         print("FAILED: %s is a %s, the firmware is for the %s" % (port, other["name"], board["name"]))
+        return False
+    if other is None and not any_port:   # e.g. an RS-232 adapter wired to an ignition
+        print("FAILED: %s isn't a Core2 or CoreS3 USB port (nothing sent; --any-port to flash it anyway)"
+              % port)
         return False
     running, how = query_version(port, timeout=8.0)
     print("Running now: %s" % (running if running else "unknown (%s)" % how))
@@ -262,6 +267,8 @@ def main():
     ap = argparse.ArgumentParser(description="Flash IGN-MC firmware to M5Stack Core2s / CoreS3s over USB.")
     ap.add_argument("firmware", nargs="?", help=".m5fw or .bin app image")
     ap.add_argument("--port", help="serial port (default: the only board of the image's kind attached)")
+    ap.add_argument("--any-port", action="store_true",
+                    help="with --port: flash it even if its USB id isn't a known Core2 / CoreS3 one")
     ap.add_argument("--all", action="store_true", help="flash every attached board of the image's kind")
     ap.add_argument("--list", action="store_true", help="list attached Core2s / CoreS3s and their versions")
     ap.add_argument("--baud", type=int, default=460800, help="flash speed (default 460800, "
@@ -316,7 +323,7 @@ def main():
         else:
             sys.exit("Nothing flashed")
 
-    results = [(p, flash_one(p, image, want, a.baud, board)) for p in targets]
+    results = [(p, flash_one(p, image, want, a.baud, board, a.any_port)) for p in targets]
     print("\nSummary")
     for p, ok in results:
         print("  %-36s %s" % (p, "OK" if ok else "FAILED"))

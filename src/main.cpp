@@ -192,7 +192,7 @@ void onIgnitionPpr(void*, int side, uint8_t ppr) {
 }
 
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
-// Vibration (CoreS3 only): the accelerometer's FIFO is read every loop; each full 1 s window is
+// Vibration (CoreS3 only): the accelerometer's FIFO is read every VIB_READ_MS; each full 1 s window is
 // analysed, and logged every window while a tach turns, every VIB_IDLE_LOG_MS with the engine
 // stopped (that line is the latest window, not an average; rpm 0, "1x -- 2x --"):
 //   VB: 123.456 rpm 1800 rms 0.123 1x 0.045 2x 0.067 g   (g RMS; "1x --" below 300 rpm)

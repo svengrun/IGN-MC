@@ -90,6 +90,7 @@ private:
   bool     _upRequest = false;         // the current request has a file part
   bool     _upRefused = false;         // refused and answered in handleUpload()
   size_t   _upSize = 0, _upDone = 0;
+  uint8_t  _upHead[16] = {};            // first bytes of the upload: the image header's chip id
   size_t   _upTotal = 0;   // for the progress bar: X-Size, else the request's Content-Length
   int      _upPct = -1;
   FwImage  _img;                       // version tag found in the upload

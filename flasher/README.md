@@ -25,7 +25,9 @@ Without a file name the script flashes the one `.m5fw` next to it.
 
 - One unit attached: it is flashed. Several: you pick one, or `a` for all.
 - `--port /dev/cu.usbserial-...` (Core2) or `--port /dev/cu.usbmodem...` (CoreS3)
-  flashes that port, `--all` flashes every unit of the image's board.
+  flashes that port, `--all` flashes every unit of the image's board. A port that
+  isn't a Core2 or CoreS3 USB port (an RS-232 adapter) is refused; `--any-port`
+  flashes it anyway.
 - `--list` shows the attached units, their board and the firmware they run.
 - `--baud 115200` if 460800 (the default) gives errors; the script also
   retries at 115200 by itself.

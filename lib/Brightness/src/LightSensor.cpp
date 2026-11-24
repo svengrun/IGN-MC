@@ -55,6 +55,10 @@ bool LightSensor::begin() {
   return true;
 }
 
+bool LightSensor::newLight() {
+  return _present && (M5.In_I2C.readRegister8(ADDR, ALS_STATUS, FREQ) & 0x04);
+}
+
 bool LightSensor::readProximity(uint16_t* counts) {
   if (!_present) return false;
   uint8_t d[2];
