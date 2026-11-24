@@ -3,6 +3,7 @@
 
 #include "LightSensor.h"
 #include <M5Unified.h>
+#include <math.h>
 
 namespace {
 constexpr uint8_t  ADDR       = 0x23;
@@ -17,10 +18,24 @@ constexpr uint8_t  ALS_MEAS   = 0x85;   // integration time / repeat rate
 constexpr uint8_t  PART_ID    = 0x86;   // 0x92 (part 9, revision 2)
 constexpr uint8_t  MANUFAC_ID = 0x87;   // 0x05
 constexpr uint8_t  ALS_DATA   = 0x88;   // CH1 low, CH1 high, CH0 low, CH0 high: read as one block
-constexpr uint8_t  GAIN_4X    = 0x02 << 2;
+constexpr uint8_t  ALS_STATUS = 0x8C;   // bits 6..4 = gain of the data in ALS_DATA
 constexpr uint8_t  MEAS_100MS_500MS = 0x03;   // 100 ms integration, every 500 ms
-constexpr float    GAIN       = 4.0f;
 constexpr float    INT_FACTOR = 1.0f;   // integration time / 100 ms
+// Lux from ch0 (visible + IR) alone, fitted to a light meter (see .h): lux = A x c^P, c = ch0
+// counts at 4x. The datasheet formula subtracts IR (ch1), and behind the CoreS3's dark window
+// (which passes IR better) that left almost nothing in dim light: 0.4 lux for 2.2.
+constexpr float    CURVE_A    = 2.9f;
+constexpr float    CURVE_P    = 0.80f;
+// Gains and their ALS_CONTR / status codes (4 and 5 are reserved).
+constexpr uint8_t  GAIN_CODE[] = {0, 1, 2, 3, 6, 7};
+constexpr float    GAIN_X[]    = {1, 2, 4, 8, 48, 96};
+constexpr int      GAINS = sizeof(GAIN_CODE);
+constexpr float    COUNT_HIGH = 40000;   // above: one gain step down (16-bit counts)
+constexpr float    COUNT_LOW  = 300;     // below: one step up, if the next gain stays below HIGH
+float gainOfCode(uint8_t code) {
+  for (int i = 0; i < GAINS; i++) if (GAIN_CODE[i] == code) return GAIN_X[i];
+  return 0;
+}
 }  // namespace
 
 bool LightSensor::begin() {
@@ -28,7 +43,8 @@ bool LightSensor::begin() {
   if ((M5.In_I2C.readRegister8(ADDR, PART_ID, FREQ) >> 4) != 0x09) return false;
   if (M5.In_I2C.readRegister8(ADDR, MANUFAC_ID, FREQ) != 0x05) return false;
   if (!M5.In_I2C.writeRegister8(ADDR, ALS_MEAS, MEAS_100MS_500MS, FREQ)) return false;
-  if (!M5.In_I2C.writeRegister8(ADDR, ALS_CONTR, GAIN_4X | 0x01, FREQ)) return false;
+  _gainIdx = 2;
+  if (!M5.In_I2C.writeRegister8(ADDR, ALS_CONTR, GAIN_CODE[_gainIdx] << 2 | 0x01, FREQ)) return false;
   // Proximity: 60 kHz, 100 % duty, 50 mA (0x7B; the default 100 mA isn't needed for a hand),
   // 4 pulses, every 50 ms. A failure here leaves light working, proximity reads fail.
   M5.In_I2C.writeRegister8(ADDR, PS_LED, 0x7B, FREQ);
@@ -49,18 +65,29 @@ bool LightSensor::readProximity(uint16_t* counts) {
 
 bool LightSensor::read(float* lux) {
   if (!_present) return false;
-  uint8_t d[4];
+  uint8_t d[5];   // CH1 low/high, CH0 low/high (0x88..0x8B), then ALS_STATUS (0x8C)
   if (!M5.In_I2C.readRegister(ADDR, ALS_DATA, d, sizeof(d), FREQ)) return false;
+  static_assert(ALS_STATUS == ALS_DATA + 4, "one block read");
   const float ch1 = d[0] | d[1] << 8, ch0 = d[2] | d[3] << 8;
-  if (ch0 >= 65535 || ch1 >= 65535) { *lux = MAX_LUX; return true; }   // saturated
-  if (ch0 + ch1 <= 0) { *lux = 0; return true; }
-  const float ratio = ch1 / (ch0 + ch1);
-  float v;
-  if (ratio < 0.45f)      v = 1.7743f * ch0 + 1.1059f * ch1;
-  else if (ratio < 0.64f) v = 4.2785f * ch0 - 1.9548f * ch1;
-  else if (ratio < 0.85f) v = 0.5926f * ch0 + 0.1185f * ch1;
-  else                    v = 0;
-  v /= GAIN * INT_FACTOR;
-  *lux = v < 0 ? 0 : v > MAX_LUX ? MAX_LUX : v;
+  const float gain = gainOfCode(d[4] >> 4 & 0x07);
+  if (gain <= 0) return false;
+  // Next gain: one step, from counts taken with the gain set now (read() may see the same
+  // reading twice, or one from before the last change: no step then, or it would overshoot).
+  const float top = ch0 > ch1 ? ch0 : ch1;
+  int next = _gainIdx;
+  if (gain != GAIN_X[_gainIdx]) {}
+  else if (top > COUNT_HIGH && _gainIdx > 0) next = _gainIdx - 1;
+  else if (top < COUNT_LOW && _gainIdx < GAINS - 1 &&
+           top * GAIN_X[_gainIdx + 1] / gain < COUNT_HIGH) next = _gainIdx + 1;
+  if (next != _gainIdx &&
+      M5.In_I2C.writeRegister8(ADDR, ALS_CONTR, GAIN_CODE[next] << 2 | 0x01, FREQ))
+    _gainIdx = next;
+  if (ch0 >= 65535 || ch1 >= 65535) {   // saturated: brightest at 1x, else the next one lower
+    if (gain <= 1) { *lux = MAX_LUX; return true; }
+    return false;
+  }
+  const float c4 = ch0 * 4 / (gain * INT_FACTOR);   // ch0 as counted at 4x, 100 ms
+  const float v = c4 > 0 ? CURVE_A * powf(c4, CURVE_P) : 0;
+  *lux = v > MAX_LUX ? MAX_LUX : v;
   return true;
 }

@@ -4,8 +4,13 @@
 #pragma once
 // Ambient light sensor LTR-553ALS (CoreS3, front, top edge; I2C 0x23 on the internal
 // bus). The Core2 has none, and on a sensor fault begin() returns false too.
-// Light: gain 4x (about 0.25..16k lux), 100 ms integration, a new reading every 500 ms.
-// Lux from the datasheet's two-channel formula.
+// Light: 100 ms integration, a new reading every 500 ms; the gain follows the light (96x in
+// the dark, about 0.03 lux per count, down to 1x in sun), one step per reading, and each
+// reading is scaled by the gain it was taken with (status register). Lux from channel 0
+// (visible + IR) alone, lux = 2.9 x c^0.80 with c = its counts at 4x: fitted on the CoreS3
+// to a light meter, LED light, 2.2 / 120 / 640 / 900 lux, each within 3 screen points
+// (2026-11-24). The datasheet's two-channel formula read 0.4 lux for 2.2 behind the dark
+// front window, which passes infrared better than visible light. No daylight point yet.
 // Proximity: the same chip's IR LED and receiver, a reading every 50 ms, 0..2047
 // counts (more = something closer; a hand within a few cm). No UI code in here.
 
@@ -20,5 +25,6 @@ public:
   static constexpr float MAX_LUX = 16000.0f;   // saturated (bright sun) reads as this
 
 private:
-  bool _present = false;
+  bool    _present = false;
+  uint8_t _gainIdx = 2;              // index into the gain table, 4x at start
 };
