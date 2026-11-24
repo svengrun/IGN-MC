@@ -197,6 +197,8 @@ void onIgnitionPpr(void*, int side, uint8_t ppr) {
 //   VB: 123.456 rpm 1800 rms 0.123 1x 0.045 2x 0.067 g   (g RMS; "1x --" below 300 rpm)
 // " lost N" = N FIFO overflows (a busy loop(), samples dropped) since the last line;
 // a window with a gap is dropped, so every logged window is 1 s without gaps.
+constexpr uint32_t VIB_READ_MS = 50;   // ~40 samples per read; the FIFO holds ~0.4 s
+
 float tachRpm() {
   const float l = tachLeft.rpm(), r = tachRight.rpm();
   return l > 0 && r > 0 ? (l + r) / 2 : l > 0 ? l : r;
@@ -205,6 +207,9 @@ float tachRpm() {
 void logVibration() {
   static uint32_t lostSinceLine = 0;
   if (!accel.present()) return;
+  static uint32_t lastRead = 0;   // every VIB_READ_MS, not every loop: polling the FIFO length
+  if (millis() - lastRead < VIB_READ_MS) return;   // each pass cost ~650 ms/s on the CoreS3
+  lastRead = millis();
   static float buf[3 * 64];
   for (;;) {
     bool gap;

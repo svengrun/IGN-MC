@@ -60,7 +60,7 @@ def wait_ready(s, timeout=20.0):
         s.write(b"\nversion\n")
         buf = (buf + s.read(512))[-4096:]
         if b"IGN-MC-FW-VERSION:" in buf:
-            time.sleep(0.3)
+            time.sleep(2.0)  # the boot check (1.5 s) answers "version" too: let it end
             s.reset_input_buffer()
             return
         time.sleep(0.3)
