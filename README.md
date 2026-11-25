@@ -1,11 +1,11 @@
 # IGN-MC: Ignition Monitor & Configurator
 
-A cockpit display and setup tool for two Emagair E-Mag / P-Mag electronic
+A cockpit display and setup tool for two Emagair P-Mag electronic
 ignitions, built on an M5Stack Core2 or CoreS3 (ESP32 / ESP32-S3, 320x240 touch screen) and a small
 adapter board that connects it to both ignitions over RS-232 & tach signals.
 
 > **Not certified for use in aircraft.** IGN-MC is an experimental project.
-> It is not made, endorsed or supported by Emagair (or now Hartzell Aviation).
+> It is not made, endorsed or supported by Emagair (Hartzell Aviation).
 > Use it at your own risk.
 
 ## What it does
