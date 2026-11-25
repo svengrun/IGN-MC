@@ -98,6 +98,7 @@ void BrightnessPage::drawSlider() {
     if (knobX > TRACK_X)
       M5.Display.fillRoundRect(TRACK_X, L.trackY, knobX - TRACK_X, TRACK_H, 5, TFT_BLUE);
     M5.Display.fillCircle(knobX, ty, 14, TFT_WHITE);
+    if (_b.lightCd() > 0) drawInfo();   // CoreS3 Manual: the screen's light (no sensor reading)
   } else {
     char s[16];
     snprintf(s, sizeof(s), "Offset %+d", _b.offset());
@@ -113,17 +114,21 @@ void BrightnessPage::drawSlider() {
   }
 }
 
-// Auto: what the screen is at now and the light it follows.
+// The screen's light now; in Auto also the percent and the light it follows (CoreS3 Manual: light only).
 void BrightnessPage::drawInfo() {
   const Layout1& L = layout();
   char s[48], scr[24];
-  if (_b.lightCd() > 0)   // CoreS3: the screen's light (cd/m²) too ("m2": Font2 is ASCII)
-    snprintf(scr, sizeof(scr), "%d %% (%.*f cd/m2)", _b.percent(), _b.lightCd() < 10 ? 1 : 0, _b.lightCd());
-  else
-    snprintf(scr, sizeof(scr), "%d %%", _b.percent());
-  if (_b.held())         snprintf(s, sizeof(s), "Screen %s, held: hand near", scr);
-  else if (_b.lux() < 0) snprintf(s, sizeof(s), "Screen %s, reading light...", scr);
-  else snprintf(s, sizeof(s), "Screen %s, light %.0f lux", scr, _b.lux());
+  if (!_b.autoMode()) {   // Manual (CoreS3): only the screen's light
+    snprintf(s, sizeof(s), "Screen light %.*f cd/m2", _b.lightCd() < 10 ? 1 : 0, _b.lightCd());
+  } else {
+    if (_b.lightCd() > 0)   // CoreS3: the screen's light (cd/m²) too ("m2": Font2 is ASCII)
+      snprintf(scr, sizeof(scr), "%d %% (%.*f cd/m2)", _b.percent(), _b.lightCd() < 10 ? 1 : 0, _b.lightCd());
+    else
+      snprintf(scr, sizeof(scr), "%d %%", _b.percent());
+    if (_b.held())         snprintf(s, sizeof(s), "Screen %s, held: hand near", scr);
+    else if (_b.lux() < 0) snprintf(s, sizeof(s), "Screen %s, reading light...", scr);
+    else snprintf(s, sizeof(s), "Screen %s, light %.0f lux", scr, _b.lux());
+  }
   M5.Display.setFont(&fonts::Font2);
   M5.Display.setTextSize(1);
   M5.Display.setTextDatum(middle_center);

@@ -195,39 +195,59 @@ Only a touch on or next to the knob moves it; a swipe that starts elsewhere on t
 bar changes the page.
 The setting is kept after power-off.
 
-### CoreS3: automatic brightness
+On the Core2 the percent sets the backlight directly. On the CoreS3 it means the
+screen's light, see below.
+
+### CoreS3: brightness as light, and Auto
 
 ![Brightness page on the CoreS3, Auto](img/screen_brightness_auto.png)
 
-The CoreS3 has a light sensor in the top edge of the front, above the screen.
-Its Brightness page has two buttons at the top:
+**Brightness is light.** On the CoreS3 the brightness percent is the light the screen
+gives (white), in cd/m², on an even scale: 5 % is about 1.3 cd/m², 100 % about
+1000 cd/m², and each percent is about 7 % more light than the one below. So the
+setting changes the screen evenly over the whole range, in Manual and in Auto.
 
-- **Manual:** the slider and **−** / **+** set the brightness, as on the Core2.
-- **Auto:** the screen follows the light around the unit:
+| Brightness | Screen light (white) |
+|---|---|
+| 5 % (darkest) | about 1.3 cd/m² |
+| 20 % | about 4 cd/m² |
+| 40 % | about 17 cd/m² |
+| 60 % | about 60 cd/m² |
+| 80 % | about 270 cd/m² |
+| 100 % | about 1000 cd/m² (sunlight) |
 
-  | Light | Screen (offset 0) |
+The darkest level was chosen by eye in a dark room, for night flying. The values were
+measured on one unit with a luminance meter; another unit may differ a little.
+
+The CoreS3's backlight itself has only a few coarse steps. Below about 270 cd/m² the
+unit also draws all colours darker to get the levels in between. When that changes,
+the page is drawn again in the new colours, which you may see as a quick change of
+shade. In Auto this happens only for a clear change in light (about 25 %), at most
+every 5 seconds.
+
+The Brightness page has two buttons at the top:
+
+- **Manual:** the slider and **−** / **+** set the brightness. The line below the
+  value shows the screen's light: "Screen light 51 cd/m2".
+- **Auto:** the screen follows the light around the unit, measured by the light
+  sensor in the top edge of the front, above the screen:
+
+  | Light around the unit | Screen (offset 0) |
   |---|---|
-  | Dark cockpit, 1 lux or less | 5 %, about 1.3 cd/m² (darkest) |
-  | Dim, about 5 lux | about 32 %, 10 cd/m² |
-  | Lit room, about 20 lux | about 56 %, 46 cd/m² |
-  | Bright room, about 200 lux | about 71 %, 140 cd/m² |
-  | Sunlight, 16,000 lux | 100 %, 1000 cd/m² |
+  | Dark cockpit, 1 lux or less | about 1.3 cd/m² (5 %, darkest) |
+  | Dim, about 5 lux | about 10 cd/m² (32 %) |
+  | Lit room, about 20 lux | about 51 cd/m² (56 %) |
+  | Bright room, about 200 lux | about 140 cd/m² (71 %) |
+  | Sunlight, 16,000 lux | about 1000 cd/m² (100 %) |
 
-  Changes are smoothed over about 3 seconds, and changes of less than
-  2 points are left out, so the screen doesn't flicker.
+  Changes are smoothed over about 3 seconds, and changes smaller than about 15 %
+  in light are left out, so the screen doesn't flicker.
 
-On the CoreS3 the brightness percent is the screen's light on an even scale:
-each percent is about 7 % more light, from about 1.3 cd/m² at 5 % (dark enough
-for night flying) to about 1000 cd/m² at 100 % (sunlight). The CoreS3's
-backlight itself has only a few coarse steps, so in dim light the unit also
-draws all colours darker to get the levels in between. When that changes, the
-page is drawn again in the new colours, which you may see as a quick change of
-shade. In Auto this happens only for a clear change in light (about 25 %), at
-most every 5 seconds.
-
-In Auto the slider sets an **offset** instead: −50 to +50 points added to the
-automatic level, for example +10 to keep the screen always a little brighter.
-It snaps to 0 near the middle; **−** / **+** change it by 5.
+In Auto the slider sets an **offset** instead, from −50 to +50. Each step is about
+7 % more (or less) light than the automatic level: +10 is about twice as bright,
+−10 about half, and ±50 about 30 times brighter or darker. For example +10 keeps the
+screen always a little brighter. The offset snaps to 0 near the middle; **−** / **+**
+change it by 5.
 
 **Hold while hand is near** (on by default): when a hand comes close to the
 sensor, for example reaching for the screen, the brightness stays where it is
@@ -235,9 +255,9 @@ until 2 seconds after the hand is gone, so the hand's shadow doesn't dim the
 screen. Something that stays close for more than 30 seconds (a mounting part)
 counts as normal and no longer holds it.
 
-The line below the slider shows the screen level, its light and the light the
-sensor reads: "Screen 56 % (46 cd/m2), light 20 lux". While a hand holds the level it says
-"held: hand near" in yellow.
+In Auto the line below the slider shows the brightness, the screen's light and the
+light the sensor reads: "Screen 60 % (62 cd/m2), light 33 lux". While a hand holds
+the level it says "held: hand near" in yellow.
 
 Manual or Auto, the offset and the hold setting are kept after power-off.
 
@@ -596,6 +616,7 @@ FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
 | Power input | 7–18 V (12 V aircraft systems) |
 | Battery | None (removed) |
 | Light sensor | CoreS3: automatic screen brightness |
+| Screen light | CoreS3: about 1.3 to 1000 cd/m² (white), measured on one unit |
 | Vibration sensor | CoreS3: total, 1x and 2x crank order, g RMS |
 | Ignition ports | 2 × RS-232, 9600 baud, not isolated |
 | Tach inputs | 2, optocoupled |

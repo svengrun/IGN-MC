@@ -115,7 +115,7 @@ are reached by swiping.
 
 | Page | |
 |---|---|
-| Brightness | Backlight level |
+| Brightness | Screen brightness (CoreS3: the screen's light, with Auto from its light sensor) |
 | E-Mag | Live data and the TDA |
 | Config | Settings of both ignitions, side by side |
 | Setup | Firmware update from SD, log switches, touch sound |
