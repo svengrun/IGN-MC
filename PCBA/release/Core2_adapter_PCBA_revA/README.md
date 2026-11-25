@@ -5,8 +5,8 @@ to two Emagair E-Mag / P-Mag ignitions through one DA-15 connector:
 
 - two RS-232 ports (TI TRS3221E, not isolated, shared ground)
 - two tach inputs (H11L1 optocouplers)
-- a 5 V buck converter (AP63200) that powers the Core2 from the aircraft bus
-- a bus-voltage sense line for the Core2
+- a 5 V buck converter (AP63200) that powers the Core2 / CoreS3 from the aircraft bus
+- a bus-voltage sense line for the Core2 / CoreS3
 
 These files are the ones used for the first production run (JLCPCB, Oct 2026).
 
