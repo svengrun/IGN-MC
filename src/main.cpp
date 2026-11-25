@@ -412,7 +412,7 @@ WebUi::Hooks webHooks() {
   };
   return h;
 }
-WebUi web(wifi, configPoller, engineLock, serialLog, FW_VERSION, webHooks());
+WebUi web(wifi, configPoller, engineLock, serialLog, sdCard, FW_VERSION, webHooks());
 
 // Boot screen: "Checking tach..." for BOOT_TACH_MS; a touch pauses it.
 // Paused, it also offers the firmware in the other slot (the one before the

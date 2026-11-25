@@ -23,6 +23,7 @@ constexpr uint32_t SD_MHZ = 20;
 SdFs   sd;
 FsFile logFile;
 FsFile readFile;
+FsFile dlFile;   // web log download
 
 // Quick presence check before SdFat's begin(), which retries for its 2 s init
 // timeout when no card is there. Sends CMD0 (go idle) at 400 kHz, a few times:
@@ -84,6 +85,7 @@ bool SdStorage::mount() {
   if (logFile.isOpen()) return _mounted;
   startSpi();
   readFile.close();
+  dlFile.close();
   endCard();
   _mounted = cardAnswers(_cs) && sd.begin(SdSpiConfig(_cs, SHARED_SPI, SD_SCK_MHZ(SD_MHZ), &SPI));
   return _mounted;
@@ -92,6 +94,7 @@ bool SdStorage::mount() {
 void SdStorage::lost() {
   logFile.close();
   readFile.close();
+  dlFile.close();
   endCard();
   _mounted = false;
 }
@@ -179,3 +182,93 @@ bool SdStorage::openRead(const char* name, uint32_t* size) {
 int SdStorage::read(uint8_t* buf, size_t len) { return readFile.read(buf, len); }
 
 void SdStorage::closeRead() { readFile.close(); }
+
+bool SdStorage::isLogName(const char* name) {
+  if (strlen(name) != 11 || strncasecmp(name, "LOG", 3) != 0 || strcasecmp(name + 7, ".TXT") != 0) return false;
+  for (int i = 3; i < 7; i++) if (name[i] < '0' || name[i] > '9') return false;
+  return true;
+}
+
+namespace {
+// Seconds in the last line's time stamp: lines start "XX: 123.456 " (SerialLogger).
+float lastStamp(FsFile& f) {
+  constexpr int TAIL = 400;   // longer than any line (content splits at 120 chars)
+  char buf[TAIL + 1];
+  const uint32_t size = (uint32_t)f.fileSize();
+  const uint32_t from = size > TAIL ? size - TAIL : 0;
+  if (!f.seekSet(from)) return -1;
+  const int n = f.read(buf, size - from);
+  if (n <= 0) return -1;
+  buf[n] = 0;
+  for (int i = n - 1; i >= 0; i--) {   // line starts, last first
+    if (i > 0 && buf[i - 1] != '\n') continue;
+    const char* l = buf + i;
+    if (l[0] >= 'A' && l[0] <= 'Z' && l[1] >= 'A' && l[1] <= 'Z' && l[2] == ':' && l[3] == ' ') {
+      char* end;
+      const float s = strtof(l + 4, &end);
+      if (end != l + 4) return s;
+    }
+  }
+  return -1;
+}
+
+constexpr int STAMP_CACHE = 64;
+SdStorage::LogInfo stampCache[STAMP_CACHE];
+int stampNext = 0;
+}  // namespace
+
+int SdStorage::listLogs(LogInfo* out, int max) {
+  if (!_mounted) return 0;
+  FsFile root, f;
+  if (!root.open("/")) { lost(); return 0; }
+  int n = 0;
+  while (f.openNext(&root, O_RDONLY)) {
+    char name[NAME_LEN];
+    if (!f.isDir() && f.getName(name, sizeof(name)) && isLogName(name)) {
+      // Keep the newest max: replace the lowest number once full.
+      int slot = n < max ? n++ : -1;
+      if (slot < 0) {
+        int low = 0;
+        for (int i = 1; i < max; i++) if (strcasecmp(out[i].name, out[low].name) < 0) low = i;
+        if (strcasecmp(name, out[low].name) > 0) slot = low;
+      }
+      if (slot >= 0) {
+        LogInfo& e = out[slot];
+        strncpy(e.name, name, sizeof(e.name) - 1);
+        e.name[sizeof(e.name) - 1] = 0;
+        e.size = (uint32_t)f.fileSize();
+        e.seconds = -2;   // looked up below
+      }
+    }
+    f.close();
+  }
+  root.close();
+  for (int i = 1; i < n; i++)   // newest first
+    for (int j = i; j > 0 && strcasecmp(out[j - 1].name, out[j].name) < 0; j--) {
+      LogInfo t = out[j]; out[j] = out[j - 1]; out[j - 1] = t;
+    }
+  for (int i = 0; i < n; i++) {   // last time stamps: cached per name and size
+    LogInfo& e = out[i];
+    for (const LogInfo& c : stampCache)
+      if (c.size == e.size && strcasecmp(c.name, e.name) == 0) { e.seconds = c.seconds; break; }
+    if (e.seconds > -2) continue;
+    FsFile r;
+    e.seconds = r.open(e.name, O_RDONLY) ? lastStamp(r) : -1;
+    r.close();
+    stampCache[stampNext] = e;
+    stampNext = (stampNext + 1) % STAMP_CACHE;
+  }
+  return n;
+}
+
+bool SdStorage::openDownload(const char* name, uint32_t* size) {
+  if (!_mounted || !isLogName(name)) return false;
+  dlFile.close();
+  if (!dlFile.open(name, O_RDONLY)) return false;
+  *size = (uint32_t)dlFile.fileSize();
+  return true;
+}
+
+int SdStorage::readDownload(uint8_t* buf, size_t len) { return dlFile.isOpen() ? dlFile.read(buf, len) : -1; }
+
+void SdStorage::closeDownload() { dlFile.close(); }

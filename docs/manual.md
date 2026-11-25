@@ -421,6 +421,14 @@ only change while the Config page is open on the unit.
   to it says how many lines are shown. Hidden lines are kept, so changing the
   filter shows them again. **Download** always saves the full log. The browser
   remembers which line types you hid.
+- **Log files:** the log files on the SD card (see 7. Logging), newest first,
+  with their size and length (how long the unit ran: the time stamp of the
+  file's last line). The file being written now is marked "now". **Download**
+  saves one file. **Download new** saves, in one zip file, the files newer
+  than the last ones this browser saved; **Download all** saves all of them.
+  The zip is put together in the browser, uncompressed. Downloads run at about
+  200 KB/s while the unit keeps working normally. They are blocked while the
+  engine turns, and a download in progress stops when it starts.
 - **Wi-Fi client:** enter your network's name and password, then **Save** or
   **Save and switch to client**.
 
@@ -527,7 +535,8 @@ Each log line starts with a type and the seconds since power-on:
 | `SYS:` | Unit messages, web log only (Wi-Fi events, startup) |
 
 On the SD card each power-on gets its own file, `LOG0001.TXT`, `LOG0002.TXT`
-and so on.
+and so on. To get them off the card without taking it out, use **Log files** on
+the web page (see 5. Web page).
 
 Example of a web update, as logged:
 

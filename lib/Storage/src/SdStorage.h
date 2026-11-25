@@ -43,6 +43,23 @@ public:
   int  read(uint8_t* buf, size_t len);   // < 0 = error
   void closeRead();
 
+  // Log files for the web page: LOGnnnn.TXT in the root folder, newest (highest number)
+  // first, at most max. seconds = the time stamp of the file's last line (seconds since
+  // that power-on, so about how long the unit ran), < 0 if none was found; it's read from
+  // the file's end once per file and size, then cached.
+  struct LogInfo {
+    char     name[13];
+    uint32_t size;
+    float    seconds;
+  };
+  int listLogs(LogInfo* out, int max);
+  static bool isLogName(const char* name);   // LOGnnnn.TXT (any case), nothing else
+
+  // A second reader for web downloads, so it never disturbs the firmware reader above.
+  bool openDownload(const char* name, uint32_t* size);
+  int  readDownload(uint8_t* buf, size_t len);   // < 0 = error
+  void closeDownload();
+
 private:
   void lost();   // card error: close everything, unmounted
   void startSpi();

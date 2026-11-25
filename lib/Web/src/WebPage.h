@@ -35,6 +35,8 @@ select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{
 .tile{background:var(--bg);border-radius:8px;padding:8px 10px}.tile .l{font-size:12px;color:var(--mut)}
 .tile .v{font-size:19px;font-weight:600}.key{display:inline-block;width:10px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}.tile .s{font-size:12px;color:var(--mut)}
 @media(max-width:480px){.tile{padding:6px 8px}.tile .v{font-size:16px}}
+.lfn{font:13px ui-monospace,Menlo,monospace}.now{font-size:12px;padding:1px 7px;border-radius:6px;background:var(--okbg);color:var(--ok);margin-left:6px}
+#lfTab td:last-child{text-align:right}#lfTab button{font-size:13px;padding:3px 10px}
 .banner{background:var(--badbg);color:var(--bad);border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:14px}
 </style></head><body><main>
 <div class="row sp"><h1>IGN-MC</h1><div class="row"><span id="eng" class="badge">…</span><span id="info" class="badge"></span></div></div>
@@ -71,6 +73,13 @@ select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{
 <div id="logChips" class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
 <div class="row" style="gap:8px;margin-bottom:8px"><input id="logQ" type="search" placeholder="Search, e.g. /I1 or Alarm" style="flex:1;min-width:0"><span id="logCnt" class="mut" style="white-space:nowrap"></span></div>
 <pre id="log"></pre></section>
+
+<section id="lfCard"><div class="row sp"><h2>Log files</h2><span id="lfSd" class="mut"></span></div>
+<div id="lfLock" class="banner" hidden>Engine turning above 50 rpm: log file downloads are blocked, so they can't slow the display or the logging.</div>
+<div id="lfBody"><div class="mut" style="margin-bottom:6px">On the SD card, one file per power-on, newest first. Length = time from power-on to the file's last line.</div>
+<table id="lfTab"></table>
+<div class="row sp" style="margin-top:10px"><div class="row"><button id="lfNew" class="pri">Download new</button><button id="lfAllB">Download all</button><button id="lfMore" hidden>Show all</button></div><button id="lfRef">Refresh</button></div>
+<div class="bar" id="lfBar" hidden><div id="lfProg"></div></div><div id="lfMsg" class="msg"></div></div></section>
 
 <section><h2>Wi-Fi client</h2>
 <div class="mut" id="wifiNow" style="margin-bottom:8px"></div>
@@ -159,6 +168,7 @@ async function poll(){try{const r=await fetch('/api/state');st=await r.json();co
  $('pwATile').hidden=!p||p.a===undefined;if(p&&p.a!==undefined)$('pwA').textContent=p.a.toFixed(2)+' A';
  $('pwT').textContent=p?p.t.toFixed(0)+' °C':'--';
  vibPaint(st.vib);
+ lfLocked(st.locked);
  $('pwNote').textContent=!p?'':(p.usb===undefined?'':p.usb>4?'USB-C connected: the unit runs from USB, so the 5 V current reads about 0 · ':'USB-C not connected · ')+'min = lowest 5 V in the last 10 to 20 s';
  if(writing&&(c.w==='done'||c.w==='failed'||c.w==='idle')){writing=false;
   if(c.w==='done'){edit=[{},{}];msg('cfgMsg',c.msg,'ok')}else msg('cfgMsg',c.msg||'Write stopped','bad')}
@@ -222,4 +232,63 @@ $('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObject
 async function wifi(cli){const p=new URLSearchParams({ssid:$('ssid').value,pass:$('wpass').value});if(cli)p.append('client','1');
  try{await post('/api/wifi',p);msg('wMsg',cli?'Saved. The device joins '+$('ssid').value+'; reconnect there (ign-mc.local)':'Saved','ok')}catch(e){msg('wMsg',e.message,'bad')}}
 $('wsave').onclick=()=>wifi(false);$('wcli').onclick=()=>wifi(true);
+
+// Log files on the SD card. Single files download directly; "Download all / new" fetch them
+// one after the other and pack them into a zip here in the browser (stored, not compressed),
+// so the device only ever sends single files. "New" = numbers above the highest one saved
+// before (remembered in this browser; a card with lower numbers counts as a new card).
+let lf=null,lfShowAll=false,lfBusy=false,lfWasLocked=null;
+const fmtSize=b=>b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+const fmtLen=t=>t<0?'--':Math.floor(t/3600)+' h '+String(Math.floor(t%3600/60)).padStart(2,'0')+' min';
+const lfNum=n=>+n.slice(3,7);
+function lfLast(){let l=0;try{l=+localStorage.getItem('lfLast')||0}catch(e){}
+ if(lf&&lf.files.length&&l>lfNum(lf.files[0].n))l=0;return l}
+function lfNewList(){if(!lf)return[];const l=lfLast();return lf.files.filter(f=>lfNum(f.n)>l)}
+function lfSave(n){const a=document.createElement('a');a.href='/api/logfile?n='+n;a.download=n;a.click()}
+function lfPaint(){const t=$('lfTab');t.textContent='';if(!lf)return;
+ const files=lf.files,tot=files.reduce((a,f)=>a+f.s,0);
+ $('lfSd').textContent=lf.sd+(files.length?' · '+files.length+' files · '+fmtSize(tot):'');
+ const head=t.insertRow();for(const [h,w] of [['File','40%'],['Size','18%'],['Length','22%'],['','20%']]){const c=head.insertCell();c.textContent=h;c.style.width=w}
+ if(!files.length){const c=t.insertRow().insertCell();c.colSpan=4;c.className='mut';c.textContent=lf.sd==='No SD card'?'No SD card in the unit':'No log files on the card'}
+ for(const f of lfShowAll?files:files.slice(0,5)){const r=t.insertRow(),n=r.insertCell();
+  const s=document.createElement('span');s.className='lfn';s.textContent=f.n;n.appendChild(s);
+  if(f.n===lf.cur){const b=document.createElement('span');b.className='now';b.textContent='now';n.appendChild(b)}
+  r.insertCell().textContent=fmtSize(f.s);r.insertCell().textContent=fmtLen(f.t);
+  const b=document.createElement('button');b.textContent='Download';b.disabled=lfBusy;b.onclick=()=>lfSave(f.n);r.insertCell().appendChild(b)}
+ $('lfMore').hidden=files.length<=5;$('lfMore').textContent=lfShowAll?'Show fewer':'Show all '+files.length;
+ const k=lfNewList().length;$('lfNew').textContent='Download new ('+k+')';$('lfNew').disabled=lfBusy||!k;
+ $('lfAllB').disabled=lfBusy||!files.length;$('lfRef').disabled=lfBusy}
+async function lfLoad(){if(lfBusy||(st&&st.locked))return;try{const r=await fetch('/api/logs');
+ if(!r.ok){if(r.status!==423)msg('lfMsg',await r.text(),'bad');return}lf=await r.json();lfPaint()}catch(e){}}
+function lfLocked(l){if(l===lfWasLocked)return;lfWasLocked=l;$('lfLock').hidden=!l;$('lfBody').hidden=l;if(!l)lfLoad()}
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=~0;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return ~c>>>0}
+function zipOf(files){const d=new Date(),tm=d.getHours()<<11|d.getMinutes()<<5|d.getSeconds()>>1,
+ dt=(d.getFullYear()-1980)<<9|(d.getMonth()+1)<<5|d.getDate(),parts=[],cen=[];let off=0;
+ for(const f of files){const nm=new TextEncoder().encode(f.name),crc=crc32(f.data),sz=f.data.length;
+  const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);
+  h.setUint16(10,tm,true);h.setUint16(12,dt,true);h.setUint32(14,crc,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);h.setUint16(26,nm.length,true);
+  parts.push(h,nm,f.data);
+  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);
+  c.setUint16(12,tm,true);c.setUint16(14,dt,true);c.setUint32(16,crc,true);c.setUint32(20,sz,true);c.setUint32(24,sz,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+  cen.push(c,nm);off+=30+nm.length+sz}
+ let cl=0;for(const x of cen)cl+=x.byteLength;
+ const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cl,true);e.setUint32(16,off,true);
+ return new Blob([...parts,...cen,e],{type:'application/zip'})}
+async function lfZip(list){if(lfBusy||!list.length)return;lfBusy=true;lfPaint();$('lfBar').hidden=false;
+ const total=list.reduce((a,f)=>a+f.s,0)||1,out=[];let done=0;
+ try{for(const [i,f] of list.entries()){msg('lfMsg','File '+(i+1)+' of '+list.length+': '+f.n,'warn');
+   const r=await fetch('/api/logfile?n='+f.n);if(!r.ok)throw new Error(f.n+': '+await r.text());
+   const rd=r.body.getReader(),ch=[];let got=0;
+   for(;;){const x=await rd.read();if(x.done)break;ch.push(x.value);got+=x.value.length;$('lfProg').style.width=Math.min(100,(done+got)/total*100)+'%'}
+   const u=new Uint8Array(got);let o=0;for(const c of ch){u.set(c,o);o+=c.length}
+   out.push({name:f.n,data:u});done+=f.s}
+  const a=document.createElement('a');a.href=URL.createObjectURL(zipOf(out));a.download='IGN-MC-logs-'+new Date().toISOString().slice(0,10)+'.zip';a.click();
+  const hi=Math.max(lfLast(),...list.filter(f=>f.n!==lf.cur).map(f=>lfNum(f.n)));try{localStorage.setItem('lfLast',hi)}catch(e){}
+  msg('lfMsg','Saved '+out.length+' file'+(out.length>1?'s':'')+' in a zip ('+fmtSize(out.reduce((a,f)=>a+f.data.length,0))+')','ok')}
+ catch(e){msg('lfMsg',e.message,'bad')}
+ lfBusy=false;$('lfBar').hidden=true;$('lfProg').style.width='0';lfPaint()}
+$('lfNew').onclick=()=>lfZip(lfNewList());$('lfAllB').onclick=()=>lfZip(lf?lf.files:[]);
+$('lfMore').onclick=()=>{lfShowAll=!lfShowAll;lfPaint()};$('lfRef').onclick=lfLoad;
+setInterval(()=>{if(!document.hidden)lfLoad()},15000);
 </script></body></html>)HTML";

@@ -3,6 +3,8 @@
 
 #include "WebUi.h"
 #include <Update.h>
+#include <lwip/sockets.h>
+#include <errno.h>
 #include <esp32-hal-psram.h>
 #include "FwTrial.h"
 #include "WebPage.h"
@@ -37,6 +39,8 @@ void jsonStr(String& j, const char* s) {
 
 void WebUi::begin() {
   _logBuf = (char*)(psramFound() ? ps_malloc(LOG_CHUNK) : malloc(LOG_CHUNK));
+  const size_t listBytes = LOGS_MAX * sizeof(SdStorage::LogInfo);
+  _logList = (SdStorage::LogInfo*)(psramFound() ? ps_malloc(listBytes) : malloc(listBytes));
   _server.collectHeaders(HEADERS, sizeof(HEADERS) / sizeof(HEADERS[0]));
   // Every request must name the device as its host (DNS rebinding guard).
   auto guarded = [this](void (WebUi::*h)()) {
@@ -50,6 +54,8 @@ void WebUi::begin() {
   _server.on("/api/config", HTTP_POST, guarded(&WebUi::handleConfig));
   _server.on("/api/log", HTTP_GET, guarded(&WebUi::handleLog));
   _server.on("/api/wifi", HTTP_POST, guarded(&WebUi::handleWifi));
+  _server.on("/api/logs", HTTP_GET, guarded(&WebUi::handleLogs));
+  _server.on("/api/logfile", HTTP_GET, guarded(&WebUi::handleLogFile));
   _server.on("/api/update", HTTP_POST, [this] { finishUpload(); }, [this] { handleUpload(); });
   _server.onNotFound([this] { sendError(404, "Not found"); });
   _server.begin();
@@ -62,6 +68,7 @@ void WebUi::update() {
     begin();
   }
   _server.handleClient();
+  pumpDownload();
   if (_staged) {
     if (_lock.locked())                          cancelInstall("Engine turning: update cancelled");
     else if (millis() - _stagedAt >= STAGE_MS)   cancelInstall("Not confirmed on the device in time");
@@ -351,4 +358,89 @@ void WebUi::cancelInstall(const char* why) {
   snprintf(_upMsg, sizeof(_upMsg), "%s", why);
   _log.record("FW", "Web install of %s not done: %s", _img.version(), why);
   if (_hooks.installEnd) _hooks.installEnd(false, _upMsg);
+}
+
+// ---------------------------------------------------------------------------
+// Log files on the SD card
+
+void WebUi::handleLogs() {
+  if (_lock.locked()) return sendError(423, "Engine turning: log files are blocked");
+  if (!_logList) return sendError(500, "Out of memory");
+  if (!_sd.mounted()) _sd.mount();   // no card: a quick probe, no 2 s wait
+  char info[32];
+  _sd.info(info, sizeof(info));
+  const int n = _sd.listLogs(_logList, LOGS_MAX);
+  String j;
+  j.reserve(120 + n * 48);
+  j += "{\"sd\":";
+  jsonStr(j, info);
+  j += ",\"cur\":";
+  jsonStr(j, _log.fileName());
+  j += ",\"busy\":";
+  j += _dlActive ? "true" : "false";
+  j += ",\"files\":[";
+  char b[64];
+  for (int i = 0; i < n; i++) {
+    snprintf(b, sizeof(b), "%s{\"n\":\"%s\",\"s\":%lu,\"t\":%.0f}", i ? "," : "", _logList[i].name,
+             (unsigned long)_logList[i].size, _logList[i].seconds);
+    j += b;
+  }
+  j += "]}";
+  _server.sendHeader("Cache-Control", "no-cache");
+  _server.send(200, "application/json", j);
+}
+
+void WebUi::handleLogFile() {
+  if (_lock.locked()) return sendError(423, "Engine turning: downloads are blocked");
+  if (_dlActive) return sendError(503, "Another download is running");
+  const String name = _server.arg("n");
+  if (!SdStorage::isLogName(name.c_str())) return sendError(400, "Not a log file name");
+  if (!_sd.mounted()) _sd.mount();
+  uint32_t size = 0;
+  if (!_sd.openDownload(name.c_str(), &size)) return sendError(404, "No such log file");
+  snprintf(_dlName, sizeof(_dlName), "%s", name.c_str());
+  _server.sendHeader("Content-Disposition", String("attachment; filename=\"") + _dlName + "\"");
+  _server.sendHeader("Cache-Control", "no-cache");
+  _server.setContentLength(size);
+  _server.send(200, "text/plain", "");   // headers only; the body follows from pumpDownload()
+  _dlClient = _server.client();          // keeps the connection after the server lets go of it
+  _dlSize = _dlLeft = size;
+  _dlLen = _dlOff = 0;
+  _dlAt = _dlStart = millis();
+  _dlActive = true;
+}
+
+// Every loop: a few KB of the running download, for at most DL_SLICE_US, never waiting on
+// the network (a full socket buffer = try again next pass).
+void WebUi::pumpDownload() {
+  if (!_dlActive) return;
+  if (_lock.locked()) return endDownload("engine turning");
+  if (!_dlClient.connected()) return endDownload("connection closed");
+  const uint32_t t0 = micros();
+  while (micros() - t0 < DL_SLICE_US) {
+    if (_dlOff == _dlLen) {
+      if (_dlLeft == 0) return endDownload(nullptr);
+      const int n = _sd.readDownload(_dlBuf, _dlLeft < DL_CHUNK ? _dlLeft : DL_CHUNK);
+      if (n <= 0) return endDownload("SD read error");
+      _dlLen = n;
+      _dlOff = 0;
+      _dlLeft -= n;
+    }
+    const int r = send(_dlClient.fd(), _dlBuf + _dlOff, _dlLen - _dlOff, MSG_DONTWAIT);
+    if (r > 0) { _dlOff += r; _dlAt = millis(); continue; }
+    if (r < 0 && errno != EAGAIN && errno != EWOULDBLOCK) return endDownload("send failed");
+    break;   // the socket's buffer is full
+  }
+  if (millis() - _dlAt > DL_IDLE_MS) endDownload("no progress for 20 s");
+}
+
+void WebUi::endDownload(const char* why) {
+  _sd.closeDownload();
+  _dlClient.stop();   // sent data still goes out, then the connection closes
+  _dlActive = false;
+  const uint32_t ms = millis() - _dlStart;
+  if (why) _log.console("Web download %s stopped after %lu of %lu KB: %s", _dlName,
+                        (unsigned long)((_dlSize - _dlLeft) / 1024), (unsigned long)(_dlSize / 1024), why);
+  else     _log.console("Web download %s, %lu KB in %.1f s", _dlName,
+                        (unsigned long)(_dlSize / 1024), ms / 1000.0f);
 }

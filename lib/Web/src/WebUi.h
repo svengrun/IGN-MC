@@ -19,6 +19,11 @@
 //                      written to the spare slot, then waits (STAGE_MS) for someone to
 //                      confirm it on the device: confirmInstall() / cancelInstall().
 //   POST /api/wifi     ssid, pass, client=1 (switch to client mode)
+//   GET  /api/logs     JSON: the SD card's LOGnnnn.TXT files (name, size, last time stamp)
+//   GET  /api/logfile?n=LOG0001.TXT   one log file. Sent a few KB per loop pass without
+//                      waiting on the network, so the display and the TDA keep running;
+//                      one download at a time. Both refused (423) while the engine turns,
+//                      and a running download is stopped when it starts.
 // Every POST needs the header X-IGN-MC: 1, else 403 (cross-site request protection),
 // and every request a Host that is the device's address or ign-mc.local (DNS
 // rebinding). A refused upload is answered at once and its connection dropped.
@@ -29,6 +34,7 @@
 #include "ConfigPoller.h"
 #include "FwImage.h"
 #include "EngineLock.h"
+#include "SdStorage.h"
 #include "SerialLogger.h"
 #include "WifiManager.h"
 
@@ -43,8 +49,9 @@ public:
   };
 
   WebUi(WifiManager& wifi, ConfigPoller& poller, const EngineLock& lock, SerialLogger& log,
-        const char* version, const Hooks& hooks)
-      : _wifi(wifi), _poller(poller), _lock(lock), _log(log), _version(version), _hooks(hooks) {}
+        SdStorage& sd, const char* version, const Hooks& hooks)
+      : _wifi(wifi), _poller(poller), _lock(lock), _log(log), _sd(sd), _version(version),
+        _hooks(hooks) {}
 
   static constexpr uint32_t STAGE_MS = 120000;   // an upload waits this long for the device
 
@@ -68,6 +75,10 @@ private:
   void handleConfig();
   void handleLog();
   void handleWifi();
+  void handleLogs();
+  void handleLogFile();
+  void pumpDownload();
+  void endDownload(const char* why);   // nullptr = complete
   void handleUpload();
   void finishUpload();
   bool readSide(char prefix, ConfigPoller::Settings& s);
@@ -76,6 +87,7 @@ private:
   ConfigPoller&       _poller;
   const EngineLock&   _lock;
   SerialLogger&       _log;
+  SdStorage&          _sd;
   const char*         _version;
   Hooks               _hooks;
   WebServer           _server{80};
@@ -96,6 +108,19 @@ private:
   FwImage  _img;                       // version tag found in the upload
   bool     _staged = false;            // written, waiting for the device
   uint32_t _stagedAt = 0;
+
+  // Log file list and download
+  static constexpr int      LOGS_MAX = 200;        // newest files listed
+  static constexpr size_t   DL_CHUNK = 4096;       // SD read per piece
+  static constexpr uint32_t DL_SLICE_US = 4000;    // at most this long per loop pass
+  static constexpr uint32_t DL_IDLE_MS = 20000;    // no progress this long: stopped
+  SdStorage::LogInfo* _logList = nullptr;
+  bool       _dlActive = false;
+  WiFiClient _dlClient;
+  char       _dlName[13] = "";
+  uint32_t   _dlLeft = 0, _dlSize = 0, _dlAt = 0, _dlStart = 0;
+  uint8_t    _dlBuf[DL_CHUNK];
+  size_t     _dlLen = 0, _dlOff = 0;
 
   // Deferred switch to client mode (after the reply went out)
   uint32_t _clientAt = 0;
