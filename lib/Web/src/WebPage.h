@@ -108,8 +108,12 @@ function vibTrend(){const c=$('vibTrend'),d=window.devicePixelRatio||1,w=c.clien
    const x=(p.t-t0)/60000*pw,y=h-18-(p[k]/top)*(h-32);
    if(prev&&p.t-prev.t<2500)g.lineTo(x,y);else g.moveTo(x,y);prev=p}
   g.stroke()}}
+// Rpm as on the device's E-Mag page (EmagPage holdRpm): steps of 10, changed only once the
+// reading is more than 7 rpm away from the shown value, 0 at once.
+let vibRpm=0;
+function holdRpm(rpm){const r=Math.round(rpm);if(r<=0)vibRpm=0;else if(Math.abs(r-vibRpm)>7)vibRpm=Math.floor((r+5)/10)*10;return vibRpm}
 function vibPaint(v){$('vibCard').hidden=!v;if(!v)return;
- $('vibAt').textContent=v.rpm>0?'at '+v.rpm+' rpm':'engine stopped';
+ const rpm=holdRpm(v.rpm);$('vibAt').textContent=rpm>0?'at '+rpm+' rpm':'engine stopped';
  $('vibRms').textContent=v.n?v.rms.toFixed(3)+' g':'--';
  $('vibX1').textContent=v.o?v.x1.toFixed(3)+' g':'--';$('vibX2').textContent=v.o?v.x2.toFixed(3)+' g':'--';
  const now=Date.now();if(v.n&&v.n!==vibN)vibHist.push({t:now,rms:v.rms,x1:v.o?v.x1:null,x2:v.o?v.x2:null,lost:v.lost});vibN=v.n;
