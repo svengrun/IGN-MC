@@ -43,6 +43,7 @@ Drawings: docs/img/asm_*.svg, made by tools/asm_drawings.py from the rev 21 fram
 | Threaded rod #6-32 × 3/4" | 2 | Into the inserts; they go through the panel |
 | Serrated flange nut #6-32, 18-8 stainless | 2 | Behind the panel |
 | Loctite 243 (medium strength, blue) | | Rods into the inserts |
+| Grove port plug (optional) | 1 | There is a 3D printable plug to cover the unused Grove port on the side of the Core2 / CoreS3 on MakerWorld: [Grove Port Cap](https://makerworld.com/en/models/3002916-grove-port-cap-for-m5stack-stick-series). Not part of this project. |
 
 ## 1.2 Tools
 
