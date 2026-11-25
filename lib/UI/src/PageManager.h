@@ -31,6 +31,8 @@ public:
   int  current() const { return _current; }
   Page* currentPage() const { return _current >= 0 ? _pages[_current] : nullptr; }
   void repaint();                // draw the shown page again (after something drew over it)
+  void recolor();                // the same without clearing first (only the colours changed):
+                                 // no black frame, so no flicker (content dimming)
   // Page opened by the left, middle and right touch button (nullptr = none).
   void setButtonPages(Page* left, Page* middle, Page* right) {
     _buttonPages[0] = left;

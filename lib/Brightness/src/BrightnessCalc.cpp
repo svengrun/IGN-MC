@@ -7,13 +7,20 @@
 
 namespace {
 constexpr float LOG_SUN = 4.204f;   // log10(16000 lux) -> MAX_PCT; log10(1 lux) = 0 -> MIN_PCT
+// Knee (2026-11-24, CoreS3 with BacklightMap): the user chose +19 at 20 lux (12 -> ~46 cd/m²) and
+// kept the dark end (1.3 cd/m² at 1 lux): 20 lux -> 56 %, log-linear on both sides of it.
+constexpr float LOG_KNEE = 1.301f;  // log10(20 lux)
+constexpr int   KNEE_PCT = 56;
 
 int clampInt(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 float logOf(float lux) { return log10f(lux < 1 ? 1 : lux); }
 }  // namespace
 
 int BrightnessCalc::percentForLog(float logLux, int offset) {
-  const int pct = MIN_PCT + (int)lroundf(logLux / LOG_SUN * (MAX_PCT - MIN_PCT)) + offset;
+  const float base = logLux <= LOG_KNEE
+      ? MIN_PCT + logLux / LOG_KNEE * (KNEE_PCT - MIN_PCT)
+      : KNEE_PCT + (logLux - LOG_KNEE) / (LOG_SUN - LOG_KNEE) * (MAX_PCT - KNEE_PCT);
+  const int pct = (int)lroundf(base) + offset;
   return clampInt(pct, MIN_PCT, MAX_PCT);
 }
 

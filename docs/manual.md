@@ -207,13 +207,23 @@ Its Brightness page has two buttons at the top:
 
   | Light | Screen (offset 0) |
   |---|---|
-  | Dark cockpit, about 2 lux | about 13 % |
-  | Lit room, about 120 lux | about 50 % |
-  | Bright light, about 800 lux | about 70 % |
-  | Sunlight | 100 % |
+  | Dark cockpit, 1 lux or less | 5 %, about 1.3 cd/m² (darkest) |
+  | Dim, about 5 lux | about 32 %, 10 cd/m² |
+  | Lit room, about 20 lux | about 56 %, 46 cd/m² |
+  | Bright room, about 200 lux | about 71 %, 140 cd/m² |
+  | Sunlight, 16,000 lux | 100 %, 1000 cd/m² |
 
   Changes are smoothed over about 3 seconds, and changes of less than
   2 points are left out, so the screen doesn't flicker.
+
+On the CoreS3 the brightness percent is the screen's light on an even scale:
+each percent is about 7 % more light, from about 1.3 cd/m² at 5 % (dark enough
+for night flying) to about 1000 cd/m² at 100 % (sunlight). The CoreS3's
+backlight itself has only a few coarse steps, so in dim light the unit also
+draws all colours darker to get the levels in between. When that changes, the
+page is drawn again in the new colours, which you may see as a quick change of
+shade. In Auto this happens only for a clear change in light (about 25 %), at
+most every 5 seconds.
 
 In Auto the slider sets an **offset** instead: −50 to +50 points added to the
 automatic level, for example +10 to keep the screen always a little brighter.
@@ -225,8 +235,8 @@ until 2 seconds after the hand is gone, so the hand's shadow doesn't dim the
 screen. Something that stays close for more than 30 seconds (a mounting part)
 counts as normal and no longer holds it.
 
-The line below the slider shows the screen level and the light the sensor
-reads: "Screen 41 %, light 39 lux". While a hand holds the level it says
+The line below the slider shows the screen level, its light and the light the
+sensor reads: "Screen 56 % (46 cd/m2), light 20 lux". While a hand holds the level it says
 "held: hand near" in yellow.
 
 Manual or Auto, the offset and the hold setting are kept after power-off.

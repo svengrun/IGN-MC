@@ -3,7 +3,8 @@
 
 #pragma once
 // Auto brightness logic, no Arduino or hardware code (host-tested: lib/Brightness/test).
-// Light: percent = 5 % at 1 lux .. 100 % at 16000 lux on a log scale, plus an offset of
+// Light: percent = 5 % at 1 lux, 56 % at 20 lux, 100 % at 16000 lux, log-linear between those
+// points (the knee: user's choice for the CoreS3, 2026-11-24), plus an offset of
 // -50..+50 points. Readings are smoothed in log space (3 s time constant), and the shown
 // percent only changes by 2 points or more (or to the 5 / 100 % limits).
 // Hand hold: proximity readings are compared with a baseline that follows the lowest

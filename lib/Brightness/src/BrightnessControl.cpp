@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "BrightnessControl.h"
+#include "BacklightMap.h"
 
 namespace {
 constexpr uint32_t READ_MS = 500;   // the sensor's light repeat rate
@@ -12,6 +13,9 @@ constexpr uint32_t FIRST_READ_MS = 250;   // at begin(): wait this long for the 
 BrightnessControl::BrightnessControl(const char* nvsNamespace) : _ns(nvsNamespace) {}
 
 void BrightnessControl::begin() {
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+  _direct = M5.getBoard() == m5::board_t::board_M5StackCoreS3;
+#endif
   _started = _prefs.begin(_ns, false);
   int saved = _started ? (int)_prefs.getUChar("pct", MAX_PCT) : MAX_PCT;
   _manual = constrain(saved, MIN_PCT, MAX_PCT);
@@ -50,7 +54,11 @@ void BrightnessControl::update() {
   float lux;
   if (!_sensor->read(&lux)) return;
   const int pct = _calc.light(now, lux, _pct);
-  if (pct >= 0) apply(pct);
+  if (pct >= 0) {
+    _fromSensor = true;
+    apply(pct);
+    _fromSensor = false;
+  }
 }
 
 void BrightnessControl::setAuto(bool on) {
@@ -96,6 +104,40 @@ void BrightnessControl::save() {
 }
 
 void BrightnessControl::apply(int pct) {
-  _pct = pct;
-  M5.Display.setBrightness((uint8_t)(_pct * 255 / 100));
+  if (!_direct) {
+    _pct = pct;
+    M5.Display.setBrightness((uint8_t)(_pct * 255 / 100));
+    return;
+  }
+  const BacklightMap::Plan p = BacklightMap::plan(BacklightMap::targetCd(pct));
+  // Auto: a content level change redraws the page, so only for a clear change in light and not
+  // too often (a hand lamp, clouds). Settings and the slider apply at once.
+  if (_fromSensor && p.level != _level && _cd > 0) {
+    const float ratio = p.cd > _cd ? p.cd / _cd : _cd / p.cd;
+    if (ratio < LEVEL_HYST || millis() - _levelAt < LEVEL_GAP_MS) return;
+  }
+  _pct = pct;   // only now: a skipped change keeps the shown percent (the next reading retries)
+  _cd = p.cd;
+  const bool newLevel = p.level != _level;
+  if (newLevel) _levelAt = millis();
+  if (newLevel) {
+    _level = p.level;
+    if (_contentHook) _contentHook(_level);
+  }
+  // A brighter step only once the content is redrawn at its new (darker) level; a darker
+  // step at once (the redraw then brightens the content: briefly too dark, never too bright).
+  if (p.code > _code && newLevel && _code && _contentHook) _waitCode = p.code;
+  else { _waitCode = 0; writeCode(p.code); }
+}
+
+void BrightnessControl::contentShown() {
+  if (_waitCode) { writeCode(_waitCode); _waitCode = 0; }
+}
+
+// AXP2101 DLDO1: reg 0x99 = (V - 0.5 V) / 0.1 V, reg 0x90 bit 7 = on (what M5GFX writes too).
+void BrightnessControl::writeCode(uint8_t code) {
+  if (code == _code) return;
+  M5.In_I2C.bitOn(0x34, 0x90, 0x80, 400000);
+  M5.In_I2C.writeRegister8(0x34, 0x99, code, 400000);
+  _code = code;
 }

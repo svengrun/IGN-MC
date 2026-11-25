@@ -55,6 +55,12 @@ void PageManager::repaint() {
   drawDots();
 }
 
+void PageManager::recolor() {
+  if (_current < 0) return;
+  _pages[_current]->repaint();   // every page draws its own backgrounds, so drawing over is enough
+  drawDots();
+}
+
 void PageManager::enter(Page* page) {
   clearScreen();
   page->onEnter();

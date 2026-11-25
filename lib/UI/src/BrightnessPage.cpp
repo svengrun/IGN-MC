@@ -116,10 +116,14 @@ void BrightnessPage::drawSlider() {
 // Auto: what the screen is at now and the light it follows.
 void BrightnessPage::drawInfo() {
   const Layout1& L = layout();
-  char s[40];
-  if (_b.held())         snprintf(s, sizeof(s), "Screen %d %%, held: hand near", _b.percent());
-  else if (_b.lux() < 0) snprintf(s, sizeof(s), "Screen %d %%, reading light...", _b.percent());
-  else snprintf(s, sizeof(s), "Screen %d %%, light %.0f lux", _b.percent(), _b.lux());
+  char s[48], scr[24];
+  if (_b.lightCd() > 0)   // CoreS3: the screen's light (cd/m²) too ("m2": Font2 is ASCII)
+    snprintf(scr, sizeof(scr), "%d %% (%.*f cd/m2)", _b.percent(), _b.lightCd() < 10 ? 1 : 0, _b.lightCd());
+  else
+    snprintf(scr, sizeof(scr), "%d %%", _b.percent());
+  if (_b.held())         snprintf(s, sizeof(s), "Screen %s, held: hand near", scr);
+  else if (_b.lux() < 0) snprintf(s, sizeof(s), "Screen %s, reading light...", scr);
+  else snprintf(s, sizeof(s), "Screen %s, light %.0f lux", scr, _b.lux());
   M5.Display.setFont(&fonts::Font2);
   M5.Display.setTextSize(1);
   M5.Display.setTextDatum(middle_center);

@@ -6,6 +6,7 @@
 // Feeds light and proximity readings at the sensor's rates (500 ms / 50 ms) and checks the
 // curve, smoothing, hysteresis, hand hold, the 30 s rule and the baseline.
 #include "BrightnessCalc.h"
+#include "BacklightMap.h"
 #include <cmath>
 #include <cstdio>
 #include <functional>
@@ -42,10 +43,11 @@ int main() {
   CHECK(B::percentFor(0.3f, 0) == 5, "0.3 lux: %d", B::percentFor(0.3f, 0));
   CHECK(B::percentFor(16000, 0) == 100, "16000 lux: %d", B::percentFor(16000, 0));
   CHECK(B::percentFor(100000, 0) == 100, "100000 lux: %d", B::percentFor(100000, 0));
-  CHECK(B::percentFor(200, 0) == 57, "200 lux: %d", B::percentFor(200, 0));   // as on the Core2
-  CHECK(B::percentFor(1000, 0) == 73, "1000 lux: %d", B::percentFor(1000, 0));
-  CHECK(B::percentFor(200, 20) == 77, "200 lux +20: %d", B::percentFor(200, 20));
-  CHECK(B::percentFor(200, -50) == 7, "200 lux -50: %d", B::percentFor(200, -50));
+  CHECK(B::percentFor(20, 0) == 56, "20 lux (knee): %d", B::percentFor(20, 0));
+  CHECK(B::percentFor(200, 0) == 71, "200 lux: %d", B::percentFor(200, 0));
+  CHECK(B::percentFor(1000, 0) == 82, "1000 lux: %d", B::percentFor(1000, 0));
+  CHECK(B::percentFor(200, 20) == 91, "200 lux +20: %d", B::percentFor(200, 20));
+  CHECK(B::percentFor(200, -50) == 21, "200 lux -50: %d", B::percentFor(200, -50));
   CHECK(B::percentFor(1, -50) == 5, "1 lux -50: %d", B::percentFor(1, -50));
   CHECK(B::percentFor(16000, 50) == 100, "16000 lux +50: %d", B::percentFor(16000, 50));
   CHECK(B::percentFor(1, 50) == 55, "1 lux +50: %d", B::percentFor(1, 50));
@@ -66,18 +68,18 @@ int main() {
     B b;
     CHECK(b.lux() < 0, "lux before the first reading: %f", b.lux());
     CHECK(b.target() == 5, "target before the first reading: %d", b.target());
-    CHECK(b.light(1000, 200, 100) == 57, "first reading is taken as it is");
+    CHECK(b.light(1000, 200, 100) == 71, "first reading is taken as it is");
     CHECK(fabsf(b.lux() - 200) < 0.5f, "first lux: %f", b.lux());
     b.restart();
     CHECK(b.lux() < 0, "restart forgets the reading");
-    CHECK(b.light(1500, 16000, 57) == 100, "after restart: as it is");
+    CHECK(b.light(1500, 16000, 71) == 100, "after restart: as it is");
   }
   {
     // Step 200 -> 16000 lux: after one time constant (3 s) 63 % of the way in log10.
     Sim s;
     s.b.setHoldEnabled(false);
     s.run(5000);
-    CHECK(s.shown == 57, "settled at 200 lux: %d", s.shown);
+    CHECK(s.shown == 71, "settled at 200 lux: %d", s.shown);
     s.lux = [](uint32_t) { return 16000.0f; };
     s.run(3000);
     const float want = log10f(200) + (log10f(16000) - log10f(200)) * (1 - expf(-1));
@@ -97,8 +99,8 @@ int main() {
   {
     B b;
     b.light(0, 200, 57);
-    CHECK(b.light(500, 200, 56) == -1, "1 point off: kept");
-    CHECK(b.light(1000, 200, 55) == 57, "2 points off: changed");
+    CHECK(b.light(500, 200, 70) == -1, "1 point off: kept");
+    CHECK(b.light(1000, 200, 69) == 71, "2 points off: changed");
     B c;
     c.light(0, 1, 6);
     CHECK(c.light(500, 1, 6) == 5, "the 5 %% limit is reached despite the hysteresis");
@@ -111,7 +113,7 @@ int main() {
   {
     Sim s;
     s.run(10000);
-    CHECK(s.shown == 57 && !s.b.held(), "start: %d held %d", s.shown, s.b.held());
+    CHECK(s.shown == 71 && !s.b.held(), "start: %d held %d", s.shown, s.b.held());
     CHECK(fabsf(s.b.baseline() - 20) < 0.01f, "baseline: %f", s.b.baseline());
     // A hand at 10 s: held at once; its shadow (2 lux) is left out.
     s.prox = [](uint32_t t) { return t < 15000 ? 300 : 20; };
@@ -123,7 +125,7 @@ int main() {
     });
     CHECK(heldAt == 10050, "held at %u, want 10050 (first reading)", heldAt);
     CHECK(freeAt == 17000, "free at %u, want 17000 (2 s after the hand left at 15000)", freeAt);
-    CHECK(s.shown == 57, "brightness kept: %d", s.shown);
+    CHECK(s.shown == 71, "brightness kept: %d", s.shown);
     CHECK(fabsf(s.b.lux() - 200) < 1, "light kept: %f", s.b.lux());
   }
   {
@@ -133,9 +135,9 @@ int main() {
     s.prox = [](uint32_t t) { return t < 6000 ? 300 : 20; };
     s.lux = [](uint32_t) { return 2.0f; };
     s.run(1000);
-    CHECK(s.shown == 57 && s.b.held(), "held: %d", s.shown);
+    CHECK(s.shown == 71 && s.b.held(), "held: %d", s.shown);
     s.run(2500);   // free at 8000
-    CHECK(!s.b.held() && s.shown < 57, "follows after the hold: %d held %d", s.shown, s.b.held());
+    CHECK(!s.b.held() && s.shown < 71, "follows after the hold: %d held %d", s.shown, s.b.held());
   }
   {
     // Near / far thresholds: > 120 above the baseline is near, < 70 is gone again.
@@ -231,7 +233,30 @@ int main() {
     CHECK(freed, "hold never ended across the wrap");
   }
 
+  {
+    // BacklightMap: percent -> light -> step + content level.
+    using namespace BacklightMap;
+    CHECK(fabsf(targetCd(5) - MIN_CD) < 0.01f && fabsf(targetCd(100) - MAX_CD) < 0.5f, "ends");
+    const Plan lo = plan(targetCd(5)), hi = plan(targetCd(100));
+    CHECK(lo.code == 21 && lo.level == 32, "5 %%: code %d level %d, want 21 / 32 (the A/B floor)", lo.code, lo.level);
+    CHECK(hi.code == 28 && hi.level == 255, "100 %%: code %d level %d", hi.code, hi.level);
+    float prevCd = 0;
+    int prevPct = 0;
+    for (int p = 5; p <= 100; p++) {
+      const float want = targetCd(p);
+      const Plan q = plan(want);
+      CHECK(q.code >= 21 && q.code <= 28, "%d %%: code %d", p, q.code);
+      CHECK(q.cd >= want * 0.998f && q.cd <= want * (q.code >= 24 ? 1.6f : 1.35f), "%d %%: %.2f cd/m², want %.2f", p, q.cd, want);
+      CHECK(q.code < 24 || q.level == 255, "%d %%: content dimmed at step %d", p, q.code);
+      CHECK(q.cd >= prevCd * 0.999f, "%d %%: %.2f cd/m² below %d %%'s %.2f", p, q.cd, prevPct, prevCd);
+      prevCd = q.cd;
+      prevPct = p;
+    }
+    // The measured greys come back (interpolation hits the table points).
+    CHECK(fabsf(levelRatio(128) - 0.225f) < 0.001f && fabsf(levelRatio(32) - 0.057f) < 0.001f, "levelRatio table");
+  }
+
   if (failures) { printf("%d failure(s)\n", failures); return 1; }
-  printf("BrightnessCalc: all tests passed\n");
+  printf("BrightnessCalc / BacklightMap: all tests passed\n");
   return 0;
 }

@@ -8,6 +8,11 @@
 // default); the logic is in BrightnessCalc (host-tested), this class adds the sensor,
 // the backlight and NVS.
 // NVS namespace "brightness": pct (manual), auto (0/1), off (offset), hold (0/1).
+// CoreS3: the percent is light on a log scale (BacklightMap: 1.3..1000 cd/m²), shown as a
+// backlight step (DLDO1, written here, not through M5GFX) plus a content level that the UI
+// applies to every colour (setContentHook). Going up a backlight step waits for the UI to
+// redraw at the new, darker content level first (contentShown), so the screen never flashes
+// bright. Core2: M5GFX's setBrightness, as before.
 
 #include <M5Unified.h>
 #include <Preferences.h>
@@ -46,6 +51,12 @@ public:
   float lux() const { return _calc.lux(); }   // smoothed reading, < 0 before the first one
   void save();                          // write the manual value and offset to flash
 
+  // CoreS3 content level: hook(level) when it changes (set it and redraw); then contentShown().
+  using ContentHook = void (*)(uint8_t level);
+  void setContentHook(ContentHook hook) { _contentHook = hook; }
+  void contentShown();
+  float lightCd() const { return _cd; }   // the screen's light now (CoreS3), cd/m²
+
 private:
   void apply(int pct);
 
@@ -59,4 +70,16 @@ private:
   bool           _started = false;
   uint32_t       _lastRead = 0;
   uint32_t       _lastProx = 0;
+  // CoreS3 backlight
+  bool           _direct = false;       // writing DLDO1 ourselves
+  ContentHook    _contentHook = nullptr;
+  uint8_t        _code = 0;             // DLDO1 code now
+  uint8_t        _level = 255;          // content level now
+  uint8_t        _waitCode = 0;         // brighter step waiting for contentShown(), 0 = none
+  bool           _fromSensor = false;   // apply() called by an auto light reading
+  uint32_t       _levelAt = 0;          // last content level change
+  static constexpr float    LEVEL_HYST = 1.25f;     // auto: a new content level only for >25 % ...
+  static constexpr uint32_t LEVEL_GAP_MS = 5000;    // ... more or less light, at most every 5 s
+  float          _cd = 0;
+  void writeCode(uint8_t code);
 };

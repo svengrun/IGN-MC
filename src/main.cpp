@@ -33,6 +33,7 @@
 #endif
 #include "PageManager.h"
 #include "Geometry.h"
+#include "Dim.h"
 #include "ConfigPage.h"
 #include "BrightnessPage.h"
 #include "EmagIgnition.h"
@@ -328,6 +329,7 @@ void sendScreenshot() {
 }
 
 bool pagesStarted = false;   // set once pages.begin() has run
+bool dimRepaint = false;     // CoreS3: the content level changed, redraw the page (loop())
 
 void answerUsbCommand() {
   static char buf[16];
@@ -337,7 +339,13 @@ void answerUsbCommand() {
     if (c == '\r' || c == '\n') {
       buf[n] = 0;
       if (strcmp(buf, "version") == 0) Serial.println(FW_TAG);
-      else if (strcmp(buf, "screenshot") == 0) sendScreenshot();
+      else if (strcmp(buf, "screenshot") == 0) {
+        // Content dimmed (CoreS3 in the dark): shoot the page at full colour, then dim it again.
+        const uint8_t dim = Dim::level();
+        if (dim < 255 && pagesStarted) { Dim::setLevel(255); pages.repaint(); pages.update(); }   // update():
+        sendScreenshot();                                         // the values (pages draw them there)
+        if (dim < 255 && pagesStarted) { Dim::setLevel(dim); pages.repaint(); }
+      }
       else if (strcmp(buf, "bus") == 0) {    // bus voltage to 3 decimals, 256 samples (calibration)
         const float mv = busVoltage.pinMilliVolts(256);
         Serial.printf("BUS: pin %.1f mV, bus %.3f V\n", mv, BusVoltage::toVolts(mv));
@@ -585,6 +593,8 @@ void setup() {
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
   brightness.setSensor(&lightSensor);
 #endif
+  Dim::begin();                    // content dimming (CoreS3 low light; level 255 = off)
+  brightness.setContentHook([](uint8_t level) { Dim::setLevel(level); dimRepaint = true; });
   brightness.begin();
   Feedback::begin();               // touch click (Setup page switch)
   busVoltage.begin();
@@ -697,6 +707,12 @@ void loop() {
     if ((int32_t)(millis() - repaintAt) >= 0) { repaintAt = 0; pages.repaint(); }
     else pages.background();
   } else {
+    if (dimRepaint) {                // content level changed (CoreS3): redraw, then a brighter
+      dimRepaint = false;            // backlight step may follow
+      pages.recolor();               // drawn over in the new colours: no black frame
+      pages.update();                // the values too, in this pass
+      brightness.contentShown();
+    }
     pages.update();
   }
   logTach();
