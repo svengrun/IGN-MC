@@ -126,7 +126,9 @@ void BrightnessControl::apply(int pct) {
   }
   // A brighter step only once the content is redrawn at its new (darker) level; a darker
   // step at once (the redraw then brightens the content: briefly too dark, never too bright).
-  if (p.code > _code && newLevel && _code && _contentHook) _waitCode = p.code;
+  // Still waiting for that redraw (loop() skips it while the install prompt is up): a brighter
+  // step keeps waiting even if this reading gives the same level again.
+  if (p.code > _code && (newLevel || _waitCode) && _code && _contentHook) _waitCode = p.code;
   else { _waitCode = 0; writeCode(p.code); }
 }
 

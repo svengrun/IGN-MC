@@ -23,7 +23,7 @@ public:
   const char* why() const { return _why; }
 
   // Up to max samples (g, x/y/z interleaved) from the FIFO. *lost = true if samples were
-  // dropped since the last call (the next ones follow a gap).
+  // dropped: then nothing is returned, and the next call's samples start after the gap.
   int read(float* xyz, int max, bool* lost);
 
 private:

@@ -52,6 +52,7 @@ public:
     uint32_t size;
     float    seconds;
   };
+  static constexpr int LOG_LIST_MAX = 200;   // listLogs() returns at most this many (all cached)
   int listLogs(LogInfo* out, int max);
   static bool isLogName(const char* name);   // LOGnnnn.TXT (any case), nothing else
 

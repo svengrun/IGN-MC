@@ -297,6 +297,11 @@ void WebUi::handleUpload() {
   HTTPUpload& up = _server.upload();
   switch (up.status) {
     case UPLOAD_FILE_START: {
+      // An Update still open and not staged (a second file part in the same request): refuse
+      // and abort it now. Resetting _upBegun below would leave it busy until a restart.
+      // (_upOk is true only while an Update is open and good: cleared on every refusal,
+      // failure, cancel and confirm.)
+      if (_upOk && !_staged) return refuseUpload("One firmware file per upload");
       snprintf(_upFrom, sizeof(_upFrom), "%s", _server.client().remoteIP().toString().c_str());
       _upRequest = true;        // this request has a file part (finishUpload checks it)
       _upRefused = false;
@@ -326,6 +331,8 @@ void WebUi::handleUpload() {
     }
     case UPLOAD_FILE_WRITE:
       if (!_upOk) return;
+      if (_hooks.tick) _hooks.tick();   // loop() doesn't run during the upload
+      if (_lock.locked()) return refuseUpload("Engine turning: update stopped");
       if (_upDone == 0 && (up.currentSize == 0 || up.buf[0] != 0xE9))
         return refuseUpload("Not an ESP32 firmware image");
       if (_upDone < sizeof(_upHead)) {   // built for another chip: the bootloader would refuse it

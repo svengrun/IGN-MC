@@ -46,8 +46,8 @@ Plan plan(float cd) {
   if (cd > MAX_CD) cd = MAX_CD;
   int s = 0;
   while (s < STEPS - 1 && STEP_CD[s] < cd) s++;
-  // From step 23 (270 cd/m²) up the steps are at most 1.6x apart: whole steps, full colours, so
-  // daylight changes never redraw the page. Below that the gaps are 2.3x and 5x (and step 20 is
+  // From step 24 (420 cd/m²) up the steps are at most 1.6x apart: whole steps, full colours, so
+  // daylight changes never redraw the page. Below that (steps 21..23) the gaps are up to 5x (step 20 is
   // dark-ish and uneven), so the content level fills them.
   if (FIRST_CODE + s >= DIM_BELOW_CODE) return {uint8_t(FIRST_CODE + s), 255, STEP_CD[s]};
   // The lowest level that reaches it (rounded up, never darker than asked): then more percent

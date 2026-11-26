@@ -7,6 +7,7 @@
 #include <string.h>
 #include "Feedback.h"
 #include "Geometry.h"
+#include "Widgets.h"
 
 namespace {
 constexpr uint32_t DRAW_EVERY_MS   = 200;
@@ -43,16 +44,7 @@ constexpr int BOX_OUT = 4;                          // red box: 2 px wide, 2 px 
 constexpr int TAG_X = 66, TAG_MAX_W = 74;
 constexpr uint8_t HIDDEN = (1 << ConfigPoller::DELAY) | (1 << ConfigPoller::PPR) | (1 << ConfigPoller::LED);
 
-void text(const lgfx::IFont* font, const char* s, int x, int y, uint8_t datum,
-          uint16_t fg, uint16_t bg, int pad = 0) {
-  M5.Display.setFont(font);
-  M5.Display.setTextSize(1);
-  M5.Display.setTextDatum(datum);
-  M5.Display.setTextColor(fg, bg);
-  M5.Display.setTextPadding(pad);
-  M5.Display.drawString(s, x, y);
-  M5.Display.setTextPadding(0);
-}
+using Widgets::text;
 }  // namespace
 
 void ConfigPage::onEnter() {

@@ -18,6 +18,9 @@ public:
 
   void onEnter() override;
   void onLeave() override { _mode = Mode::Main; }
+  // Redraw only (recolor / install messages / screenshots): no rescan, an open dialog
+  // stays. The default (onEnter) would mount the card again: 2 s without a card.
+  void repaint() override;
   void update() override;
   void onTap(int x, int y) override;
   bool available() const override { return !_lock.locked(); }

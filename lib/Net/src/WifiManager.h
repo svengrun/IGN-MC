@@ -28,6 +28,7 @@ public:
   bool setClient(const char* ssid, const char* pass, bool applyNow = true);
   void rejoin();                // client mode: join the saved network again
   void forgetClient();          // deletes the client network (NVS too); client mode -> Off
+  void newApPassword();         // AP mode only: a new random AP password (NVS too), AP restarted
 
   bool        everOn() const { return _everOn; }        // Wi-Fi was started at least once
   Link        link() const { return _link; }
@@ -47,6 +48,7 @@ public:
   bool nextEvent(char* buf, size_t n);
 
 private:
+  void makeApPassword(bool radioOn);
   void apply();
   Link readLink() const;
   void note(const char* fmt, ...);   // queue a text event (loop() side)

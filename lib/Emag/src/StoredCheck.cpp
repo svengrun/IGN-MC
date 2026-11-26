@@ -60,6 +60,17 @@ void StoredCheck::onFlash(void* ctx, int side, const ConfigPoller::Settings& s, 
 
 // /W confirmed (echoed) after every value was read back: keep what was stored.
 void StoredCheck::flashed(int side, const ConfigPoller::Settings& v, uint8_t led) {
+  store(side, v, led, 0, _nextTime, Result::Written);
+  char d[96];
+  describe(d, sizeof(d), v.shift, v.maxAdv, v.maxRpm, v.delay, v.ppr, led);
+  char w[32];
+  when(w, sizeof(w), _side[side].rec.time);
+  log("%s settings stored by write %u%s: %s", SIDE[side], _count, w, d);
+}
+
+// The record for a write (kind 0) or an accept (kind 1), kept in NVS.
+void StoredCheck::store(int side, const ConfigPoller::Settings& v, uint8_t led, uint8_t kind,
+                        uint32_t time, Result result) {
   Side& s = _side[side];
   s.rec = {};
   s.rec.version = REC_VERSION;
@@ -69,12 +80,12 @@ void StoredCheck::flashed(int side, const ConfigPoller::Settings& v, uint8_t led
   s.rec.delay = v.delay;
   s.rec.ppr = v.ppr;
   s.rec.led = led;
-  s.rec.kind = 0;
+  s.rec.kind = kind;
   s.rec.writeNo = ++_count;
-  s.rec.time = _nextTime;
+  s.rec.time = time;
   strncpy(s.rec.fw, _fw, sizeof(s.rec.fw) - 1);
   s.haveRec = true;
-  s.result = Result::Written;
+  s.result = result;
   s.diff[0] = 0;
   s.mask = 0;
   _changes++;
@@ -83,11 +94,6 @@ void StoredCheck::flashed(int side, const ConfigPoller::Settings& v, uint8_t led
   p.putBytes(KEY[side], &s.rec, sizeof(Record));
   p.putUShort("n", _count);
   p.end();
-  char d[96];
-  describe(d, sizeof(d), v.shift, v.maxAdv, v.maxRpm, v.delay, v.ppr, led);
-  char w[32];
-  when(w, sizeof(w), s.rec.time);
-  log("%s settings stored by write %u%s: %s", SIDE[side], _count, w, d);
 }
 
 void StoredCheck::update() {
@@ -130,9 +136,10 @@ void StoredCheck::check(int side) {
   s.result = s.diff[0] ? Result::Differs : Result::Same;
   char w[32];
   when(w, sizeof(w), r.time);
-  const char* by = r.kind == 1 ? "values accepted" : "IGN-MC write";
+  const char* by = r.kind == 1 ? "accepted values" : "IGN-MC write";
   if (s.result == Result::Same) {
-    log("%s settings as stored by %s %u%s (%s)", SIDE[side], by, r.writeNo, w, r.fw);
+    log("%s settings as %s %u%s (%s)", SIDE[side], r.kind == 1 ? "accepted" : "stored by IGN-MC write",
+        r.writeNo, w, r.fw);
   } else {
     char now[96], then[96];
     describe(now, sizeof(now), cur.shift, cur.maxAdv, cur.maxRpm, cur.delay, cur.ppr, led);
@@ -160,27 +167,7 @@ bool StoredCheck::accept(int side, uint32_t unixTime, const char** why) {
   }
   const uint16_t was = s.rec.writeNo;
   const uint8_t wasKind = s.rec.kind;
-  s.rec = {};
-  s.rec.version = REC_VERSION;
-  s.rec.shift = cur.shift;
-  s.rec.maxAdv = cur.maxAdv;
-  s.rec.maxRpm = cur.maxRpm;
-  s.rec.delay = cur.delay;
-  s.rec.ppr = cur.ppr;
-  s.rec.led = _poller->raw(side, ConfigPoller::LED);
-  s.rec.kind = 1;
-  s.rec.writeNo = ++_count;
-  s.rec.time = unixTime;
-  strncpy(s.rec.fw, _fw, sizeof(s.rec.fw) - 1);
-  s.result = Result::Same;
-  s.diff[0] = 0;
-  s.mask = 0;
-  _changes++;
-  Preferences p;
-  p.begin(NS, false);
-  p.putBytes(KEY[side], &s.rec, sizeof(Record));
-  p.putUShort("n", _count);
-  p.end();
+  store(side, cur, _poller->raw(side, ConfigPoller::LED), 1, unixTime, Result::Same);
   char d[96], w[32];
   describe(d, sizeof(d), s.rec.shift, s.rec.maxAdv, s.rec.maxRpm, s.rec.delay, s.rec.ppr, s.rec.led);
   when(w, sizeof(w), unixTime);

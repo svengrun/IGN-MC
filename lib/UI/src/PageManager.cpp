@@ -29,7 +29,8 @@ bool PageManager::show(int index) {
   index = constrain(index, 0, (int)_pages.size() - 1);
   if (index == _current || !_pages[index]->available()) return false;
 
-  if (_current >= 0) _pages[_current]->onLeave();
+  if (_current >= 0 && !_left) _pages[_current]->onLeave();
+  _left = false;
   _current = index;
   enter(_pages[_current]);
   return true;
@@ -50,13 +51,14 @@ void clearScreen() {
 
 void PageManager::repaint() {
   if (_current < 0) return;
+  if (_left || !_pages[_current]->available()) { update(); return; }   // switch, don't redraw it
   clearScreen();
   _pages[_current]->repaint();
   drawDots();
 }
 
 void PageManager::recolor() {
-  if (_current < 0) return;
+  if (_current < 0 || _left || !_pages[_current]->available()) return;   // update() switches it
   _pages[_current]->repaint();   // every page draws its own backgrounds, so drawing over is enough
   drawDots();
 }
@@ -70,6 +72,7 @@ void PageManager::enter(Page* page) {
 void PageManager::update() {
   if (_current < 0) return;
   if (!_pages[_current]->available()) show(_fallback);
+  else if (_left) { _left = false; enter(_pages[_current]); }   // left by background(), available again
   // Dots show only the available pages: redraw when that changes.
   if (availableMask() != _dotsMask) drawDots();
   _gestures.update();
@@ -79,6 +82,10 @@ void PageManager::update() {
 }
 
 void PageManager::background() {
+  if (_current >= 0 && !_left && !_pages[_current]->available()) {
+    _pages[_current]->onLeave();   // e.g. Config: the poller stops, a web write is aborted
+    _left = true;
+  }
   for (Page* p : _pages) p->background();
 }
 

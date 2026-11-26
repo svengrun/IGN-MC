@@ -51,6 +51,7 @@ public:
     std::function<void(bool ok, const char* msg)> installEnd;  // ok: restart follows
     std::function<void(const char* version, size_t size)> installAsk;   // ask on the device
     std::function<void(String& json)> statusExtra;          // appends ,"key":value pairs
+    std::function<void()> tick;   // during an upload (loop() is held): keep the tach / engine lock fresh
   };
 
   WebUi(WifiManager& wifi, ConfigPoller& poller, StoredCheck& stored, const EngineLock& lock,
@@ -117,7 +118,7 @@ private:
   uint32_t _stagedAt = 0;
 
   // Log file list and download
-  static constexpr int      LOGS_MAX = 200;        // newest files listed
+  static constexpr int      LOGS_MAX = SdStorage::LOG_LIST_MAX;   // newest files listed
   static constexpr size_t   DL_CHUNK = 4096;       // SD read per piece
   static constexpr uint32_t DL_SLICE_US = 4000;    // at most this long per loop pass
   static constexpr uint32_t DL_IDLE_MS = 20000;    // no progress this long: stopped

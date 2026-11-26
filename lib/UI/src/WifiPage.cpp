@@ -5,6 +5,7 @@
 #include <M5Unified.h>
 #include "Geometry.h"
 #include "Feedback.h"
+#include "Widgets.h"
 
 namespace {
 constexpr Rect BTN[3] = {{4, 28, 76, 30}, {84, 28, 76, 30}, {164, 28, 76, 30}};
@@ -22,7 +23,10 @@ constexpr int FOOT_Y = 204;
 constexpr Rect BTN_FORGET = {240, 191, 74, 26};
 constexpr Rect HIT_FORGET = {228, 184, 92, 42};    // touches land low and at x = 319 on the right
 constexpr Rect FOOT_TEXT  = {0, 192, 234, 26};     // footer text clip, left of the button
-constexpr uint32_t ARM_MS = 3000;                  // second Forget tap within this
+constexpr uint32_t ARM_MS = 3000;                  // second Forget / New tap within this
+// New AP password (AP mode only): right of the password, left of the QR code. Two taps.
+constexpr Rect BTN_NEW = {176, 87, 46, 22};
+constexpr Rect HIT_NEW = {170, 82, 56, 30};        // touches land low; the next line starts lower
 constexpr Rect BOX = {20, 70, 280, 100};          // install progress
 constexpr Rect BAR = {34, 130, 252, 18};
 
@@ -30,15 +34,7 @@ const uint16_t COL_BLUE      = 0x2A73;
 const uint16_t COL_BLUE_LINE = 0x2BFC;
 const uint16_t COL_GREEN     = 0x2DE9;
 
-void text(const lgfx::IFont* font, const char* s, int x, int y, uint8_t datum,
-          uint16_t fg, uint16_t bg = TFT_BLACK) {
-  M5.Display.setFont(font);
-  M5.Display.setTextSize(1);
-  M5.Display.setTextDatum(datum);
-  M5.Display.setTextColor(fg, bg);
-  M5.Display.setTextPadding(0);
-  M5.Display.drawString(s, x, y);
-}
+using Widgets::text;
 
 // A value too long for the larger font (long network name) falls back to Font2.
 void line(int i, const char* label, const char* value, uint16_t color = TFT_WHITE,
@@ -55,8 +51,19 @@ void WifiPage::onEnter() {
   text(&fonts::FreeSansBold9pt7b, "Wi-Fi", 4, 12, middle_left, TFT_WHITE);
   _shown = 0xFFFFFFFF;
   _lastCheck = 0;
-  _armedAt = 0;
+  _armed = Armed::None;
   update();
+}
+
+void WifiPage::drawNew() {
+  if (_wifi.mode() != WifiManager::Mode::Ap) return;
+  const bool armed = _armed == Armed::New;
+  const Rect& r = BTN_NEW;
+  const uint16_t bg = armed ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_BLACK;
+  M5.Display.fillRoundRect(r.x, r.y, r.w, r.h, 4, bg);
+  M5.Display.drawRoundRect(r.x, r.y, r.w, r.h, 4, armed ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_DARKGREY);
+  text(&fonts::Font2, armed ? "Sure?" : "New", r.x + r.w / 2, r.y + r.h / 2, middle_center,
+       armed ? (uint16_t)TFT_BLACK : (uint16_t)TFT_WHITE, bg);
 }
 
 bool WifiPage::forgetShown() const {
@@ -66,19 +73,21 @@ bool WifiPage::forgetShown() const {
 void WifiPage::drawForget() {
   if (!forgetShown()) return;
   const Rect& r = BTN_FORGET;
-  const uint16_t bg = _armedAt ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_BLACK;
+  const bool armed = _armed == Armed::Forget;
+  const uint16_t bg = armed ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_BLACK;
   M5.Display.fillRoundRect(r.x, r.y, r.w, r.h, 4, bg);
-  M5.Display.drawRoundRect(r.x, r.y, r.w, r.h, 4, _armedAt ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_DARKGREY);
-  text(&fonts::Font2, _armedAt ? "Sure?" : "Forget", r.x + r.w / 2, r.y + r.h / 2, middle_center,
-       _armedAt ? (uint16_t)TFT_BLACK : (uint16_t)TFT_WHITE, bg);
+  M5.Display.drawRoundRect(r.x, r.y, r.w, r.h, 4, armed ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_DARKGREY);
+  text(&fonts::Font2, armed ? "Sure?" : "Forget", r.x + r.w / 2, r.y + r.h / 2, middle_center,
+       armed ? (uint16_t)TFT_BLACK : (uint16_t)TFT_WHITE, bg);
 }
 
 void WifiPage::update() {
   if (millis() - _lastCheck < 250) return;
   _lastCheck = millis();
-  if (_armedAt && millis() - _armedAt >= ARM_MS) {   // second tap didn't come
-    _armedAt = 0;
+  if (_armed != Armed::None && millis() - _armedAt >= ARM_MS) {   // second tap didn't come
+    _armed = Armed::None;
     drawForget();
+    drawNew();
   }
   if (_wifi.changes() == _shown) return;
   _shown = _wifi.changes();
@@ -115,7 +124,8 @@ void WifiPage::drawInfo() {
       break;
     case Mode::Ap: {
       line(0, "Network", _wifi.apSsid());
-      line(1, "Password", _wifi.apPassword());
+      line(1, "Password", _wifi.apPassword(), TFT_WHITE, BTN_NEW.x - 4 - VALUE_X);
+      drawNew();
       line(2, "Address", ip.c_str());
       line(3, "Name", name);
       const int n = _wifi.stations();
@@ -153,7 +163,7 @@ void WifiPage::drawInfo() {
   else {
     if (_wifi.clientConfigured()) snprintf(buf, sizeof(buf), "Client network: %s", _wifi.clientSsid());
     else snprintf(buf, sizeof(buf), "Client network: set it on the web page");
-    M5.Display.setClipRect(FOOT_TEXT.x, FOOT_TEXT.y, FOOT_TEXT.w, FOOT_TEXT.h);   // long names
+    if (forgetShown()) M5.Display.setClipRect(FOOT_TEXT.x, FOOT_TEXT.y, FOOT_TEXT.w, FOOT_TEXT.h);   // long names
     text(&fonts::Font2, buf, LINE_X, FOOT_Y, middle_left, TFT_DARKGREY);
     M5.Display.clearClipRect();
     drawForget();
@@ -162,15 +172,21 @@ void WifiPage::drawInfo() {
 
 void WifiPage::onTap(int x, int y) {
   for (int i = 0; i < 3; i++)
-    if (Feedback::hit(HIT[i], x, y)) { _armedAt = 0; _wifi.setMode((WifiManager::Mode)i); return; }
-  if (!forgetShown() || !Feedback::hit(HIT_FORGET, x, y)) return;
-  if (!_armedAt) {                                 // first tap: ask again
-    _armedAt = millis() ? millis() : 1;
+    if (Feedback::hit(HIT[i], x, y)) { _armed = Armed::None; _wifi.setMode((WifiManager::Mode)i); return; }
+  Armed which = Armed::None;
+  if (_wifi.mode() == WifiManager::Mode::Ap && Feedback::hit(HIT_NEW, x, y)) which = Armed::New;
+  else if (forgetShown() && Feedback::hit(HIT_FORGET, x, y))           which = Armed::Forget;
+  if (which == Armed::None) return;
+  if (_armed != which) {                           // first tap: ask again
+    _armed = which;
+    _armedAt = millis();
     drawForget();
+    drawNew();
     return;
   }
-  _armedAt = 0;
-  _wifi.forgetClient();                            // changes() bumps: update() redraws the page
+  _armed = Armed::None;                            // changes() bumps: update() redraws the page
+  if (which == Armed::New) _wifi.newApPassword();
+  else                     _wifi.forgetClient();
 }
 
 void WifiPage::drawInstall(int pct) {

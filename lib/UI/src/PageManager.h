@@ -22,7 +22,9 @@ public:
   void begin(Page* start = nullptr);                  // onBegin() all pages, show start (or page 0)
   void update();                                      // call every loop after M5.update()
   // Only the pages' background() (data, timers), no touches or drawing: for
-  // loops where something else owns the screen (the install prompt).
+  // loops where something else owns the screen (the install prompt). A shown page
+  // that became unavailable (engine lock) is left (onLeave) at once, so it stops
+  // driving the ignitions; update() then shows the fallback page.
   void background();
   bool show(int index);          // false if not shown (unavailable or already shown)
   bool show(Page* page);
@@ -55,6 +57,7 @@ private:
 
   std::vector<Page*> _pages;
   int _current = -1;
+  bool _left = false;               // current page already left by background() (unavailable)
   Page* _buttonPages[3] = {};
   Page* _fallback = nullptr;
   GestureDetector _gestures;

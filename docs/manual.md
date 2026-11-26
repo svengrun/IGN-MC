@@ -440,7 +440,11 @@ or remove it.
 
 The page shows the network, the address of the web page (also as a QR code)
 and how many devices are connected. In AP and Off mode, **Forget** next to the
-saved client network deletes it: tap it, then tap "Sure?" within 3 seconds. The name `ign-mc.local` also works on most
+saved client network deletes it: tap it, then tap "Sure?" within 3 seconds. In AP
+mode, **New** next to the password makes a new random password the same way;
+phones and computers that joined before have to join again with the new password
+or QR code. Use it if the password got out, or once on a unit set up before
+2026-11-26 (its first password was made with weaker randomness). The name `ign-mc.local` also works on most
 computers and phones. Wi-Fi stays on with the engine running.
 
 **Security:** the web page has no password. Anyone who can reach it can read

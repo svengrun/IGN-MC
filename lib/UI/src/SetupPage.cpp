@@ -34,25 +34,16 @@ constexpr Rect HIT_SND  = {160, 160, 160, 32};
 constexpr int  CB_DY = 5, TXT_DY = 16;
 constexpr int  SND_X = 168;                    // touch sound checkbox
 
-constexpr Rect DIALOG   = {20, 30, 280, 170};
-constexpr Rect BTN_LEFT = {34, 140, 116, 40};    // Cancel / OK
-constexpr Rect BTN_RIGHT = {166, 140, 116, 40};  // Install
+using Widgets::InstallDialog::DIALOG;
+using Widgets::InstallDialog::BTN_LEFT;    // Cancel / OK
+using Widgets::InstallDialog::BTN_RIGHT;   // Install
 constexpr Rect PROGRESS = {34, 146, 248, 20};
 
 const uint16_t COL_BLUE      = 0x2A73;   // ~ #2a4f97, selection / primary button fill
 const uint16_t COL_BLUE_LINE = 0x2BFC;   // ~ #2f7fe0
 const uint16_t COL_GREEN     = 0x2DE9;   // ~ #2fbf4f
 
-void text(const lgfx::IFont* font, const char* s, int x, int y, uint8_t datum,
-          uint16_t fg, uint16_t bg = TFT_BLACK, int pad = 0) {
-  M5.Display.setFont(font);
-  M5.Display.setTextSize(1);
-  M5.Display.setTextDatum(datum);
-  M5.Display.setTextColor(fg, bg);
-  M5.Display.setTextPadding(pad);
-  M5.Display.drawString(s, x, y);
-  M5.Display.setTextPadding(0);
-}
+using Widgets::text;
 
 void button(const Rect& r, const char* label, bool primary, bool enabled = true) {
   const uint16_t fill = primary && enabled ? COL_BLUE : (uint16_t)TFT_BLACK;
@@ -74,11 +65,6 @@ void arrowButton(const Rect& r, bool up, bool enabled) {
 
 void checkbox(int x, int y, bool on) { Widgets::drawCheckbox(x, y, on); }
 
-// "2026-11-07-1432" -> "2026-11-07 14:32"
-void readable(const char* v, char* out, size_t len) {
-  if (FwImage::validVersion(v)) snprintf(out, len, "%.10s %.2s:%.2s", v, v + 11, v + 13);
-  else                          snprintf(out, len, "%s", v);
-}
 
 // Copies s into out, shortened with ".." to fit maxW pixels in the current font.
 void fit(const char* s, char* out, size_t len, int maxW) {
@@ -105,6 +91,11 @@ void SetupPage::onEnter() {
   _scanPending = true;
   drawMain();
   _lastCheck = millis();
+}
+
+void SetupPage::repaint() {
+  drawMain();
+  if (_mode != Mode::Main) drawDialog();
 }
 
 void SetupPage::scan() {
@@ -195,56 +186,29 @@ void SetupPage::drawLogRows() {
 }
 
 void SetupPage::drawDialog() {
-  M5.Display.fillRoundRect(DIALOG.x, DIALOG.y, DIALOG.w, DIALOG.h, 8, 0x0841);
-  M5.Display.drawRoundRect(DIALOG.x, DIALOG.y, DIALOG.w, DIALOG.h, 8, COL_BLUE_LINE);
-  M5.Display.drawRoundRect(DIALOG.x + 1, DIALOG.y + 1, DIALOG.w - 2, DIALOG.h - 2, 7, COL_BLUE_LINE);
+  namespace D = Widgets::InstallDialog;
   const int cx = DIALOG.x + DIALOG.w / 2;
-  const uint16_t bg = 0x0841;
-  char name[SdStorage::NAME_LEN], line[48];
+  const uint16_t bg = D::BG;
+  char name[SdStorage::NAME_LEN];
   M5.Display.setFont(&fonts::Font2);
   fit(_sel >= 0 ? _files[_sel] : "", name, sizeof(name), DIALOG.w - 24);
 
   switch (_mode) {
-    case Mode::Confirm: {
-      const int cmp = FwImage::compare(_newVersion, _version);
-      char v[20];
-      text(&fonts::FreeSansBold9pt7b, cmp == 0 ? "Reinstall firmware?" : "Install firmware?", cx,
-           DIALOG.y + 20, middle_center, TFT_WHITE, bg);
-      text(&fonts::Font2, name, cx, DIALOG.y + 42, middle_center, TFT_WHITE, bg);
-      readable(_newVersion, v, sizeof(v));
-      snprintf(line, sizeof(line), "New: %s  (%lu KB)", v, (unsigned long)((_size + 512) / 1024));
-      text(&fonts::Font2, line, cx, DIALOG.y + 60, middle_center, TFT_WHITE, bg);
-      readable(_version, v, sizeof(v));
-      snprintf(line, sizeof(line), "Running: %s", v);
-      text(&fonts::Font2, line, cx, DIALOG.y + 77, middle_center, TFT_LIGHTGREY, bg);
-      text(&fonts::Font2, "Keep power on 30 s after the restart.", cx, DIALOG.y + 95, middle_center,
-           TFT_LIGHTGREY, bg);
-      button(BTN_LEFT, "Cancel", false);
-      button(BTN_RIGHT, "Install", true);
+    case Mode::Confirm:
+      D::ask(FwImage::compare(_newVersion, _version) == 0 ? "Reinstall firmware?" : "Install firmware?",
+             name, TFT_WHITE, _newVersion, _size, _version);
       break;
-    }
-    case Mode::ConfirmOlder: {
-      char v[20];
-      text(&fonts::FreeSansBold9pt7b, "Install OLDER firmware?", cx, DIALOG.y + 20, middle_center,
-           TFT_YELLOW, bg);
-      readable(_newVersion, v, sizeof(v));
-      snprintf(line, sizeof(line), "%s is older than", v);
-      text(&fonts::Font2, line, cx, DIALOG.y + 48, middle_center, TFT_WHITE, bg);
-      readable(_version, v, sizeof(v));
-      snprintf(line, sizeof(line), "the running %s.", v);
-      text(&fonts::Font2, line, cx, DIALOG.y + 66, middle_center, TFT_WHITE, bg);
-      text(&fonts::Font2, "Install it anyway?", cx, DIALOG.y + 92, middle_center, TFT_YELLOW, bg);
-      button(BTN_LEFT, "Cancel", false);
-      button(BTN_RIGHT, "Install", true);
+    case Mode::ConfirmOlder:
+      D::older(_newVersion, _version);
       break;
-    }
     case Mode::Result:
+      D::frame();
       text(&fonts::FreeSansBold9pt7b, "Not installed", cx, DIALOG.y + 24, middle_center, TFT_RED, bg);
       text(&fonts::Font2, name, cx, DIALOG.y + 56, middle_center, TFT_WHITE, bg);
       text(&fonts::Font2, _result, cx, DIALOG.y + 80, middle_center, TFT_WHITE, bg);
       text(&fonts::Font2, "The current firmware is unchanged.", cx, DIALOG.y + 100, middle_center,
            TFT_LIGHTGREY, bg);
-      button(BTN_LEFT, "OK", false);
+      D::button(BTN_LEFT, "OK", false);
       break;
     case Mode::Main:
       break;

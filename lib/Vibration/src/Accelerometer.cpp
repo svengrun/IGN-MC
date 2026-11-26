@@ -89,7 +89,7 @@ int Accelerometer::read(float* xyz, int max, bool* lost) {
     if (!M5.In_I2C.readRegister(_addr, FIFO_DATA, buf, k * FRAME, FREQ)) {
       flush();
       *lost = true;
-      return n;
+      return 0;                            // the frames read so far are before the gap: dropped too
     }
     for (int i = 0; i < k; i++) {
       const uint8_t* p = buf + i * FRAME;

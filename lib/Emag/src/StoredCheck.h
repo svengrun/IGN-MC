@@ -78,11 +78,14 @@ private:
     Values read = {};
     uint8_t mask = 0;
     bool   seen = false;
-    char   diff[48] = "";
+    char   diff[64] = "";   // all six names with ", " take 55 characters
   };
 
   static void onFlash(void* ctx, int side, const ConfigPoller::Settings& s, uint8_t led);
   void flashed(int side, const ConfigPoller::Settings& s, uint8_t led);
+  // Makes and saves a side's record (kind 0 = write, 1 = accept) and sets its result.
+  void store(int side, const ConfigPoller::Settings& v, uint8_t led, uint8_t kind, uint32_t time,
+             Result result);
   void check(int side);
   void log(const char* fmt, ...);
 

@@ -59,4 +59,6 @@ private:
   float    _rpm = 0.0f;
   bool     _active = false;
   uint32_t _lastPulseMs = 0;
+  uint16_t _seenHead = 0;          // _edgeHead at the last update() that saw a new edge
+  uint32_t _lastEdgeMs = 0;        // when update() last saw a new edge
 };

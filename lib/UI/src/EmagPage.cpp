@@ -4,6 +4,7 @@
 #include "EmagPage.h"
 #include <M5Unified.h>
 #include "Geometry.h"
+#include "Widgets.h"
 #include <math.h>
 
 namespace {
@@ -101,12 +102,7 @@ uint16_t bandColor(int v) {
 }
 
 void label(const char* s, int x, int y) {
-  M5.Display.setFont(&fonts::Font2);
-  M5.Display.setTextSize(1);
-  M5.Display.setTextDatum(middle_center);
-  M5.Display.setTextPadding(0);
-  M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
-  M5.Display.drawString(s, x, y);
+  Widgets::text(&fonts::Font2, s, x, y, middle_center, TFT_WHITE);
 }
 }  // namespace
 

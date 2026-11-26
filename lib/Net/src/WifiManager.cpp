@@ -6,27 +6,37 @@
 #include <ESPmDNS.h>
 #include <esp_random.h>
 #include <esp_wifi.h>
+#include <bootloader_random.h>
+#include <freertos/FreeRTOS.h>
 #include <stdarg.h>
+#include <string.h>
 
 namespace {
 constexpr uint32_t CHECK_MS = 500;
 constexpr const char* PW_CHARS = "abcdefghjkmnpqrstuvwxyz23456789";   // no 0/o, 1/l/i
 
-// Event ring: written by the Wi-Fi event task, read by loop(). One writer, one
-// reader, so plain indices are enough. A full ring drops new events.
+// Event ring: written by the Wi-Fi event task and by loop() (note()), read by
+// loop(). Two writers, so a push takes a slot under a spinlock (formatted first,
+// outside it). A full ring drops new events.
 struct Event { char text[72]; };
 constexpr uint8_t RING = 16;
 Event ring[RING];
 volatile uint8_t head = 0, tail = 0;
+portMUX_TYPE ringMux = portMUX_INITIALIZER_UNLOCKED;
 
 void push(const char* fmt, ...) {
-  const uint8_t next = (head + 1) % RING;
-  if (next == tail) return;
+  char t[sizeof(Event::text)];
   va_list ap;
   va_start(ap, fmt);
-  vsnprintf(ring[head].text, sizeof(ring[head].text), fmt, ap);
+  vsnprintf(t, sizeof(t), fmt, ap);
   va_end(ap);
-  head = next;
+  portENTER_CRITICAL(&ringMux);
+  const uint8_t next = (head + 1) % RING;
+  if (next != tail) {
+    memcpy(ring[head].text, t, sizeof(t));
+    head = next;
+  }
+  portEXIT_CRITICAL(&ringMux);
 }
 
 void onWifiEvent(arduino_event_id_t id, arduino_event_info_t info) {
@@ -59,10 +69,16 @@ void onWifiEvent(arduino_event_id_t id, arduino_event_info_t info) {
 }  // namespace
 
 bool WifiManager::nextEvent(char* buf, size_t n) {
-  if (tail == head) return false;
-  snprintf(buf, n, "%s", ring[tail].text);
-  tail = (tail + 1) % RING;
-  return true;
+  char t[sizeof(Event::text)];
+  portENTER_CRITICAL(&ringMux);
+  const bool any = tail != head;
+  if (any) {
+    memcpy(t, ring[tail].text, sizeof(t));
+    tail = (tail + 1) % RING;
+  }
+  portEXIT_CRITICAL(&ringMux);
+  if (any) snprintf(buf, n, "%s", t);
+  return any;
 }
 
 void WifiManager::note(const char* fmt, ...) {
@@ -87,14 +103,30 @@ void WifiManager::begin() {
     if (_prefs.isKey("ssid")) _prefs.getString("ssid", _ssid, sizeof(_ssid));
     if (_prefs.isKey("pass")) _prefs.getString("pass", _pass, sizeof(_pass));
   }
-  if (strlen(_apPw) < 8) {
-    for (int i = 0; i < 8; i++) _apPw[i] = PW_CHARS[esp_random() % strlen(PW_CHARS)];
-    _apPw[8] = 0;
-    if (_prefsOk) _prefs.putString("appw", _apPw);
-  }
+  if (strlen(_apPw) < 8) makeApPassword(false);
   WiFi.persistent(false);       // our own NVS keys, not the SDK's
   WiFi.onEvent(onWifiEvent);
   apply();
+}
+
+// 8 random characters. With the radio off esp_random() alone isn't truly random, so the
+// hardware entropy source is switched on for it (it uses the ADC / RF, so it is off again
+// before anything else reads them; it must not be used while Wi-Fi runs). With the radio
+// on, esp_random() is truly random by itself.
+void WifiManager::makeApPassword(bool radioOn) {
+  if (!radioOn) bootloader_random_enable();
+  for (int i = 0; i < 8; i++) _apPw[i] = PW_CHARS[esp_random() % strlen(PW_CHARS)];
+  if (!radioOn) bootloader_random_disable();
+  _apPw[8] = 0;
+  if (_prefsOk) _prefs.putString("appw", _apPw);
+}
+
+void WifiManager::newApPassword() {
+  if (_mode != Mode::Ap) return;   // the radio runs: esp_random() is good
+  makeApPassword(true);
+  note("Wi-Fi AP: new password made on the device");
+  _changes++;
+  apply();                         // joined devices drop and join again with the new one
 }
 
 void WifiManager::setMode(Mode m) {

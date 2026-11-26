@@ -275,10 +275,7 @@ void ConfigPoller::verify() {
         finishWrite(WriteState::Failed, _wBuf);
         return;
       }
-      // The shift is compared in steps: 0x00 and 0xFF both mean 0.
-      const bool same = f == SHIFT ? Emag::shiftSteps(s.raw[f]) == _wVal[i].shift
-                                   : s.raw[f] == rawOf(_wVal[i], f);
-      if (!same) {
+      if (!matches(i, f)) {               // the same rule as each setting's read-back
         snprintf(_wBuf, sizeof(_wBuf), "Read-back differs: %s %s", i ? "right" : "left", NAME[f]);
         finishWrite(WriteState::Failed, _wBuf);
         return;

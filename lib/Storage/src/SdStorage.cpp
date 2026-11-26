@@ -82,7 +82,8 @@ bool SdStorage::checkPresent() {
 }
 
 bool SdStorage::mount() {
-  if (logFile.isOpen()) return _mounted;
+  // An open log file or web download keeps the card as it is (a remount would end them).
+  if (logFile.isOpen() || dlFile.isOpen()) return _mounted;
   startSpi();
   readFile.close();
   dlFile.close();
@@ -112,25 +113,22 @@ int SdStorage::listFiles(const char* ext, Name* names, int max) {
   if (!_mounted) return 0;
   FsFile root, f;
   if (!root.open("/")) { lost(); return 0; }
+  // Every entry is looked at; the list keeps the max highest names, sorted descending
+  // (insertion into a sorted list: once full, a name lower than the last one is skipped).
   int n = 0;
-  while (n < max && f.openNext(&root, O_RDONLY)) {
+  if (max <= 0) { root.close(); return 0; }
+  while (f.openNext(&root, O_RDONLY)) {
     char name[NAME_LEN];
-    if (!f.isDir() && f.getName(name, sizeof(name)) && name[0] != '.' && endsWith(name, ext)) {
-      strncpy(names[n], name, NAME_LEN - 1);
-      names[n][NAME_LEN - 1] = 0;
-      n++;
+    if (!f.isDir() && f.getName(name, sizeof(name)) && name[0] != '.' && endsWith(name, ext) &&
+        (n < max || strcasecmp(name, names[n - 1]) > 0)) {
+      int j = n < max ? n++ : max - 1;   // full: the lowest (last) one goes
+      for (; j > 0 && strcasecmp(names[j - 1], name) < 0; j--) memcpy(names[j], names[j - 1], NAME_LEN);
+      strncpy(names[j], name, NAME_LEN - 1);
+      names[j][NAME_LEN - 1] = 0;
     }
     f.close();
   }
   root.close();
-  // Insertion sort, descending (small lists).
-  for (int i = 1; i < n; i++)
-    for (int j = i; j > 0 && strcasecmp(names[j - 1], names[j]) < 0; j--) {
-      Name t;
-      memcpy(t, names[j], NAME_LEN);
-      memcpy(names[j], names[j - 1], NAME_LEN);
-      memcpy(names[j - 1], t, NAME_LEN);
-    }
   return n;
 }
 
@@ -212,13 +210,14 @@ float lastStamp(FsFile& f) {
   return -1;
 }
 
-constexpr int STAMP_CACHE = 64;
+constexpr int STAMP_CACHE = SdStorage::LOG_LIST_MAX;   // a whole list stays cached
 SdStorage::LogInfo stampCache[STAMP_CACHE];
 int stampNext = 0;
 }  // namespace
 
 int SdStorage::listLogs(LogInfo* out, int max) {
   if (!_mounted) return 0;
+  if (max > LOG_LIST_MAX) max = LOG_LIST_MAX;   // more would miss the stamp cache every time
   FsFile root, f;
   if (!root.open("/")) { lost(); return 0; }
   int n = 0;

@@ -61,7 +61,21 @@ void TachInput::update() {
   uint32_t sum = _sumTicks, n = _periods;
   _sumTicks = 0;
   _periods = 0;
+  const uint16_t head = _edgeHead;
   portEXIT_CRITICAL(&_mux);
+
+  // The capture counter wraps every ~54 s, so an edge older than TIMEOUT_MS must
+  // never be paired with the next one: it could look like a short period after a
+  // wrap. Checked on every edge, also single ones that never made a period (prop
+  // turned by hand, a noise edge), not only after a counted run.
+  if (head != _seenHead) {
+    _seenHead = head;
+    _lastEdgeMs = millis();
+  } else if (millis() - _lastEdgeMs > TIMEOUT_MS) {
+    portENTER_CRITICAL(&_mux);
+    if (_edgeHead == head) _haveLast = false;   // still no new edge
+    portEXIT_CRITICAL(&_mux);
+  }
 
   if (n > 0) {
     _rpm = 60.0f * TICKS_PER_S * n / ((float)_ppr * sum);
@@ -70,11 +84,6 @@ void TachInput::update() {
   } else if (_active && millis() - _lastPulseMs > TIMEOUT_MS) {
     _rpm = 0.0f;
     _active = false;
-    // The capture counter wraps every ~54 s, so after a pause the next edge
-    // only starts a new period instead of being measured against an old one.
-    portENTER_CRITICAL(&_mux);
-    _haveLast = false;
-    portEXIT_CRITICAL(&_mux);
   }
 }
 
