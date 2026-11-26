@@ -84,6 +84,13 @@ bool parseReply(const char* s, char& letter, uint8_t& value) {
   int hi = hexValue(s[1]);
   int lo = hi < 0 ? -1 : hexValue(s[2]);
   if (lo < 0) return false;
+  // Then the line ends, or two more hex digits (the 4-digit "p" reply) and the end:
+  // other text ("dead...", "cafe...") isn't a reply. A command echo run on without its
+  // CR ("n14/n", as seen once inside a frame in the live capture) still counts.
+  const char* t = s + 3;
+  if (hexValue(t[0]) >= 0 && hexValue(t[1]) >= 0) t += 2;
+  while (*t == ' ') t++;
+  if (*t != 0 && *t != CR && *t != '\n' && *t != '/') return false;
   letter = s[0];
   value = (uint8_t)(hi << 4 | lo);
   return true;

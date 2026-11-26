@@ -318,36 +318,37 @@ void WebUi::handleUpload() {
       if (!hostOk())      return refuseUpload("Wrong host name");
       if (!fromPage())    return refuseUpload("Missing X-IGN-MC header");
       if (_lock.locked()) return refuseUpload("Engine turning: update blocked");
-      FwTrial::confirm();   // the IDF refuses an install while the running image is on trial
-      if (!Update.begin(_upSize ? _upSize : UPDATE_SIZE_UNKNOWN))
-        return refuseUpload(_upSize ? "File too big for the firmware slot" : "Can't start the update");
-      _upBegun = true;
-      _upOk = true;
+      _upOk = true;             // the update itself starts once the header passed (first chunk)
       strcpy(_upMsg, "");
-      _log.record("FW", "Web upload from %s started (%u KB), running %s", _upFrom,
-                  (unsigned)((_upTotal + 512) / 1024), _version);
-      if (_hooks.installBegin) _hooks.installBegin();
       break;
     }
     case UPLOAD_FILE_WRITE:
       if (!_upOk) return;
       if (_hooks.tick) _hooks.tick();   // loop() doesn't run during the upload
       if (_lock.locked()) return refuseUpload("Engine turning: update stopped");
-      if (_upDone == 0 && (up.currentSize == 0 || up.buf[0] != 0xE9))
-        return refuseUpload("Not an ESP32 firmware image");
-      if (_upDone < sizeof(_upHead)) {   // built for another chip: the bootloader would refuse it
-        // The chip id is in header bytes 12..13: collect the first 16 bytes, whatever the
-        // chunk sizes, and check once they are all here.
-        const size_t k = min(up.currentSize, sizeof(_upHead) - _upDone);
-        memcpy(_upHead + _upDone, up.buf, k);
-        const int chip = _upDone + k < sizeof(_upHead) ? CONFIG_IDF_FIRMWARE_CHIP_ID
-                                                       : FwImage::chipId(_upHead, sizeof(_upHead));
+      if (!_upBegun) {
+        // First chunk: image magic and chip id (header bytes 12..13) before anything is
+        // touched. Only then is a firmware on trial confirmed (the IDF refuses an install
+        // while it is pending) and the spare slot erased: a wrong file leaves both alone.
+        // The server fills its upload buffer (1436 bytes) before the first chunk, so the
+        // 16 header bytes are all in it unless the file is shorter.
+        if (up.currentSize < sizeof(_upHead) || up.buf[0] != 0xE9)
+          return refuseUpload("Not an ESP32 firmware image");
+        memcpy(_upHead, up.buf, sizeof(_upHead));
+        const int chip = FwImage::chipId(_upHead, sizeof(_upHead));
         if (chip != CONFIG_IDF_FIRMWARE_CHIP_ID) {
           char why[64];
           snprintf(why, sizeof(why), "Firmware for another board (%s, this one is %s)",
                    FwImage::chipName(chip), FwImage::chipName(CONFIG_IDF_FIRMWARE_CHIP_ID));
           return refuseUpload(why);
         }
+        FwTrial::confirm();
+        if (!Update.begin(_upSize ? _upSize : UPDATE_SIZE_UNKNOWN))
+          return refuseUpload(_upSize ? "File too big for the firmware slot" : "Can't start the update");
+        _upBegun = true;
+        _log.record("FW", "Web upload from %s started (%u KB), running %s", _upFrom,
+                    (unsigned)((_upTotal + 512) / 1024), _version);
+        if (_hooks.installBegin) _hooks.installBegin();
       }
       _img.feed(up.buf, up.currentSize);
       if (Update.write(up.buf, up.currentSize) != up.currentSize)
@@ -437,6 +438,9 @@ void WebUi::cancelInstall(const char* why) {
 void WebUi::handleLogs() {
   if (_lock.locked()) return sendError(423, "Engine turning: log files are blocked");
   if (!_logList) return sendError(500, "Out of memory");
+  // A card pulled while nothing was open still counts as mounted: ask it first (CID read),
+  // so the list says "No SD card" and not the old card's size with no files.
+  if (_sd.mounted()) _sd.checkPresent();
   if (!_sd.mounted()) _sd.mount();   // no card: a quick probe, no 2 s wait
   char info[32];
   _sd.info(info, sizeof(info));

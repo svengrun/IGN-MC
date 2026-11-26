@@ -141,11 +141,10 @@ bool SdStorage::openLog(char* nameOut, size_t len) {
   if (!root.open("/")) { lost(); return false; }
   while (f.openNext(&root, O_RDONLY)) {
     char name[NAME_LEN];
-    int num;
-    if (f.getName(name, sizeof(name)) && strlen(name) == 11 &&
-        strncasecmp(name, "LOG", 3) == 0 && endsWith(name, ".TXT") &&
-        sscanf(name + 3, "%4d", &num) == 1 && num > highest)
-      highest = num;
+    if (f.getName(name, sizeof(name)) && isLogName(name)) {   // LOGnnnn.TXT, four digits
+      const int num = atoi(name + 3);
+      if (num > highest) highest = num;
+    }
     f.close();
   }
   root.close();
@@ -248,14 +247,15 @@ int SdStorage::listLogs(LogInfo* out, int max) {
     }
   for (int i = 0; i < n; i++) {   // last time stamps: cached per name and size
     LogInfo& e = out[i];
-    for (const LogInfo& c : stampCache)
-      if (c.size == e.size && strcasecmp(c.name, e.name) == 0) { e.seconds = c.seconds; break; }
-    if (e.seconds > -2) continue;
+    int same = -1;                 // this name's entry (the open log grows: a new size each time)
+    for (int c = 0; c < STAMP_CACHE; c++)
+      if (strcasecmp(stampCache[c].name, e.name) == 0) { same = c; break; }
+    if (same >= 0 && stampCache[same].size == e.size) { e.seconds = stampCache[same].seconds; continue; }
     FsFile r;
     e.seconds = r.open(e.name, O_RDONLY) ? lastStamp(r) : -1;
     r.close();
-    stampCache[stampNext] = e;
-    stampNext = (stampNext + 1) % STAMP_CACHE;
+    if (same >= 0) stampCache[same] = e;   // updated in place, so it never pushes others out
+    else { stampCache[stampNext] = e; stampNext = (stampNext + 1) % STAMP_CACHE; }
   }
   return n;
 }

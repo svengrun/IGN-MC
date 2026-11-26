@@ -327,14 +327,14 @@ void SetupPage::onProgress(void* self, int pct) {
   char buf[16];
   snprintf(buf, sizeof(buf), "Writing %d %%", pct);
   text(&fonts::Font2, buf, DIALOG.x + DIALOG.w / 2, PROGRESS.y + PROGRESS.h + 12, middle_center,
-       TFT_WHITE, 0x0841, 120);
+       TFT_WHITE, Widgets::InstallDialog::BG, 120);
 }
 
 // Blocking: the page manager isn't running while the image is written.
 void SetupPage::install() {
   _log.record("FW", "SD install of %s from %s started, running %s", _newVersion, _files[_sel], _version);
   _log.flushSd();
-  M5.Display.fillRect(BTN_LEFT.x, BTN_LEFT.y, BTN_RIGHT.x + BTN_RIGHT.w - BTN_LEFT.x, BTN_LEFT.h, 0x0841);
+  M5.Display.fillRect(BTN_LEFT.x, BTN_LEFT.y, BTN_RIGHT.x + BTN_RIGHT.w - BTN_LEFT.x, BTN_LEFT.h, Widgets::InstallDialog::BG);
   M5.Display.drawRect(PROGRESS.x, PROGRESS.y, PROGRESS.w, PROGRESS.h, TFT_LIGHTGREY);
   _lastPct = -1;
   onProgress(this, 0);
@@ -343,7 +343,7 @@ void SetupPage::install() {
   if (r == SdFirmwareUpdate::Result::Ok) {
     _log.record("FW", "Installed %s (was %s), restarting", _newVersion, _version);
     text(&fonts::Font2, "Installed. Restarting...", DIALOG.x + DIALOG.w / 2,
-         PROGRESS.y + PROGRESS.h + 12, middle_center, TFT_GREEN, 0x0841, 200);
+         PROGRESS.y + PROGRESS.h + 12, middle_center, TFT_GREEN, Widgets::InstallDialog::BG, 200);
     _log.flushSd();
     delay(1500);
     ESP.restart();

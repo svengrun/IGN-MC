@@ -136,7 +136,11 @@ void EmagPage::background() {
   }
   if (_stopRightPending && millis() - _leaveMs >= SIDE_GAP_MS) {
     _stopRightPending = false;
-    _sides[1].ign->setStreamMode(Emag::StreamMode::Off);
+    // The next page may have taken the port meanwhile (the Config poller sends its own
+    // "/*" + "/I0"): then the stream is off already, and a second "/I0" would only reset
+    // that side's parser in the middle of the poller's start.
+    if (_sides[1].ign->streamMode() != Emag::StreamMode::Off)
+      _sides[1].ign->setStreamMode(Emag::StreamMode::Off);
   }
 }
 

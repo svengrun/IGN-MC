@@ -345,9 +345,19 @@ void answerUsbCommand() {
       else if (strcmp(buf, "screenshot") == 0) {
         // Content dimmed (CoreS3 in the dark): shoot the page at full colour, then dim it again.
         const uint8_t dim = Dim::level();
-        if (dim < 255 && pagesStarted) { Dim::setLevel(255); pages.repaint(); pages.update(); }   // update():
-        sendScreenshot();                                         // the values (pages draw them there)
-        if (dim < 255 && pagesStarted) { Dim::setLevel(dim); pages.repaint(); }
+        // The install prompt is drawn over the page: drawn again after each repaint.
+        if (dim < 255 && pagesStarted) {
+          Dim::setLevel(255);
+          pages.repaint();
+          if (installPrompt.isOpen()) installPrompt.redraw();
+          else pages.update();   // the values (pages draw them there)
+        }
+        sendScreenshot();
+        if (dim < 255 && pagesStarted) {
+          Dim::setLevel(dim);
+          pages.repaint();
+          installPrompt.redraw();
+        }
       }
       else if (strcmp(buf, "bus") == 0) {    // bus voltage to 3 decimals, 256 samples (calibration)
         const float mv = busVoltage.pinMilliVolts(256);

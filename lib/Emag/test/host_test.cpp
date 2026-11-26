@@ -61,6 +61,14 @@ int main() {
   for (int s = -9; s <= 9; s++) assert(shiftSteps(shiftRaw((int8_t)s)) == s);
   assert(parseReply("m0E", l, v) && rpmLimit(v) == 3584);
   assert(!parseReply("/W", l, v));
+  // Only a whole reply counts: 2 hex digits, or 4 for "p", then the end of the line.
+  assert(parseReply("pBD00", l, v) && l == 'p' && v == 0xBD);
+  assert(parseReply("n14 \r", l, v) && v == 0x14);
+  assert(!parseReply("dead", l, v));
+  assert(!parseReply("cafe", l, v));
+  assert(!parseReply("n14x", l, v));
+  assert(!parseReply("pBD00F", l, v));
+  assert(parseReply("n14/n", l, v) && v == 0x14);   // echo run on without its CR
   assert(!parseReply("n1", l, v));
   assert(!parseReply("/N14", l, v));                // a command line is not a reply
   assert(parseReply("w8C", l, v) && pMagVolts(v) > 14.49f && pMagVolts(v) < 14.51f);

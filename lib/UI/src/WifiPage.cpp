@@ -110,7 +110,7 @@ void WifiPage::drawInfo() {
   using Mode = WifiManager::Mode;
   using Link = WifiManager::Link;
   M5.Display.fillRect(0, INFO.y, Layout::SCREEN_W, Layout::CONTENT_H - INFO.y, TFT_BLACK);
-  char buf[48], name[24];
+  char buf[56], name[24];   // "Client network: " + a 32-character network name
   snprintf(name, sizeof(name), "%s.local", WifiManager::hostName());
   const String ip = _wifi.ip().toString();
   const char* qr = nullptr;

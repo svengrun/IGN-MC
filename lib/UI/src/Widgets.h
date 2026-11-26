@@ -21,7 +21,7 @@ namespace InstallDialog {
 constexpr Rect DIALOG    = {20, 30, 280, 170};
 constexpr Rect BTN_LEFT  = {34, 140, 116, 40};    // Cancel / OK
 constexpr Rect BTN_RIGHT = {166, 140, 116, 40};   // Install
-constexpr uint16_t BG    = 0x0841;
+constexpr uint16_t BG    = TFT_BLACK;   // black: easier to read than the earlier dark grey (user)
 void frame();                                         // the empty box
 void button(const Rect& r, const char* label, bool primary);
 // "Install ...?" (title), a second line, New (version, size) and Running, Cancel / Install.

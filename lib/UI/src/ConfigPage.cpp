@@ -106,8 +106,11 @@ void ConfigPage::onTap(int x, int y) {
       return;
     }
     _armedAt = 0;
+    // All or nothing: every banner side needs fresh values, or none is accepted.
     bool ok = true;
     for (int i = 0; i < 2; i++)
+      if ((_bannerSides & (1 << i)) && !_poller.writable(i)) ok = false;
+    for (int i = 0; ok && i < 2; i++)
       if (_bannerSides & (1 << i)) ok = _stored.accept(i, 0) && ok;
     if (ok) Feedback::click(); else Feedback::refuse();   // e.g. a side not read recently
     if (ok) closeBanner(); else drawBanner();

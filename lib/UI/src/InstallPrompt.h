@@ -17,6 +17,7 @@ public:
   void open(const char* newVersion, const char* running, size_t size);
   void close() { _open = false; }
   bool isOpen() const { return _open; }
+  void redraw() { if (_open) draw(); }   // after something drew over it (a screenshot repaint)
   Action onTap(int x, int y);       // Install only once confirmed (twice for an older one)
   void drawBusy(const char* msg);   // in place of the buttons, e.g. "Installing..."
 
