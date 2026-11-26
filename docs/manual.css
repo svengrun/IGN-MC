@@ -15,6 +15,11 @@ h2 { font-size: 13pt; margin-top: 16pt; color: #1f6fb4; }
 h3 { font-size: 11pt; margin-top: 12pt; }
 h2, h3 { page-break-after: avoid; }
 table { border-collapse: collapse; width: 100%; margin: 8pt 0; page-break-inside: avoid; }
+/* Tables longer than a page (::: longtable in the text) break between rows; kept whole, they were
+   pushed to the next page and left their section heading alone on a blank page. */
+.longtable table { page-break-inside: auto; }
+.longtable tr { break-inside: avoid; page-break-inside: avoid; }
+.longtable thead { display: table-header-group; }
 /* A lead-in paragraph stays on the same page as the table or figures after it */
 p:has(+ table), p:has(+ .pair), p:has(+ figure) { break-after: avoid; page-break-after: avoid; }
 th, td { border: 1px solid #ccc; padding: 4pt 6pt; text-align: left; vertical-align: top; }

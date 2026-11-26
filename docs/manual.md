@@ -470,8 +470,8 @@ only change while the Config page is open on the unit.
   values read. Edited fields are outlined until they have been written and
   read back. Red means left and right differ. What each setting does: see 5.1.
   A value that wasn't as written at power-up shows the written value under it,
-  with one red line below the table: "Left not as written by IGN-MC on
-  <date of that write>" (see "Not as written" in 4.3). Below it, **Accept
+  with one red line below the table: "Left not as written by IGN-MC on",
+  followed by the date of that write (see "Not as written" in 4.3). Below it, **Accept
   left as is** and **Forget left reference** (each asks first), under the same
   rule as Write: Config page shown on the unit, engine stopped.
 
@@ -640,6 +640,8 @@ FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
 
 # 8. Messages and what to do
 
+::: longtable
+
 | Message | Meaning | What to do |
 |---|---|---|
 | **CHECK IGNITION** | The ignitions' timing differs by more than 6° | Expected during a mag check. Otherwise follow your aircraft's procedures for an ignition problem. |
@@ -660,6 +662,11 @@ FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
 | Not an IGN-MC firmware | The file is not IGN-MC firmware | Use a `.m5fw` from an IGN-MC release. |
 | Firmware for another board | The file is for the Core2 and the unit is a CoreS3, or the other way round | Use the file for this board: `ign-mc-cores3-…` for a CoreS3, `ign-mc-…` without "cores3" for a Core2. |
 | Not confirmed on the device in time | A web upload waited 2 minutes without **Install** on the unit | Upload again and tap **Install** on the unit. |
+| Not an ESP32 firmware image | The uploaded file isn't a firmware image at all | Use a `.m5fw` from an IGN-MC release. |
+| Engine turning: update stopped | The engine started while a web upload was running | Upload again with the engine stopped. |
+| One firmware file per upload | More than one file was sent in one upload (not possible from the web page) | Upload one file. |
+
+:::
 
 # 9. Specifications
 
