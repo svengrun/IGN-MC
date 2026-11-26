@@ -15,11 +15,14 @@
 //   GET  /api/state    JSON: engine, power, settings of both sides, write state
 //   POST /api/config   l=1&lc=..&ln=..&lm=..&ld=..&lt=..  (and/or r=1&rc=..), time=<Unix s>
 //                      (the browser's clock, kept with the stored-check record)
+//   POST /api/stored   side=0|1, act=accept|forget, time=<Unix s>: the stored check's
+//                      record (StoredCheck); Config page shown, engine stopped
 //   GET  /api/log?from=N   text lines, X-Next header = next position
 //   POST /api/update   multipart .m5fw upload, X-Size header = file size. The image is
 //                      written to the spare slot, then waits (STAGE_MS) for someone to
 //                      confirm it on the device: confirmInstall() / cancelInstall().
-//   POST /api/wifi     ssid, pass, client=1 (switch to client mode)
+//   POST /api/wifi     ssid, pass, client=1 (switch to client mode); or forget=1 (delete the
+//                      saved client network; refused in client mode)
 //   GET  /api/logs     JSON: the SD card's LOGnnnn.TXT files (name, size, last time stamp)
 //   GET  /api/logfile?n=LOG0001.TXT   one log file. Sent a few KB per loop pass without
 //                      waiting on the network, so the display and the TDA keep running;
@@ -75,6 +78,7 @@ private:
   void refuseUpload(const char* why);
   void handleState();
   void handleConfig();
+  void handleStored();
   void handleLog();
   void handleWifi();
   void handleLogs();

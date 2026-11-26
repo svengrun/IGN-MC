@@ -11,6 +11,9 @@
 // and the LED mode fresh, no write running) is compared with that record, once
 // per boot: Same = the values were stored, Differs = they weren't, or someone
 // changed them since with another tool. A side with no record shows None.
+// After a deliberate change with another tool, accept() makes the values read
+// now the record (kind 1, checked like a write from then on), and forget()
+// deletes the record (None, not checked until the next write).
 // No UI code in here.
 
 #include <stdint.h>
@@ -31,7 +34,9 @@ public:
     uint8_t  version;                  // REC_VERSION
     int8_t   shift;                    // steps
     uint8_t  maxAdv, maxRpm, delay, ppr, led;
-    uint16_t writeNo;                  // record only
+    uint8_t  kind;                     // record only: 0 = IGN-MC write, 1 = accepted as read
+                                       // (was padding, so version-2 records keep their size)
+    uint16_t writeNo;                  // record only (writes and accepts share the counter)
     uint32_t time;                     // record only: Unix time of the write (the browser's clock), 0 = unknown
     char     fw[16];                   // record only: firmware that wrote it
   };
@@ -42,6 +47,12 @@ public:
   // Unix time (s) to keep with the next write's record: the web page sends its clock with
   // each write (no clock on the board). 0 = unknown.
   void setWriteTime(uint32_t unixTime) { _nextTime = unixTime; }
+  // Take the values read now as the record (Differs only, side writable, no write running).
+  // unixTime: the browser's clock, 0 = unknown (on the device). false + why if refused.
+  bool accept(int side, uint32_t unixTime, const char** why = nullptr);
+  // Delete the record: the side counts as never written. false + why if there is none.
+  bool forget(int side, const char** why = nullptr);
+  bool          accepted(int side) const { return _side[side].rec.kind == 1; }
 
   Result        result(int side) const { return _side[side].result; }
   uint16_t      writeNo(int side) const { return _side[side].rec.writeNo; }   // 0 = none

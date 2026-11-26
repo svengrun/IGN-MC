@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
-// SD card in the Core2's slot (SPI: SCK G18, MISO G38, MOSI G23, CS G4; the
-// bus is shared with the display). SdFat, so FAT16, FAT32 and exFAT all work
+// SD card in the unit's slot (SPI: Core2 SCK G18, MISO G38, MOSI G23; CoreS3 SCK G36,
+// MISO G35, MOSI G37; CS G4 on both; the bus is shared with the display). SdFat, so FAT16, FAT32 and exFAT all work
 // (the Arduino SD library in this core is built without exFAT).
 // Only this file's .cpp includes SdFat.h: its File type would clash with
 // Arduino's fs::File elsewhere. No UI code in here.
@@ -18,7 +18,7 @@ public:
 
   explicit SdStorage(int csPin) : _cs(csPin) {}
 
-  // (Re)mounts the card. No card-detect pin on the Core2, so call it when the
+  // (Re)mounts the card. No card-detect pin on either board, so call it when the
   // card is needed. While the log file is open it only reports the state.
   bool mount();
   bool mounted() const { return _mounted; }

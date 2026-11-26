@@ -24,7 +24,10 @@ public:
 
   Mode mode() const { return _mode; }
   void setMode(Mode m);         // saved; restarts Wi-Fi
-  bool setClient(const char* ssid, const char* pass);   // saved; applied if in client mode
+  // Saved; in client mode joined at once (applyNow), or later with rejoin().
+  bool setClient(const char* ssid, const char* pass, bool applyNow = true);
+  void rejoin();                // client mode: join the saved network again
+  void forgetClient();          // deletes the client network (NVS too); client mode -> Off
 
   bool        everOn() const { return _everOn; }        // Wi-Fi was started at least once
   Link        link() const { return _link; }

@@ -17,6 +17,12 @@ constexpr Rect QR = {226, 64, 90, 90};
 constexpr int LINE_X = 8, LINE_Y = 74, LINE_STEP = 24, VALUE_X = 94;
 constexpr int VALUE_W = QR.x - 4 - VALUE_X;       // value width that clears the QR code
 constexpr int FOOT_Y = 204;
+// Forget the saved client network (AP / Off only: in client mode the footer shows the
+// web page hint, and forgetting would drop the link). Two taps, like Accept on Config.
+constexpr Rect BTN_FORGET = {240, 191, 74, 26};
+constexpr Rect HIT_FORGET = {228, 184, 92, 42};    // touches land low and at x = 319 on the right
+constexpr Rect FOOT_TEXT  = {0, 192, 234, 26};     // footer text clip, left of the button
+constexpr uint32_t ARM_MS = 3000;                  // second Forget tap within this
 constexpr Rect BOX = {20, 70, 280, 100};          // install progress
 constexpr Rect BAR = {34, 130, 252, 18};
 
@@ -49,12 +55,31 @@ void WifiPage::onEnter() {
   text(&fonts::FreeSansBold9pt7b, "Wi-Fi", 4, 12, middle_left, TFT_WHITE);
   _shown = 0xFFFFFFFF;
   _lastCheck = 0;
+  _armedAt = 0;
   update();
+}
+
+bool WifiPage::forgetShown() const {
+  return _wifi.mode() != WifiManager::Mode::Client && _wifi.clientConfigured();
+}
+
+void WifiPage::drawForget() {
+  if (!forgetShown()) return;
+  const Rect& r = BTN_FORGET;
+  const uint16_t bg = _armedAt ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_BLACK;
+  M5.Display.fillRoundRect(r.x, r.y, r.w, r.h, 4, bg);
+  M5.Display.drawRoundRect(r.x, r.y, r.w, r.h, 4, _armedAt ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_DARKGREY);
+  text(&fonts::Font2, _armedAt ? "Sure?" : "Forget", r.x + r.w / 2, r.y + r.h / 2, middle_center,
+       _armedAt ? (uint16_t)TFT_BLACK : (uint16_t)TFT_WHITE, bg);
 }
 
 void WifiPage::update() {
   if (millis() - _lastCheck < 250) return;
   _lastCheck = millis();
+  if (_armedAt && millis() - _armedAt >= ARM_MS) {   // second tap didn't come
+    _armedAt = 0;
+    drawForget();
+  }
   if (_wifi.changes() == _shown) return;
   _shown = _wifi.changes();
   drawButtons();
@@ -85,7 +110,7 @@ void WifiPage::drawInfo() {
   switch (_wifi.mode()) {
     case Mode::Off:
       text(&fonts::Font2, "Wi-Fi is off.", LINE_X, LINE_Y, middle_left, TFT_WHITE);
-      text(&fonts::Font2, "AP: the Core2 makes its own network.", LINE_X, LINE_Y + LINE_STEP, middle_left, TFT_DARKGREY);
+      text(&fonts::Font2, "AP: the unit makes its own network.", LINE_X, LINE_Y + LINE_STEP, middle_left, TFT_DARKGREY);
       text(&fonts::Font2, "Client: joins the saved network.", LINE_X, LINE_Y + 2 * LINE_STEP, middle_left, TFT_DARKGREY);
       break;
     case Mode::Ap: {
@@ -128,13 +153,24 @@ void WifiPage::drawInfo() {
   else {
     if (_wifi.clientConfigured()) snprintf(buf, sizeof(buf), "Client network: %s", _wifi.clientSsid());
     else snprintf(buf, sizeof(buf), "Client network: set it on the web page");
+    M5.Display.setClipRect(FOOT_TEXT.x, FOOT_TEXT.y, FOOT_TEXT.w, FOOT_TEXT.h);   // long names
     text(&fonts::Font2, buf, LINE_X, FOOT_Y, middle_left, TFT_DARKGREY);
+    M5.Display.clearClipRect();
+    drawForget();
   }
 }
 
 void WifiPage::onTap(int x, int y) {
   for (int i = 0; i < 3; i++)
-    if (Feedback::hit(HIT[i], x, y)) _wifi.setMode((WifiManager::Mode)i);
+    if (Feedback::hit(HIT[i], x, y)) { _armedAt = 0; _wifi.setMode((WifiManager::Mode)i); return; }
+  if (!forgetShown() || !Feedback::hit(HIT_FORGET, x, y)) return;
+  if (!_armedAt) {                                 // first tap: ask again
+    _armedAt = millis() ? millis() : 1;
+    drawForget();
+    return;
+  }
+  _armedAt = 0;
+  _wifi.forgetClient();                            // changes() bumps: update() redraws the page
 }
 
 void WifiPage::drawInstall(int pct) {

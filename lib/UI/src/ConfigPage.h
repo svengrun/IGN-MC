@@ -16,7 +16,8 @@
 // running web write ("Writing", then "Written" / "Write failed").
 // Stored check (StoredCheck): when the first read after power-up differs from
 // IGN-MC's last write, a red banner covers the title row (once per power-up,
-// a tap closes it); each shown value that differs gets "written X" under it
+// Close or a tap on it closes it; Accept, tapped twice, makes the values read
+// now the reference: StoredCheck::accept); each shown value that differs gets "written X" under it
 // (and a red box on a black cell), and a red tag next to the title names the
 // ones not shown here (start delay, ppr, LED mode), until the next write.
 // Unavailable while the engine lock is set (either tach above 50 rpm):
@@ -40,7 +41,7 @@ private:
   struct Cell {                    // what is on screen, to redraw only on change
     char text[12] = {};
     bool red = false;
-    char sub[20] = {};             // "written X" (stored check), "" = none
+    char sub[20] = {};             // "written X" / "accepted X" (stored check), "" = none
     bool frame = false;            // red box drawn around it
     bool drawn = false;
   };
@@ -64,4 +65,5 @@ private:
   bool     _tagShown = false;      // _tag is what the screen shows
   bool     _banner = false;        // "not as written" banner over the title row
   uint8_t  _bannerSides = 0;       // bit 0 left, bit 1 right
+  uint32_t _armedAt = 0;           // Accept tapped once (millis), 0 = not
 };

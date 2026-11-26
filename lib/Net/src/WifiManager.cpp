@@ -104,7 +104,7 @@ void WifiManager::setMode(Mode m) {
   apply();
 }
 
-bool WifiManager::setClient(const char* ssid, const char* pass) {
+bool WifiManager::setClient(const char* ssid, const char* pass, bool applyNow) {
   if (!ssid || !*ssid || strlen(ssid) >= sizeof(_ssid) || strlen(pass) >= sizeof(_pass)) return false;
   strcpy(_ssid, ssid);
   strcpy(_pass, pass);
@@ -113,8 +113,23 @@ bool WifiManager::setClient(const char* ssid, const char* pass) {
     _prefs.putString("pass", _pass);
   }
   _changes++;
-  if (_mode == Mode::Client) apply();
+  if (applyNow && _mode == Mode::Client) apply();
   return true;
+}
+
+void WifiManager::rejoin() {
+  if (_mode == Mode::Client) apply();
+}
+
+void WifiManager::forgetClient() {
+  memset(_ssid, 0, sizeof(_ssid));
+  memset(_pass, 0, sizeof(_pass));
+  if (_prefsOk) {
+    _prefs.remove("ssid");
+    _prefs.remove("pass");
+  }
+  _changes++;
+  if (_mode == Mode::Client) setMode(Mode::Off);   // nothing left to join
 }
 
 void WifiManager::apply() {

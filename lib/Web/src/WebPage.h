@@ -49,6 +49,7 @@ select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{
 <div class="row" style="margin-top:10px"><button id="write" class="pri">Write changes</button><button id="copy">Copy left to right</button><button id="undo">Undo edits</button></div>
 <div class="mut" style="margin-top:6px">Values are read from the ignitions. Edited fields are outlined until written and read back. Red = left and right differ.</div>
 <div id="cfgStored" class="msg bad" hidden></div>
+<div id="cfgStoredAct" class="row" style="margin-top:6px" hidden></div>
 <div id="cfgMsg" class="msg"></div></section>
 
 <section><h2>Firmware</h2>
@@ -85,10 +86,11 @@ select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{
 
 <section><h2>Wi-Fi client</h2>
 <div class="mut" id="wifiNow" style="margin-bottom:8px"></div>
-<div class="row"><input id="ssid" placeholder="Network name" size="16"><input id="wpass" type="password" placeholder="Password" size="14"><button id="wsave">Save</button><button id="wcli">Save and switch to client</button></div>
+<div class="row"><input id="ssid" placeholder="Network name" size="16"><input id="wpass" type="password" placeholder="Password" size="14"><button id="wsave">Save</button><button id="wcli">Save and switch to client</button><button id="wfgt" hidden>Forget saved network</button></div>
 <div id="wMsg" class="msg"></div></section>
 </main><script>
 const $=id=>document.getElementById(id);
+let wifiMode=0;   // Wi-Fi mode from /api/state (2 = client)
 const F=[
  {k:'c',name:'ADV shift',opts:r(-9,9).map(v=>[v,(v*1.4).toFixed(1)+'°'])},
  {k:'n',name:'Max ADV',opts:r(14,35).map(v=>[v,(v*1.4).toFixed(1)+'°'])},
@@ -159,17 +161,29 @@ function paint(){if(!st)return;const c=st.cfg,blocked=st.locked||!c.on;
  $('cfgAge').textContent=c.on?(c.sides.every(x=>x.live)?'live from both ignitions':c.sides.some(x=>x.live)?'one side not answering':'no answer from the ignitions'):''}
 // Stored check: the values IGN-MC last wrote weren't all there at the first read after
 // power-up. "written X" under each such value, and one red line with the date of that write.
+// After a deliberate change with another tool: Accept (the values read now become the
+// reference) or Forget (no reference, not checked until the next write), per side.
 function storedPaint(c){const fmt=t=>new Date(t*1000).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
  const lbl=(k,v)=>{if(k==='l')return LED[v]||''+v;const f=F.find(f=>f.k===k),o=f&&f.opts.find(o=>o[0]===v);return o?o[1]:''+v};
  const bad=[];
  c.sides.forEach((x,s)=>{const t=x.st,d=t&&t.r==='differs';if(d)bad.push(s);
-  for(const k in note){const n=note[k][s],on=d&&t.w&&t.x.includes(k);n.hidden=!on;n.style.visibility='';if(on)n.textContent='written '+lbl(k,t.w[k])}});
+  for(const k in note){const n=note[k][s],on=d&&t.w&&t.x.includes(k);n.hidden=!on;n.style.visibility='';if(on)n.textContent=(t.k?'accepted ':'written ')+lbl(k,t.w[k])}});
  for(const k in note)for(const s of[0,1]){const n=note[k][s],o=note[k][1-s];   // keep both sides of a row level
   if(n.hidden&&!o.hidden){n.hidden=false;n.style.visibility='hidden';n.textContent=o.textContent}}
- const el=$('cfgStored');el.hidden=!bad.length;if(!bad.length)return;
- const side=s=>s?'Right':'Left',on=s=>{const t=c.sides[s].st.t;return t?' on '+fmt(t):''};
- el.textContent=bad.length===2&&c.sides[0].st.t===c.sides[1].st.t?'Left and right not as written by IGN-MC'+on(0)+'.':
-  bad.map(s=>side(s)+' not as written by IGN-MC'+on(s)+'.').join(' ')}
+ const el=$('cfgStored'),act=$('cfgStoredAct'),key=bad.join();el.hidden=act.hidden=!bad.length;
+ if(act.dataset.k!==key){act.dataset.k=key;act.textContent='';for(const s of bad){const n=s?'right':'left';
+  const a=document.createElement('button');a.textContent='Accept '+n+' as is';a.onclick=()=>stored(s,'accept');
+  const f=document.createElement('button');f.textContent='Forget '+n+' reference';f.onclick=()=>stored(s,'forget');act.append(a,f)}}
+ if(!bad.length)return;
+ const side=s=>s?'Right':'Left',on=s=>{const t=c.sides[s].st.t;return t?' on '+fmt(t):''},
+  by=s=>c.sides[s].st.k?' as accepted':' as written by IGN-MC';
+ el.textContent=bad.length===2&&c.sides[0].st.t===c.sides[1].st.t&&c.sides[0].st.k===c.sides[1].st.k?'Left and right not'+by(0)+on(0)+'.':
+  bad.map(s=>side(s)+' not'+by(s)+on(s)+'.').join(' ')}
+async function stored(s,act){const n=s?'right':'left';
+ if(!confirm(act==='accept'?'Take the '+n+' values read now as the reference? The check at power-up then compares with them.':
+  'Forget the '+n+' reference? That side is then not checked until IGN-MC writes it again.'))return;
+ const p=new URLSearchParams({side:s,act,time:Math.floor(Date.now()/1000)});
+ try{await post('/api/stored',p);msg('cfgMsg',act==='accept'?'Accepted: '+n+' values read now are the reference':'Forgotten: '+n+' not checked until the next write','ok')}catch(e){msg('cfgMsg',e.message,'bad')}}
 function side(s){const o={};for(const f of F){const v=f.k in edit[s]?edit[s][f.k]:cur(s,f.k);if(v===null)return null;o[f.k]=v}return o}
 let upWait=false,upBusy=false;   // waiting for the tap on the device / uploading
 $('write').onclick=async()=>{const p=new URLSearchParams();
@@ -202,6 +216,7 @@ async function poll(){try{const r=await fetch('/api/state');st=await r.json();co
  else if(upWait){upWait=false;$('inst').disabled=false;$('prog').style.width='0';
   if(/^Installed/.test(u.msg)){msg('fwMsg','Installed. The device restarts; reloading in 10 s','ok');setTimeout(()=>location.reload(),10000)}
   else msg('fwMsg',u.msg||'Not installed','bad')}
+ wifiMode=st.wifi.mode;$('wcli').hidden=wifiMode===2;$('wfgt').hidden=wifiMode===2||!st.wifi.ssid;$('wsave').textContent=wifiMode===2?'Save and join':'Save';
  $('wifiNow').textContent=['Wi-Fi off','Access point mode','Client mode'][st.wifi.mode]+(st.wifi.ssid?' · saved network: '+st.wifi.ssid:' · no client network saved');
  paint()}catch(e){$('eng').textContent='Device not reachable';$('eng').className='badge bad';
  if(upWait){upWait=false;msg('fwMsg','The device restarts; reloading in 10 s','ok');setTimeout(()=>location.reload(),10000)}}setTimeout(poll,700)}
@@ -252,8 +267,14 @@ $('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume':'P
 $('clr').onclick=()=>{view=[];logCount={};log.textContent='';logChips();logCnt()};
 $('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([all],{type:'text/plain'}));a.download='ign-mc-log.txt';a.click()};
 
-async function wifi(cli){const p=new URLSearchParams({ssid:$('ssid').value,pass:$('wpass').value});if(cli)p.append('client','1');
- try{await post('/api/wifi',p);msg('wMsg',cli?'Saved. The device joins '+$('ssid').value+'; reconnect there (ign-mc.local)':'Saved','ok')}catch(e){msg('wMsg',e.message,'bad')}}
+// In client mode Save joins the new network at once (the device answers first): this page then
+// loses its link. "Save and switch to client" is only for AP / Off.
+async function wifi(cli){const n=$('ssid').value,p=new URLSearchParams({ssid:n,pass:$('wpass').value});if(cli)p.append('client','1');
+ const now=wifiMode===2;
+ if(now&&!confirm('Join '+n+' now? This page loses its link; open it again on that network (ign-mc.local). If the device can\'t join, switch it to AP on its Wi-Fi page.'))return;
+ try{await post('/api/wifi',p);msg('wMsg',cli||now?'Saved. The device joins '+n+'; reconnect there (ign-mc.local)':'Saved','ok')}catch(e){msg('wMsg',e.message,'bad')}}
+$('wfgt').onclick=async()=>{if(!confirm('Forget the saved network? To use client mode again, enter it again.'))return;
+ try{await post('/api/wifi',new URLSearchParams({forget:1}));msg('wMsg','Saved network forgotten','ok')}catch(e){msg('wMsg',e.message,'bad')}};
 $('wsave').onclick=()=>wifi(false);$('wcli').onclick=()=>wifi(true);
 
 // Log files on the SD card. Single files download directly; "Download all / new" fetch them

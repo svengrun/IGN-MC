@@ -42,6 +42,7 @@ void StoredCheck::begin(ConfigPoller& poller, const char* fwVersion, LogFn log, 
   _count = p.getUShort("n", 0);
   for (int i = 0; i < 2; i++) {
     Side& s = _side[i];
+    s.rec = {};
     s.haveRec = p.getBytesLength(KEY[i]) == sizeof(Record) &&
                 p.getBytes(KEY[i], &s.rec, sizeof(Record)) == sizeof(Record) &&
                 s.rec.version == REC_VERSION;
@@ -68,6 +69,7 @@ void StoredCheck::flashed(int side, const ConfigPoller::Settings& v, uint8_t led
   s.rec.delay = v.delay;
   s.rec.ppr = v.ppr;
   s.rec.led = led;
+  s.rec.kind = 0;
   s.rec.writeNo = ++_count;
   s.rec.time = _nextTime;
   strncpy(s.rec.fw, _fw, sizeof(s.rec.fw) - 1);
@@ -128,16 +130,83 @@ void StoredCheck::check(int side) {
   s.result = s.diff[0] ? Result::Differs : Result::Same;
   char w[32];
   when(w, sizeof(w), r.time);
+  const char* by = r.kind == 1 ? "values accepted" : "IGN-MC write";
   if (s.result == Result::Same) {
-    log("%s settings as stored by IGN-MC write %u%s (%s)", SIDE[side], r.writeNo, w, r.fw);
+    log("%s settings as stored by %s %u%s (%s)", SIDE[side], by, r.writeNo, w, r.fw);
   } else {
     char now[96], then[96];
     describe(now, sizeof(now), cur.shift, cur.maxAdv, cur.maxRpm, cur.delay, cur.ppr, led);
     describe(then, sizeof(then), r.shift, r.maxAdv, r.maxRpm, r.delay, r.ppr, r.led);
-    log("%s settings differ from IGN-MC write %u%s: %s", SIDE[side], r.writeNo, w, s.diff);
+    log("%s settings differ from %s %u%s: %s", SIDE[side], by, r.writeNo, w, s.diff);
     log("%s read now: %s", SIDE[side], now);
-    log("%s written:  %s", SIDE[side], then);
+    log("%s %s:  %s", SIDE[side], r.kind == 1 ? "accepted" : "written", then);
   }
+}
+
+bool StoredCheck::accept(int side, uint32_t unixTime, const char** why) {
+  const char* dummy;
+  if (!why) why = &dummy;
+  Side& s = _side[side];
+  if (s.result != Result::Differs) { *why = "Nothing to accept"; return false; }
+  if (!_poller || !_poller->running()) { *why = "Config page not shown on the device"; return false; }
+  const ConfigPoller::WriteState ws = _poller->writeState();
+  if (ws == ConfigPoller::WriteState::Writing || ws == ConfigPoller::WriteState::Verifying) {
+    *why = "Write running"; return false;
+  }
+  ConfigPoller::Settings cur;
+  if (!_poller->writable(side) || !_poller->settings(side, cur)) {
+    *why = side ? "Right settings not read recently" : "Left settings not read recently";
+    return false;
+  }
+  const uint16_t was = s.rec.writeNo;
+  const uint8_t wasKind = s.rec.kind;
+  s.rec = {};
+  s.rec.version = REC_VERSION;
+  s.rec.shift = cur.shift;
+  s.rec.maxAdv = cur.maxAdv;
+  s.rec.maxRpm = cur.maxRpm;
+  s.rec.delay = cur.delay;
+  s.rec.ppr = cur.ppr;
+  s.rec.led = _poller->raw(side, ConfigPoller::LED);
+  s.rec.kind = 1;
+  s.rec.writeNo = ++_count;
+  s.rec.time = unixTime;
+  strncpy(s.rec.fw, _fw, sizeof(s.rec.fw) - 1);
+  s.result = Result::Same;
+  s.diff[0] = 0;
+  s.mask = 0;
+  _changes++;
+  Preferences p;
+  p.begin(NS, false);
+  p.putBytes(KEY[side], &s.rec, sizeof(Record));
+  p.putUShort("n", _count);
+  p.end();
+  char d[96], w[32];
+  describe(d, sizeof(d), s.rec.shift, s.rec.maxAdv, s.rec.maxRpm, s.rec.delay, s.rec.ppr, s.rec.led);
+  when(w, sizeof(w), unixTime);
+  log("%s settings read now accepted as %u%s (replaces %s %u): %s", SIDE[side], _count, w,
+      wasKind == 1 ? "accepted" : "write", was, d);
+  return true;
+}
+
+bool StoredCheck::forget(int side, const char** why) {
+  Side& s = _side[side];
+  if (!s.haveRec) { if (why) *why = "Nothing to forget"; return false; }
+  const uint16_t was = s.rec.writeNo;
+  const uint8_t wasKind = s.rec.kind;
+  s.rec = {};
+  s.haveRec = false;
+  s.result = Result::None;
+  s.diff[0] = 0;
+  s.mask = 0;
+  _changes++;
+  Preferences p;
+  p.begin(NS, false);
+  p.remove(KEY[side]);
+  p.end();
+  log("%s %s %u forgotten: not checked until the next write", SIDE[side],
+      wasKind == 1 ? "accepted values" : "IGN-MC write", was);
+  return true;
 }
 
 void StoredCheck::log(const char* fmt, ...) {

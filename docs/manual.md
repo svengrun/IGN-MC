@@ -390,7 +390,9 @@ reading after each power-up:
 ![A red banner at power-up](img/screen_config_banner.png)
 
 - A red banner over the title row, "Left not as written" (or "Right", or
-  "Left + right"), shows once per power-up. Tap it to close it.
+  "Left + right"), shows once per power-up. **Close** (or a tap anywhere else
+  on the banner) closes it. **Accept** takes the values read now as the new
+  reference: tap it, then tap "Sure?" within 3 seconds.
 - Each value that differs shows what was written under it, "written 29.4",
   with a red box around it. It stays until the next write.
 - Start delay, tach PPR and LED mode have no row on this page. When one of
@@ -402,6 +404,12 @@ reading after each power-up:
 Not as written means the last write wasn't stored, or the settings were
 changed since with another tool. Check the values on the web page and write
 them again. A side that was never written by IGN-MC isn't checked.
+
+If you changed the settings on purpose with another tool, use **Accept**
+(banner or web page): the check then compares with the values read now, and
+shows "not as accepted" and "accepted X" if they change later. **Forget** on
+the web page deletes the reference instead: that side isn't checked until
+IGN-MC writes it again.
 
 ## 4.4 Setup
 
@@ -431,7 +439,8 @@ or remove it.
 | Client | The unit joins your network. Set the network up on the web page first (in AP mode). |
 
 The page shows the network, the address of the web page (also as a QR code)
-and how many devices are connected. The name `ign-mc.local` also works on most
+and how many devices are connected. In AP and Off mode, **Forget** next to the
+saved client network deletes it: tap it, then tap "Sure?" within 3 seconds. The name `ign-mc.local` also works on most
 computers and phones. Wi-Fi stays on with the engine running.
 
 **Security:** the web page has no password. Anyone who can reach it can read
@@ -458,7 +467,9 @@ only change while the Config page is open on the unit.
   read back. Red means left and right differ. What each setting does: see 5.1.
   A value that wasn't as written at power-up shows the written value under it,
   with one red line below the table: "Left not as written by IGN-MC on
-  <date of that write>" (see "Not as written" in 4.3).
+  <date of that write>" (see "Not as written" in 4.3). Below it, **Accept
+  left as is** and **Forget left reference** (each asks first), under the same
+  rule as Write: Config page shown on the unit, engine stopped.
 
   ![Web page: left max ADV not as written](img/web_not_written.png)
 - **Firmware:** choose a `.m5fw` file and **Install**, then confirm on the
@@ -490,7 +501,11 @@ only change while the Config page is open on the unit.
   200 KB/s while the unit keeps working normally. They are blocked while the
   engine turns, and a download in progress stops when it starts.
 - **Wi-Fi client:** enter your network's name and password, then **Save** or
-  **Save and switch to client**.
+  **Save and switch to client**. In client mode there is one button, **Save
+  and join**: the unit joins the new network at once, so the page loses its
+  link; open it again on that network (`ign-mc.local`). If the unit can't
+  join, switch it to AP on its Wi-Fi page. In AP mode, **Forget saved
+  network** deletes the saved network (it asks first).
 
 ## 5.1 The settings
 
@@ -595,7 +610,7 @@ Each log line starts with a type and the seconds since power-on:
 | `PW:` | Power, every 10 s: the unit's 5 V input as average (lowest..highest), the current (Core2 only), the USB-C voltage (Core2 only), the power chip's temperature and the aircraft bus, e.g. `PW: 10.006 5V 4.94 (4.93..4.95) chip 39.3 C bus 12.4 V` |
 | `VB:` | Vibration (CoreS3 only), g RMS: every second while the engine turns, every 10 s with it stopped, e.g. `VB: 123.456 rpm 1800 rms 0.123 1x 0.045 2x 0.067 g` (`1x -- 2x --` below 300 rpm; `lost N` = seconds dropped because the unit was busy) |
 | `FW:` | Firmware: the version running at each start, every update step (from the SD card or the web page, with the uploader's address), cancels, refusals, the first-start check and rollbacks |
-| `CF:` | Settings check: the values stored by each write (with its date in UTC), and after each power-up whether they are still there, e.g. `CF: 5.580 Left settings differ from IGN-MC write 2 on 2026-11-26 01:10 UTC: max ADV`, followed by the values read and written |
+| `CF:` | Settings check: the values stored by each write (with its date in UTC), and after each power-up whether they are still there, e.g. `CF: 5.580 Left settings differ from IGN-MC write 2 on 2026-11-26 01:10 UTC: max ADV`, followed by the values read and written; also Accept and Forget |
 | `SYS:` | Unit messages, web log only (Wi-Fi events, startup) |
 
 On the SD card each power-on gets its own file, `LOG0001.TXT`, `LOG0002.TXT`
@@ -630,7 +645,7 @@ FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
 | No SD card / SD error | Card missing or unreadable | Insert the card, or format it (FAT32 or exFAT). |
 | TDA left/right rpm differ | The two tachs read more than 10 % apart, so no comparison | Check both tach wires. If it stays, one ignition may be missing pulses. |
 | TDA tach ppr L2 R1 differ | The ignitions are set to different tach pulses per revolution | Set both to the same tach PPR on the web page (engine stopped). |
-| Left not as written (Config banner, web page) | After power-up the ignition doesn't hold what IGN-MC last wrote: the write wasn't stored, or the settings were changed with another tool | Check the values ("written" shows what was written) and write them again on the web page. |
+| Left not as written (Config banner, web page) | After power-up the ignition doesn't hold what IGN-MC last wrote: the write wasn't stored, or the settings were changed with another tool | Check the values ("written" shows what was written) and write them again on the web page. If the change was on purpose: Accept. |
 | Write failed (Config title) | A settings write from the web page didn't finish | See the message on the web page (below). The settings are read again at once; check them before writing again. |
 | Left max ADV not confirmed: nothing stored | A value didn't read back correctly after three tries, so that side wasn't stored. "Right not stored" means the left side was already stored. | Check the wiring and write again. Values sent before the failure may stay in the ignition's memory (not stored) until power-off. |
 | Left /W not confirmed: may not be stored | The ignition didn't answer the store command (`/W`) after three tries | Check the wiring and write again. Until stored, the values sent are only in the ignition's memory until power-off. |

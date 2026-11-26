@@ -9,7 +9,7 @@
 // empty lines are skipped; other non-printable bytes are written as <1B>.
 // Targets, each switchable and remembered in NVS (namespace "log"):
 //   SD card: one LOGnnnn.TXT per power-on session, written once a second.
-//   USB serial (the Core2's USB-C port, 115200).
+//   USB serial (the unit's USB-C port, 115200).
 // Always: a 64 KB RAM ring (PSRAM) of the same lines for the web page's log,
 // plus console messages (console(), "SYS: 1.234 text").
 // record() adds other data lines ("TD: 1.234 ...") to all the targets above.

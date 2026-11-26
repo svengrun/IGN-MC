@@ -11,7 +11,7 @@
 
 namespace {
 constexpr size_t   LOG_CHUNK = 16384;     // per /api/log reply
-constexpr uint32_t CLIENT_SWITCH_MS = 800;   // reply first, then drop the AP
+constexpr uint32_t CLIENT_SWITCH_MS = 800;   // reply first, then drop the AP / the old network
 // X-IGN-MC: 1 on every POST. A browser sends a custom header on another site's
 // request only after a CORS preflight, which this server never answers, so other
 // pages open in a browser on the same network can't post to the device (CSRF).
@@ -52,6 +52,7 @@ void WebUi::begin() {
   _server.on("/", HTTP_GET, guarded(&WebUi::handlePage));
   _server.on("/api/state", HTTP_GET, guarded(&WebUi::handleState));
   _server.on("/api/config", HTTP_POST, guarded(&WebUi::handleConfig));
+  _server.on("/api/stored", HTTP_POST, guarded(&WebUi::handleStored));
   _server.on("/api/log", HTTP_GET, guarded(&WebUi::handleLog));
   _server.on("/api/wifi", HTTP_POST, guarded(&WebUi::handleWifi));
   _server.on("/api/logs", HTTP_GET, guarded(&WebUi::handleLogs));
@@ -75,7 +76,8 @@ void WebUi::update() {
   }
   if (_clientAt && (int32_t)(millis() - _clientAt) >= 0) {
     _clientAt = 0;
-    _wifi.setMode(WifiManager::Mode::Client);
+    if (_wifi.mode() == WifiManager::Mode::Client) _wifi.rejoin();   // new network saved in client mode
+    else _wifi.setMode(WifiManager::Mode::Client);
   }
 }
 
@@ -167,6 +169,8 @@ void WebUi::handleState() {
     j += _stored.writeTime(s);
     j += ",\"fw\":";
     jsonStr(j, _stored.writeFw(s));
+    j += ",\"k\":";
+    j += _stored.accepted(s) ? 1 : 0;
     if (_stored.writeNo(s)) {
       const StoredCheck::Values& w = _stored.written(s);
       j += ",\"w\":{\"c\":" + String((int)w.shift) + ",\"n\":" + String(w.maxAdv) + ",\"m\":" +
@@ -230,6 +234,23 @@ void WebUi::handleConfig() {
   _server.send(204);
 }
 
+// Accept (the values read now become the reference) or forget (no reference) one
+// side's stored-check record, after a deliberate change made with another tool.
+void WebUi::handleStored() {
+  if (!fromPage()) return sendError(403, "Missing X-IGN-MC header");
+  if (_lock.locked()) return sendError(423, "Engine turning: settings are blocked");
+  const String side = _server.arg("side"), act = _server.arg("act");
+  if ((side != "0" && side != "1") || (act != "accept" && act != "forget")) return sendError(400, "Bad request");
+  if (!_poller.running()) return sendError(409, "Open the Config page on the device first");
+  const int s = side.toInt();
+  const char* why = "";
+  const bool ok = act == "accept"
+      ? _stored.accept(s, _server.hasArg("time") ? strtoul(_server.arg("time").c_str(), nullptr, 10) : 0, &why)
+      : _stored.forget(s, &why);
+  if (!ok) return sendError(409, why);
+  _server.send(204);
+}
+
 void WebUi::handleLog() {
   uint32_t from = _server.hasArg("from") ? strtoul(_server.arg("from").c_str(), nullptr, 10) : 0;
   size_t n = _logBuf ? _log.readRing(from, _logBuf, LOG_CHUNK) : 0;
@@ -243,10 +264,18 @@ void WebUi::handleLog() {
 void WebUi::handleWifi() {
   if (!fromPage()) return sendError(403, "Missing X-IGN-MC header");
   if (_lock.locked()) return sendError(423, "Engine turning: Wi-Fi settings are blocked");
+  if (_server.hasArg("forget")) {   // AP only: in client mode it would cut this page's link
+    if (_wifi.mode() == WifiManager::Mode::Client) return sendError(409, "Switch to AP first");
+    if (!_wifi.clientConfigured()) return sendError(409, "No network saved");
+    _wifi.forgetClient();
+    return _server.send(204);
+  }
   const String ssid = _server.arg("ssid"), pass = _server.arg("pass");
   if (pass.length() > 0 && pass.length() < 8) return sendError(400, "Password needs 8 or more characters");
-  if (!_wifi.setClient(ssid.c_str(), pass.c_str())) return sendError(400, "Bad network name or password");
-  if (_server.hasArg("client")) _clientAt = millis() + CLIENT_SWITCH_MS;
+  // In client mode the new network is joined after the reply (the link to this page drops).
+  const bool client = _wifi.mode() == WifiManager::Mode::Client;
+  if (!_wifi.setClient(ssid.c_str(), pass.c_str(), !client)) return sendError(400, "Bad network name or password");
+  if (client || _server.hasArg("client")) _clientAt = millis() + CLIENT_SWITCH_MS;
   _server.send(204);
 }
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Sven Gruenitz
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Automated TDA bench test: Rigol DG902 Pro -> Core2 tach inputs.
+"""Automated TDA bench test: Rigol DG902 Pro -> the unit's tach inputs (Core2 or CoreS3).
 
-Sets rpm and phase on the generator and checks the Core2's "TD:" log lines,
+Sets rpm and phase on the generator and checks the unit's "TD:" log lines,
 read over USB serial ("Log to USB serial" must be on, Setup page).
 Manual: tools/tda_bench.md (every test, its pass criteria, generator notes).
 
@@ -34,7 +34,7 @@ Rough idle and the dropouts play one table per channel as a sequence. The sequen
 only taken once :FUNC:SEQ:STAT? reads 1 on that channel, and the two sequences
 start at a random offset, so an Align Phase follows; the table holds the 3 deg.
 
-Opening the USB port restarts the Core2, so the script waits for it to boot.
+Opening the USB port restarts the unit, so the script waits for it to boot.
 Rpm to Hz at 2 ppr: rpm x 2 / 60. 1 crank degree = 2 generator degrees.
 """
 import argparse
@@ -132,7 +132,7 @@ class Generator:
         time.sleep(0.1)
 
 
-class Core2Log:
+class UnitLog:
     """The TD: lines arriving on USB serial."""
 
     def __init__(self, port):
@@ -676,7 +676,7 @@ class Bench:
                 if last_t is not None:
                     gap = r["t"] - last_t
                     if gap < 0:
-                        event(f"Core2 restarted (time went from {last_t:.3f} to {r['t']:.3f})")
+                        event(f"Unit restarted (time went from {last_t:.3f} to {r['t']:.3f})")
                         stalls += 1
                     elif gap > 1.5:
                         event(f"gap of {gap:.3f} s between TD lines")
@@ -760,7 +760,7 @@ class Bench:
 def find_port():
     ports = sorted(glob.glob("/dev/cu.usbserial-5C*"))
     if len(ports) != 1:
-        sys.exit(f"Need exactly one Core2 port, found {ports}. Use --port.")
+        sys.exit(f"Need exactly one Core2 port (/dev/cu.usbserial-5C*), found {ports}. Use --port (always for a CoreS3).")
     return ports[0]
 
 
@@ -768,7 +768,7 @@ def main():
     ap = argparse.ArgumentParser(description="Automated TDA bench test")
     ap.add_argument("--ip", default="192.168.20.35")
     ap.add_argument("--scpi-port", type=int, default=5025)
-    ap.add_argument("--port", help="Core2 USB serial port")
+    ap.add_argument("--port", help="the unit's USB serial port (default: the one Core2 found; a CoreS3 needs it)")
     ap.add_argument("--left-ch", type=int, choices=(1, 2), default=1, help="generator channel on the left tach")
     ap.add_argument("--check", action="store_true", help="only check both links; nothing is written")
     ap.add_argument("--aligned", action="store_true", help="read the absolute value after a panel Align Phase")
@@ -789,11 +789,11 @@ def main():
         sys.exit("Not the expected generator; nothing was changed.")
 
     port = args.port or find_port()
-    print("Core2:", port, "(restarting, waiting for TD: lines)", flush=True)
-    log = Core2Log(port)
+    print("Unit:", port, "(restarting, waiting for TD: lines)", flush=True)
+    log = UnitLog(port)
     first = log.collect(10)
     fw = [l for l in log.other if l.startswith("Firmware")]
-    print("Core2 firmware:", fw[-1] if fw else "not seen")
+    print("Unit firmware:", fw[-1] if fw else "not seen")
     if not first:
         sys.exit('No TD: lines. Is "Log to USB serial" on (Setup page) and a tach signal connected?')
     print("Latest:", first[-1])

@@ -253,7 +253,7 @@ void logVibration() {
 // Power chip, every SUPPLY_LOG_MS (readings every 250 ms in loop()):
 //   PW: 12.345 5V 5.02 (4.98..5.05) 0.31 A USB 0.00 V chip 41.2 C bus 13.9 V
 // 5V = its input from the adapter PCBA (average, min..max), A = drawn from it, USB = USB-C
-// (Core2 / AXP192 only, as the current), bus = aircraft bus at the PCBA's sense input.
+// (Core2 v1.0 only: AXP192; like the current), bus = aircraft bus at the PCBA's sense input.
 void logSupply() {
   static uint32_t last = 0;
   if (!supply.present() || millis() - last < SUPPLY_LOG_MS) return;
@@ -524,13 +524,13 @@ void bootCheck() {
   M5.Display.fillScreen(TFT_BLACK);
 }
 
-// No battery (removed for safety): the Core2 runs straight from its power
-// input. On aircraft power that is the M-Bus 5 V, which reaches the AXP192 as
+// No battery (removed for safety): the unit runs straight from its power
+// input. On a Core2 v1.0 on aircraft power that is the M-Bus 5 V, which reaches the AXP192 as
 // VBUS, and M5Unified limits VBUS to 500 mA (reg 0x30 bit 1). With a battery,
 // the battery covered peaks above that; without one the supply sags below the
 // AXP192's 3.0 V cut-off and it switches the unit off. So the limit is lifted
 // (the PCBA's buck gives 2 A), and charging is off: there is nothing to charge.
-// USB-C on this Core2 is ACIN, which has no such limit.
+// USB-C on the Core2 v1.0 is ACIN, which has no such limit.
 // The AXP2101 (Core2 v1.1, CoreS3) is left as it is; its input current limit
 // (reg 0x16) is logged at boot: to be checked on aircraft power without a battery.
 uint8_t powerReg30[2] = {};       // AXP192 reg 0x30 before / after, for the log
@@ -555,7 +555,8 @@ void powerSetup() {
 // So, after a reset with the panel set up (AXP192 GPIO4 already the LCD reset
 // output), reset it here and let it finish reloading before M5GFX starts; it is
 // then asleep, and a reset in sleep has no reload. Cold starts skip this.
-// CoreS3: ILI9342C, reset through its AW9523 I/O expander; not affected so far, so nothing here.
+// CoreS3: ILI9342C or ILI9342E, reset through its AW9523 I/O expander; neither showed a blank
+// screen in 20 restarts (M5GFX doesn't reset the panel there), so nothing here.
 void lcdSettleBeforeBegin() {
 #if !defined(CONFIG_IDF_TARGET_ESP32S3)
   constexpr uint8_t AXP = 0x34;

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Sven Gruenitz
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Save the Core2's screen as a PNG, over USB.
+"""Save the unit's screen (Core2 or CoreS3) as a PNG, over USB.
 
-    python tools/screenshot.py docs/img/emag.png            # first Core2 found
+    python tools/screenshot.py docs/img/emag.png            # first unit found
     python tools/screenshot.py --port /dev/cu.usbserial-X out.png
     python tools/screenshot.py --series docs/img            # asks for a name per shot
     python tools/screenshot.py --crop 0,170,220,60 strip.png  # part of the screen only
 
 The firmware answers a line "screenshot" on its USB serial port (main.cpp,
-sendScreenshot). Opening the port restarts the Core2 (on macOS even with DTR/RTS
+sendScreenshot). Opening the port restarts the unit (on macOS even with DTR/RTS
 off), so the script waits until it has booted, and --series keeps the port open:
 open the pages one after the other while it runs. Needs pyserial (the
 PlatformIO Python has it: ~/.platformio/penv/bin/python). A shot takes a few
@@ -26,7 +26,7 @@ import zlib
 import serial
 from serial.tools import list_ports
 
-CORE2_USB = {(0x1A86, 0x55D4), (0x10C4, 0xEA60),   # Core2, same list as flasher/flash_m5.py
+BOARD_USB = {(0x1A86, 0x55D4), (0x10C4, 0xEA60),   # Core2, same list as flasher/flash_m5.py
              (0x303A, 0x1001), (0x303A, 0x8119)}  # CoreS3 (ESP32-S3 USB serial / JTAG)
 HEADER = b"IGN-MC-SCREENSHOT "
 END = b"\nIGN-MC-SCREENSHOT-END\n"
@@ -35,7 +35,7 @@ SCALE = bytes(min(255, round(v * 255 / 252)) for v in range(256))
 
 
 def find_port():
-    ports = sorted(p.device for p in list_ports.comports() if (p.vid, p.pid) in CORE2_USB)
+    ports = sorted(p.device for p in list_ports.comports() if (p.vid, p.pid) in BOARD_USB)
     if not ports:
         sys.exit("No Core2 / CoreS3 found on USB (use --port)")
     if len(ports) > 1:
@@ -54,7 +54,7 @@ def open_port(port):
 
 
 def wait_ready(s, timeout=20.0):
-    """Wait until the firmware answers "version" (the port open restarts the Core2)."""
+    """Wait until the firmware answers "version" (the port open restarts the unit)."""
     deadline, buf = time.time() + timeout, b""
     while time.time() < deadline:
         s.write(b"\nversion\n")
@@ -64,7 +64,7 @@ def wait_ready(s, timeout=20.0):
             s.reset_input_buffer()
             return
         time.sleep(0.3)
-    raise TimeoutError("the Core2 doesn't answer on USB")
+    raise TimeoutError("the unit doesn't answer on USB")
 
 
 def read_exact(s, n, deadline):
@@ -152,7 +152,7 @@ def shoot(s, path, box=None):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("out", help="PNG file, or a folder with --series")
-    ap.add_argument("--port", help="serial port (default: the first Core2 found)")
+    ap.add_argument("--port", help="serial port (default: the first Core2 / CoreS3 found)")
     ap.add_argument("--crop", metavar="X,Y,W,H", help="save only this part of the screen")
     ap.add_argument("--series", action="store_true",
                     help="several shots: asks for a file name each time, empty name ends")
@@ -164,7 +164,7 @@ def main():
             shoot(s, a.out, box)
             return
         while True:
-            name = input("Open the page on the Core2, then type a name (empty = done): ").strip()
+            name = input("Open the page on the unit, then type a name (empty = done): ").strip()
             if not name:
                 break
             shoot(s, os.path.join(a.out, name if name.endswith(".png") else name + ".png"), box)
