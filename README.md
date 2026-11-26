@@ -1,8 +1,20 @@
 # IGN-MC: Ignition Monitor & Configurator
 
+![Boards: Core2 | CoreS3](https://img.shields.io/badge/boards-Core2%20%7C%20CoreS3-2f7fe0)
+![Firmware: GPL-3.0](https://img.shields.io/badge/firmware-GPL--3.0-555)
+![Hardware: CERN-OHL-S-2.0](https://img.shields.io/badge/hardware-CERN--OHL--S--2.0-555)
+![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-555)
+
 A cockpit display and setup tool for two Emagair P-Mag electronic
 ignitions, built on an M5Stack Core2 or CoreS3 (ESP32 / ESP32-S3, 320x240 touch screen) and a small
 adapter board that connects it to both ignitions over RS-232 & tach signals.
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/img/screen_emag.png" alt="E-Mag page: advance, rpm, volts, coil bars and the TDA" width="320"><br>Live data from both ignitions, with coil bars and the timing divergence alarm</td>
+<td width="50%" valign="top"><img src="docs/img/screen_config.png" alt="Config page: settings of both ignitions side by side" width="320"><br>The settings of both ignitions side by side; left / right differences in red</td>
+</tr>
+</table>
 
 > **Not certified for use in aircraft.** IGN-MC is an experimental project.
 > It is not made, endorsed or supported by Emagair (Hartzell Aviation).
@@ -10,32 +22,39 @@ adapter board that connects it to both ignitions over RS-232 & tach signals.
 
 ## What it does
 
-- **Live data from both ignitions**: target advance, rpm (from the tach
-  inputs), the ignition's supply voltage and four coil bars (left and right,
-  cylinders 1/2 and 3/4).
-- **Timing divergence alarm (TDA)**: compares the left and right tach pulses
-  and shows how far the two ignitions' timing differs, in crank degrees, as a
-  bar and a number. Above 6 deg for 2 s it shows a red "CHECK IGNITION". It's
-  independent of rpm and acceleration, and tolerant of missed pulses and a
-  rough idle.
-- **Configuration**: reads ADV shift, max ADV, max rpm, start
-  delay, tach pulses per revolution, prop angle and firmware revision from
-  both ignitions, and flags settings where left and right differ. Settings can
-  be written from the web page, only with the engine stopped and only while
-  the Config page is open on the device.
+<table>
+<tr>
+<td width="240" valign="top"><img src="docs/img/tda_ok.png" alt="TDA 1.5 deg, left leads (green)" width="224"><br><img src="docs/img/tda_warn.png" alt="TDA 5.1 deg (yellow)" width="224"><br><img src="docs/img/tda_alarm.png" alt="CHECK IGNITION banner (red)" width="224"></td>
+<td valign="top"><b>Timing divergence alarm (TDA)</b><br>Compares the left and right tach pulses and shows how far the two ignitions' timing differs, in crank degrees, as a number and a bar. Above 6° for 2 s it shows a red <b>CHECK IGNITION</b>. Independent of rpm and acceleration, and tolerant of missed pulses and a rough idle.</td>
+</tr>
+<tr>
+<td width="240" valign="top"><img src="docs/img/coil_r34_short.png" alt="Coil bars: right ignition cylinders 3 and 4 in the red" width="224"></td>
+<td valign="top"><b>Live data and coil health</b><br>Target advance, rpm (from the tach inputs) and each ignition's supply voltage, plus four coil bars (left and right, cylinders 1/2 and 3/4) for trend monitoring: an open or shorted coil wire shows as a bar in the red.</td>
+</tr>
+<tr>
+<td width="240" valign="top"><img src="docs/img/screen_config_banner.png" alt="Config page: Left not as written banner" width="224"></td>
+<td valign="top"><b>Configuration you can trust</b><br>Reads ADV shift, max ADV, max rpm, start delay, tach pulses per revolution, prop angle and firmware revision from both ignitions. Settings are written from the web page, only with the engine stopped and only while the Config page is open on the unit; every value is read back before it is stored. After each power-up the unit checks that the ignitions still hold what it last wrote.</td>
+</tr>
+<tr>
+<td width="240" valign="top"><img src="docs/img/web_not_written.png" alt="Web page: settings table" width="224"></td>
+<td valign="top"><b>Wi-Fi web page</b><br>Its own access point <code>IGN-MC-XXXX</code> or your network, at <code>http://ign-mc.local</code>: live state, the settings table with write and read-back, a filterable log viewer, log file downloads from the SD card and firmware upload (installed only after a tap on the unit). No internet needed.</td>
+</tr>
+<tr>
+<td width="240" valign="top"><img src="docs/img/screen_brightness_auto.png" alt="CoreS3 brightness page, Auto" width="224"></td>
+<td valign="top"><b>CoreS3 extras</b><br>Automatic screen brightness from its light sensor, held while a hand is near, dimming smoothly down to a dark cockpit. Vibration logging (total, 1x and 2x crank order) from its accelerometer.</td>
+</tr>
+</table>
+
+And also:
+
 - **Engine lock**: above 50 rpm the Config, Setup and Wi-Fi pages are blocked
   and the display stays on the live data.
-- **Wi-Fi web page** (own access point `IGN-MC-XXXX` or your network,
-  `http://ign-mc.local`): live state, settings table with write and read-back
-  check, log viewer, firmware upload.
 - **Logging**: every byte to and from both ignitions plus one tach/TDA line a
   second, to the SD card, USB and the web page.
 - **Firmware update** from the SD card, from the web page, or over USB with the
-  flasher script.
+  flasher script. A new firmware that doesn't start falls back to the previous one.
 - **Power**: runs on the aircraft bus (or USB on the bench). The battery is
   removed for safety, so the unit switches off with aircraft power.
-- **CoreS3 extras**: automatic screen brightness from its light sensor, and
-  vibration logging (total, 1x and 2x crank order) from its accelerometer.
 
 ## Hardware
 
@@ -44,6 +63,8 @@ adapter board that connects it to both ignitions over RS-232 & tach signals.
 | M5Stack Core2 or CoreS3 | The CoreS3 has no touch buttons below the screen (swipes only), but it has a light sensor, a proximity sensor and an accelerometer, which the IGN-MC firmware uses for automatic screen brightness (held while a hand is near) and vibration logging |
 | Core2 adapter PCBA rev A | Plugs into the M-Bus of either board. Two RS-232 transceivers, two optocoupled tach inputs, a 5 V buck converter from the aircraft bus, bus-voltage sense. One DA-15 connector to the aircraft. |
 | Enclosure | 3D-printable panel adapter that holds the Core2 (or CoreS3) and the board |
+
+<p align="center"><img src="docs/img/wiring.svg" alt="Wiring overview: IGN-MC between the two P-Mags and the aircraft bus" width="640"></p>
 
 Everything needed to order and build the board (Gerbers, BOM, pick-and-place,
 schematic, EasyEDA source, ordering settings, DA-15 pinout, power limits) is in
