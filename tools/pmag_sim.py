@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Sven Gruenitz
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""P-Mag / E-Mag ignition simulator for testing the Core2 firmware on macOS.
+"""P-Mag / E-Mag ignition simulator for testing the Core2 / CoreS3 firmware on macOS.
 
 Behaves like one ignition on a serial port (USB-RS232 adapter), using the
 protocol in lib/Emag/src/EmagProtocol.h:
