@@ -5,6 +5,7 @@
 #include <M5Unified.h>
 #include <math.h>
 #include <string.h>
+#include "Feedback.h"
 #include "Geometry.h"
 
 namespace {
@@ -25,6 +26,17 @@ constexpr int TITLE_W = 108;
 constexpr int ROW_STEP = 46;                // > CELL_H + 2, so cells never touch the divider lines
 constexpr int ROW_Y[] = {62, 62 + ROW_STEP, 62 + 2 * ROW_STEP, 62 + 3 * ROW_STEP};
 
+// Stored check (not as last written): a banner over the title row until tapped
+// (once per power-up), and the written value under the reading in the cell.
+constexpr Rect BANNER     = {0, 0, 320, 40};
+constexpr Rect HIT_BANNER = {0, 0, 320, 56};        // larger than drawn: touches land low
+const uint16_t BANNER_BG = 0xB0E3;                  // #B71C1C
+const uint16_t TAG_BG    = 0xB0E3;
+const uint16_t BOX_RED   = TFT_RED;
+constexpr int BOX_OUT = 4;                          // red box: 2 px wide, 2 px outside the cell
+constexpr int TAG_X = 66, TAG_MAX_W = 74;
+constexpr uint8_t HIDDEN = (1 << ConfigPoller::DELAY) | (1 << ConfigPoller::PPR) | (1 << ConfigPoller::LED);
+
 void text(const lgfx::IFont* font, const char* s, int x, int y, uint8_t datum,
           uint16_t fg, uint16_t bg, int pad = 0) {
   M5.Display.setFont(font);
@@ -41,6 +53,8 @@ void ConfigPage::onEnter() {
   for (auto& row : _cells)
     for (Cell& c : row) c = Cell();
   _title = -1;
+  _tagShown = false;
+  _banner = false;                 // shown again by update() if still unseen
   drawStatic();
   _poller.start();
   _lastDraw = 0;
@@ -50,15 +64,86 @@ void ConfigPage::repaint() {
   for (auto& row : _cells)
     for (Cell& c : row) c = Cell();
   _title = -1;
+  _tagShown = false;
   drawStatic();
+  if (_banner) drawBanner();
   _lastDraw = 0;
 }
 
 void ConfigPage::update() {
   if (millis() - _lastDraw < DRAW_EVERY_MS) return;
   _lastDraw = millis();
-  drawTitle();
+  const uint8_t unseen = (_stored.unseen(0) ? 1 : 0) | (_stored.unseen(1) ? 2 : 0);
+  if (_banner) {
+    if (!unseen) closeBanner();                    // e.g. written from the web page meanwhile
+    else if (unseen != _bannerSides) { _bannerSides = unseen; drawBanner(); }
+  } else if (unseen) {
+    _banner = true;
+    _bannerSides = unseen;
+    drawBanner();
+  }
+  if (!_banner) {
+    drawTitle();
+    drawTag();
+  }
   drawCells();
+}
+
+void ConfigPage::onTap(int x, int y) {
+  if (!_banner || !Feedback::hit(HIT_BANNER, x, y)) return;
+  for (int i = 0; i < 2; i++)
+    if (_bannerSides & (1 << i)) _stored.markSeen(i);
+  closeBanner();
+}
+
+void ConfigPage::closeBanner() {
+  _banner = false;
+  M5.Display.fillRect(BANNER.x, BANNER.y, BANNER.w, BANNER.h, TFT_BLACK);
+  _title = -1;
+  _tagShown = false;
+  drawStatic();                    // the LEFT / RIGHT headers
+}
+
+void ConfigPage::drawBanner() {
+  M5.Display.fillRect(BANNER.x, BANNER.y, BANNER.w, BANNER.h, BANNER_BG);
+  const char* msg = _bannerSides == 3 ? "Left + right not as written"
+                  : _bannerSides == 2 ? "Right not as written" : "Left not as written";
+  text(&fonts::FreeSansBold9pt7b, msg, 8, BANNER.h / 2, middle_left, TFT_WHITE, BANNER_BG);
+  text(&fonts::Font2, "tap to close", BANNER.w - 8, BANNER.h / 2, middle_right,
+       M5.Display.color565(255, 208, 208), BANNER_BG);
+}
+
+// Red tag next to the title: differing fields this page doesn't show.
+void ConfigPage::drawTag() {
+  char tag[24] = "";
+  if (_title == 0) {
+    uint8_t hidden = 0;
+    const char* sides = "";
+    const bool l = _stored.result(0) == StoredCheck::Result::Differs && (_stored.diffMask(0) & HIDDEN);
+    const bool r = _stored.result(1) == StoredCheck::Result::Differs && (_stored.diffMask(1) & HIDDEN);
+    if (l) hidden |= _stored.diffMask(0) & HIDDEN;
+    if (r) hidden |= _stored.diffMask(1) & HIDDEN;
+    sides = l && r ? "L+R" : l ? "L" : r ? "R" : "";
+    if (hidden) {
+      char names[20] = "";
+      int count = 0;
+      if (hidden & (1 << ConfigPoller::DELAY)) { strcat(names, "delay"); count++; }
+      if (hidden & (1 << ConfigPoller::PPR))   { strcat(names, count ? ",ppr" : "ppr"); count++; }
+      if (hidden & (1 << ConfigPoller::LED))   { strcat(names, count ? ",LED" : "LED"); count++; }
+      snprintf(tag, sizeof(tag), "%s: %s", sides, names);
+      M5.Display.setFont(&fonts::Font2);
+      if (M5.Display.textWidth(tag) + 8 > TAG_MAX_W) snprintf(tag, sizeof(tag), "%s: +%d", sides, count);
+    }
+  }
+  if (_tagShown && strcmp(tag, _tag) == 0) return;
+  _tagShown = true;
+  M5.Display.fillRect(TAG_X, HEADER_Y - 10, TAG_MAX_W, 20, TFT_BLACK);
+  strcpy(_tag, tag);
+  if (!tag[0]) return;
+  M5.Display.setFont(&fonts::Font2);
+  const int w = M5.Display.textWidth(tag) + 8;
+  M5.Display.fillRoundRect(TAG_X, HEADER_Y - 9, w, 18, 3, TAG_BG);
+  text(&fonts::Font2, tag, TAG_X + w / 2, HEADER_Y, middle_center, TFT_WHITE, TAG_BG);
 }
 
 // Red when both sides have a value and they differ. Prop angle: more than
@@ -97,6 +182,8 @@ void ConfigPage::drawTitle() {
   static constexpr const char* TEXT[] = {"Config", "Writing", "Written", "Write failed"};
   static constexpr uint16_t COLOR[] = {TFT_WHITE, TFT_YELLOW, TFT_GREEN, TFT_RED};
   text(&fonts::FreeSansBold9pt7b, TEXT[state], LABEL_X, HEADER_Y, middle_left, COLOR[state], TFT_BLACK, TITLE_W);
+  _tag[0] = 0;                     // the padding cleared the tag: drawTag() draws it again
+  _tagShown = false;
 }
 
 void ConfigPage::drawCells() {
@@ -106,8 +193,17 @@ void ConfigPage::drawCells() {
     for (int side = 0; side < 2; side++) {
       const F f = FIELD[row];
       if (!_poller.live(side) || !_poller.have(side, f)) {
-        drawCell(row, side, "--", false);
+        drawCell(row, side, "--", false, "");
         continue;
+      }
+      // Not as last written (the check at power-up): "written X" under the value until the next write.
+      char sub[20] = "";
+      if (row != PROP && _stored.result(side) == StoredCheck::Result::Differs &&
+          ((_stored.diffMask(side) >> f) & 1)) {
+        const StoredCheck::Values& w = _stored.written(side);
+        if (row == SHIFT)        snprintf(sub, sizeof(sub), "written %.1f", Emag::stepsToDeg(w.shift));
+        else if (row == MAX_ADV) snprintf(sub, sizeof(sub), "written %.1f", Emag::stepsToDeg(w.maxAdv));
+        else                     snprintf(sub, sizeof(sub), "written %u", Emag::rpmLimit(w.maxRpm));
       }
       uint8_t v = _poller.raw(side, f);
       switch (row) {
@@ -116,21 +212,38 @@ void ConfigPage::drawCells() {
         case MAX_RPM: snprintf(buf, sizeof(buf), "%u", Emag::rpmLimit(v)); break;
         default:      snprintf(buf, sizeof(buf), "%.1f", Emag::propAngleDeg(v)); break;
       }
-      drawCell(row, side, buf, red);
+      drawCell(row, side, buf, red, sub);
     }
   }
 }
 
-void ConfigPage::drawCell(int row, int side, const char* s, bool red) {
+// sub = "written X" (stored check) or "". With it the value moves up and the
+// written value goes under it; on a black cell also a red box around it.
+void ConfigPage::drawCell(int row, int side, const char* s, bool red, const char* sub) {
   Cell& c = _cells[row][side];
-  if (c.drawn && c.red == red && strcmp(c.text, s) == 0) return;
-  bool refill = !c.drawn || c.red != red;
+  if (c.drawn && c.red == red && strcmp(c.sub, sub) == 0 && strcmp(c.text, s) == 0) return;
+  const bool boxed = sub[0] != 0, frame = boxed && !red;
+  const bool refill = !c.drawn || c.red != red || boxed || c.sub[0];
+  const bool reframe = !c.drawn || c.frame != frame;
   c.drawn = true;
   c.red = red;
+  c.frame = frame;
   strncpy(c.text, s, sizeof(c.text) - 1);
+  strncpy(c.sub, sub, sizeof(c.sub) - 1);
 
   const int x = COL_X[side], y = ROW_Y[row];
   const uint16_t bg = red ? TFT_RED : TFT_BLACK;
   if (refill) M5.Display.fillRoundRect(x - CELL_W / 2, y - CELL_H / 2, CELL_W, CELL_H, 6, bg);
-  text(&fonts::FreeSans12pt7b, s, x, y, middle_center, TFT_WHITE, bg, CELL_W - 8);
+  if (reframe)   // red box 2 px outside the cell, 2 px wide (drawn black to remove it)
+    for (int t = 0; t < 2; t++)
+      M5.Display.drawRoundRect(x - CELL_W / 2 - BOX_OUT + t, y - CELL_H / 2 - BOX_OUT + t,
+                               CELL_W + 2 * (BOX_OUT - t), CELL_H + 2 * (BOX_OUT - t), 8 - t,
+                               frame ? BOX_RED : (uint16_t)TFT_BLACK);
+  if (!boxed) {
+    text(&fonts::FreeSans12pt7b, s, x, y, middle_center, TFT_WHITE, bg, CELL_W - 8);
+    return;
+  }
+  text(&fonts::FreeSans12pt7b, s, x, y - 7, middle_center, red ? (uint16_t)TFT_WHITE : (uint16_t)TFT_RED, bg);
+  text(&fonts::Font2, sub, x, y + 10, middle_center,
+       red ? M5.Display.color565(255, 224, 224) : M5.Display.color565(255, 138, 128), bg);
 }

@@ -249,6 +249,7 @@ void ConfigPoller::stepWrite() {
 }
 
 void ConfigPoller::afterFlash() {
+  if (_flashCb) _flashCb(_flashCtx, _wCur, _wVal[_wCur], _wLed[_wCur]);
   _wTry = 0;
   _wPhase = 0;
   if (_wCur == 0 && _wSide[1]) {           // other side after the /W engine miss

@@ -21,7 +21,8 @@ section{background:var(--card);border:1px solid var(--bd);border-radius:12px;pad
 .badge{font-size:13px;padding:3px 10px;border-radius:8px;background:var(--bg);color:var(--mut)}
 .badge.ok{background:var(--okbg);color:var(--ok)}.badge.bad{background:var(--badbg);color:var(--bad)}
 .mut{color:var(--mut);font-size:13px}.msg{font-size:14px;min-height:20px;margin-top:8px}
-.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}.msg.warn{color:var(--warn)}
+.msg.ok{color:var(--ok)}.msg.bad{color:var(--bad)}
+.wn{font-size:12px;color:var(--bad);margin:3px 0 0 2px}.msg.warn{color:var(--warn)}
 button{font:inherit;font-size:14px;padding:6px 14px;border-radius:8px;border:1px solid var(--bd);background:var(--in);color:var(--tx);cursor:pointer}
 button:disabled{opacity:.5;cursor:default}button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 input,select{font:inherit;font-size:14px;padding:5px 8px;border-radius:8px;border:1px solid var(--bd);background:var(--in);color:var(--tx)}
@@ -47,6 +48,7 @@ select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{
 <table id="tbl"><tr><td style="width:34%">Setting</td><td>Left</td><td>Right</td></tr></table>
 <div class="row" style="margin-top:10px"><button id="write" class="pri">Write changes</button><button id="copy">Copy left to right</button><button id="undo">Undo edits</button></div>
 <div class="mut" style="margin-top:6px">Values are read from the ignitions. Edited fields are outlined until written and read back. Red = left and right differ.</div>
+<div id="cfgStored" class="msg bad" hidden></div>
 <div id="cfgMsg" class="msg"></div></section>
 
 <section><h2>Firmware</h2>
@@ -127,11 +129,13 @@ async function post(url,body){const r=await fetch(url,{method:'POST',body,header
  if(!r.ok)throw new Error(await r.text()||('Error '+r.status));return r}
 
 const tbl=$('tbl');
+const note={};   // "written X" under a value that wasn't as written at power-up (stored check)
+function noteSpan(td,k,s){const n=document.createElement('div');n.className='wn';n.hidden=true;td.appendChild(n);(note[k]=note[k]||[])[s]=n}
 for(const f of F){const tr=tbl.insertRow();tr.insertCell().textContent=f.name;sel[f.k]=[0,1].map(s=>{
  const e=document.createElement('select');e.onchange=()=>{const v=+e.value;
-  if(st&&cur(s,f.k)===v)delete edit[s][f.k];else edit[s][f.k]=v;paint()};tr.insertCell().appendChild(e);return e})}
+  if(st&&cur(s,f.k)===v)delete edit[s][f.k];else edit[s][f.k]=v;paint()};const td=tr.insertCell();td.appendChild(e);noteSpan(td,f.k,s);return e})}
 const pr=tbl.insertRow();pr.insertCell().textContent='Prop angle';const prop=[pr.insertCell(),pr.insertCell()];
-const lr=tbl.insertRow();lr.insertCell().textContent='LED mode';const led=[lr.insertCell(),lr.insertCell()];
+const lr=tbl.insertRow();lr.insertCell().textContent='LED mode';const led=[0,1].map(s=>{const td=lr.insertCell(),v=document.createElement('span');td.appendChild(v);noteSpan(td,'l',s);return v});
 const LED=['Kill','Mode','Diag','Sens'];
 const fr=tbl.insertRow();fr.insertCell().textContent='P-Mag firmware';const fw=[fr.insertCell(),fr.insertCell()];
 function cur(s,k){const d=st&&st.cfg.sides[s];return d&&d.live?d[k]:null}
@@ -151,12 +155,27 @@ function paint(){if(!st)return;const c=st.cfg,blocked=st.locked||!c.on;
  $('lockBan').hidden=!st.locked;const on=$('cfgOn');on.hidden=st.locked;
  on.textContent=c.on?'The device shows its Config page: settings can be changed.':'To change settings, open the Config page on the device itself.';
  on.className=c.on?'msg ok':'mut';
+ storedPaint(c);
  $('cfgAge').textContent=c.on?(c.sides.every(x=>x.live)?'live from both ignitions':c.sides.some(x=>x.live)?'one side not answering':'no answer from the ignitions'):''}
+// Stored check: the values IGN-MC last wrote weren't all there at the first read after
+// power-up. "written X" under each such value, and one red line with the date of that write.
+function storedPaint(c){const fmt=t=>new Date(t*1000).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+ const lbl=(k,v)=>{if(k==='l')return LED[v]||''+v;const f=F.find(f=>f.k===k),o=f&&f.opts.find(o=>o[0]===v);return o?o[1]:''+v};
+ const bad=[];
+ c.sides.forEach((x,s)=>{const t=x.st,d=t&&t.r==='differs';if(d)bad.push(s);
+  for(const k in note){const n=note[k][s],on=d&&t.w&&t.x.includes(k);n.hidden=!on;n.style.visibility='';if(on)n.textContent='written '+lbl(k,t.w[k])}});
+ for(const k in note)for(const s of[0,1]){const n=note[k][s],o=note[k][1-s];   // keep both sides of a row level
+  if(n.hidden&&!o.hidden){n.hidden=false;n.style.visibility='hidden';n.textContent=o.textContent}}
+ const el=$('cfgStored');el.hidden=!bad.length;if(!bad.length)return;
+ const side=s=>s?'Right':'Left',on=s=>{const t=c.sides[s].st.t;return t?' on '+fmt(t):''};
+ el.textContent=bad.length===2&&c.sides[0].st.t===c.sides[1].st.t?'Left and right not as written by IGN-MC'+on(0)+'.':
+  bad.map(s=>side(s)+' not as written by IGN-MC'+on(s)+'.').join(' ')}
 function side(s){const o={};for(const f of F){const v=f.k in edit[s]?edit[s][f.k]:cur(s,f.k);if(v===null)return null;o[f.k]=v}return o}
 let upWait=false,upBusy=false;   // waiting for the tap on the device / uploading
 $('write').onclick=async()=>{const p=new URLSearchParams();
  for(const s of[0,1]){if(!Object.keys(edit[s]).length)continue;const v=side(s);if(!v){msg('cfgMsg','A side has no values yet','bad');return}
   const pre=s?'r':'l';p.append(pre,'1');for(const k in v)p.append(pre+k,v[k])}
+ p.append('time',Math.floor(Date.now()/1000));   // the device has no clock: kept with the stored-check record
  try{await post('/api/config',p);writing=true;msg('cfgMsg','Writing','warn')}catch(e){msg('cfgMsg',e.message,'bad')}paint()};
 $('copy').onclick=()=>{for(const f of F){const v=f.k in edit[0]?edit[0][f.k]:cur(0,f.k);if(v===null)continue;
  if(cur(1,f.k)===v)delete edit[1][f.k];else edit[1][f.k]=v}paint()};

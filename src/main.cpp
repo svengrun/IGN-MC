@@ -45,6 +45,7 @@
 #include "SerialLogger.h"
 #include "SetupPage.h"
 #include "ConfigPoller.h"
+#include "StoredCheck.h"
 #include "WifiManager.h"
 #include "WifiPage.h"
 #include "WebUi.h"
@@ -165,7 +166,8 @@ EmagIgnition emagRight(portB);   // right ignition on port B
 EmagPage          emagPage(emagLeft, emagRight, tachLeft, tachRight, tda);
 EngineLock        engineLock(tachLeft, tachRight, CONFIG_BLOCK_RPM);
 ConfigPoller      configPoller(emagLeft, emagRight);   // Config page + web page
-ConfigPage        configPage(configPoller, engineLock);
+StoredCheck       storedCheck;     // written settings still there after power-up? (Config + web page, CF: lines)
+ConfigPage        configPage(configPoller, storedCheck, engineLock);
 BrightnessPage    brightnessPage(brightness);
 
 PageManager pages;
@@ -420,7 +422,7 @@ WebUi::Hooks webHooks() {
   };
   return h;
 }
-WebUi web(wifi, configPoller, engineLock, serialLog, sdCard, FW_VERSION, webHooks());
+WebUi web(wifi, configPoller, storedCheck, engineLock, serialLog, sdCard, FW_VERSION, webHooks());
 
 // Boot screen: "Checking tach..." for BOOT_TACH_MS; a touch pauses it.
 // Paused, it also offers the firmware in the other slot (the one before the
@@ -611,6 +613,8 @@ void setup() {
   serialLog.console("Firmware %s (%s)", FW_VERSION, BOARD_NAME);
   serialLog.record("FW", "Running %s on %s (slot %s)", FW_VERSION, BOARD_NAME, FwTrial::slot());
   if (fwMsg[0]) serialLog.record("FW", "%s", fwMsg);
+  storedCheck.begin(configPoller, FW_VERSION,
+                    [](void*, const char* text) { serialLog.record("CF", "%s", text); }, nullptr);
   if (M5.Power.getType() == m5::Power_Class::pmic_axp192)
     serialLog.console("Power: AXP192, VBUS limit off (reg 0x30 %02X -> %02X), charging off",
                       powerReg30[0], powerReg30[1]);
@@ -673,6 +677,7 @@ void loop() {
     supply.update();               // power chip readings for the PW: line
   }
   brightness.update();             // auto brightness (CoreS3 light sensor)
+  storedCheck.update();            // compares the first settings read after power-up
   serialLog.update();
   wifi.update();
   for (char ev[80]; wifi.nextEvent(ev, sizeof(ev));) serialLog.console("%s", ev);

@@ -121,7 +121,7 @@ void WebUi::sendError(int code, const char* msg) {
 
 void WebUi::handleState() {
   String j;
-  j.reserve(900);
+  j.reserve(1200);
   j += "{\"fw\":";
   jsonStr(j, _version);
   j += ",\"locked\":";
@@ -156,7 +156,34 @@ void WebUi::handleState() {
       else if (f == ConfigPoller::PROP) j += String(Emag::propAngleDeg(v), 1);
       else                              j += (int)v;
     }
-    j += '}';
+    // Stored check: were IGN-MC's last written values still there after power-up?
+    // w = the written values (as above), x = the keys that differed at the check.
+    static constexpr const char* RES[] = {"none", "wait", "same", "differs", "written"};
+    j += ",\"st\":{\"r\":\"";
+    j += RES[(int)_stored.result(s)];
+    j += "\",\"n\":";
+    j += (int)_stored.writeNo(s);
+    j += ",\"t\":";
+    j += _stored.writeTime(s);
+    j += ",\"fw\":";
+    jsonStr(j, _stored.writeFw(s));
+    if (_stored.writeNo(s)) {
+      const StoredCheck::Values& w = _stored.written(s);
+      j += ",\"w\":{\"c\":" + String((int)w.shift) + ",\"n\":" + String(w.maxAdv) + ",\"m\":" +
+           String(w.maxRpm) + ",\"d\":" + String(w.delay) + ",\"t\":" + String(w.ppr) + ",\"l\":" +
+           String(w.led) + "}";
+    }
+    j += ",\"x\":[";
+    bool first = true;
+    for (int f = 0; f < ConfigPoller::FIELDS; f++) {
+      if (!((_stored.diffMask(s) >> f) & 1)) continue;
+      if (!first) j += ',';
+      first = false;
+      j += '"';
+      j += KEY[f];
+      j += '"';
+    }
+    j += "]}}";
   }
   j += "]},\"upd\":{\"wait\":";
   j += _staged ? "true" : "false";
@@ -198,6 +225,7 @@ void WebUi::handleConfig() {
   const bool wl = _server.hasArg("l"), wr = _server.hasArg("r");
   if ((wl && !readSide('l', l)) || (wr && !readSide('r', r))) return sendError(400, "Bad values");
   const char* why = "";
+  _stored.setWriteTime(_server.hasArg("time") ? strtoul(_server.arg("time").c_str(), nullptr, 10) : 0);
   if (!_poller.write(wl ? &l : nullptr, wr ? &r : nullptr, &why)) return sendError(409, why);
   _server.send(204);
 }

@@ -67,6 +67,9 @@ public:
 
   // Called when a side reports a valid tach ppr (1..2).
   using PprListener = void (*)(void* ctx, int side, uint8_t ppr);
+  // Called when a side's /W was echoed, after all its values were read back:
+  // the values (and LED mode) that went into the ignition's flash.
+  using FlashListener = void (*)(void* ctx, int side, const Settings& s, uint8_t led);
 
   ConfigPoller(EmagIgnition& left, EmagIgnition& right) : _sides{Side(&left), Side(&right)} {}
 
@@ -95,6 +98,7 @@ public:
   uint32_t    writeEndMs() const { return _wEndMs; }   // when Done / Failed was set
 
   void setPprListener(PprListener f, void* ctx) { _pprCb = f; _pprCtx = ctx; }
+  void setFlashListener(FlashListener f, void* ctx) { _flashCb = f; _flashCtx = ctx; }
 
 private:
   struct Side {
@@ -154,4 +158,6 @@ private:
 
   PprListener _pprCb = nullptr;
   void*       _pprCtx = nullptr;
+  FlashListener _flashCb = nullptr;
+  void*         _flashCtx = nullptr;
 };

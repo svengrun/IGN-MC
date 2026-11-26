@@ -13,7 +13,8 @@
 //
 //   GET  /             the page
 //   GET  /api/state    JSON: engine, power, settings of both sides, write state
-//   POST /api/config   l=1&lc=..&ln=..&lm=..&ld=..&lt=..  (and/or r=1&rc=..)
+//   POST /api/config   l=1&lc=..&ln=..&lm=..&ld=..&lt=..  (and/or r=1&rc=..), time=<Unix s>
+//                      (the browser's clock, kept with the stored-check record)
 //   GET  /api/log?from=N   text lines, X-Next header = next position
 //   POST /api/update   multipart .m5fw upload, X-Size header = file size. The image is
 //                      written to the spare slot, then waits (STAGE_MS) for someone to
@@ -32,6 +33,7 @@
 #include <WebServer.h>
 #include <functional>
 #include "ConfigPoller.h"
+#include "StoredCheck.h"
 #include "FwImage.h"
 #include "EngineLock.h"
 #include "SdStorage.h"
@@ -48,9 +50,9 @@ public:
     std::function<void(String& json)> statusExtra;          // appends ,"key":value pairs
   };
 
-  WebUi(WifiManager& wifi, ConfigPoller& poller, const EngineLock& lock, SerialLogger& log,
-        SdStorage& sd, const char* version, const Hooks& hooks)
-      : _wifi(wifi), _poller(poller), _lock(lock), _log(log), _sd(sd), _version(version),
+  WebUi(WifiManager& wifi, ConfigPoller& poller, StoredCheck& stored, const EngineLock& lock,
+        SerialLogger& log, SdStorage& sd, const char* version, const Hooks& hooks)
+      : _wifi(wifi), _poller(poller), _stored(stored), _lock(lock), _log(log), _sd(sd), _version(version),
         _hooks(hooks) {}
 
   static constexpr uint32_t STAGE_MS = 120000;   // an upload waits this long for the device
@@ -85,6 +87,7 @@ private:
 
   WifiManager&        _wifi;
   ConfigPoller&       _poller;
+  StoredCheck&        _stored;
   const EngineLock&   _lock;
   SerialLogger&       _log;
   SdStorage&          _sd;
