@@ -270,7 +270,9 @@ $('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObject
 // In client mode Save joins the new network at once (the device answers first): this page then
 // loses its link. "Save and switch to client" is only for AP / Off.
 async function wifi(cli){const n=$('ssid').value,p=new URLSearchParams({ssid:n,pass:$('wpass').value});if(cli)p.append('client','1');
- const now=wifiMode===2;
+ const now=wifiMode===2,pw=$('wpass').value;
+ if(!n){msg('wMsg','Enter the network name','bad');return}
+ if(pw&&pw.length<8){msg('wMsg','Password needs 8 or more characters','bad');return}
  if(now&&!confirm('Join '+n+' now? This page loses its link; open it again on that network (ign-mc.local). If the device can\'t join, switch it to AP on its Wi-Fi page.'))return;
  try{await post('/api/wifi',p);msg('wMsg',cli||now?'Saved. The device joins '+n+'; reconnect there (ign-mc.local)':'Saved','ok')}catch(e){msg('wMsg',e.message,'bad')}}
 $('wfgt').onclick=async()=>{if(!confirm('Forget the saved network? To use client mode again, enter it again.'))return;

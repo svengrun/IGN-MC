@@ -130,5 +130,7 @@ private:
   size_t     _dlLen = 0, _dlOff = 0;
 
   // Deferred switch to client mode (after the reply went out)
-  uint32_t _clientAt = 0;
+  uint32_t _clientAt = 0;          // when to switch to / rejoin client mode
+  bool     _clientPending = false;  // _clientAt is set (it can be 0 at the millis() wrap)
+  uint8_t  _clientFrom = 0;         // Wi-Fi mode when it was asked: changed since = dropped
 };

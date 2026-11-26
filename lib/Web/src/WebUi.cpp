@@ -74,10 +74,13 @@ void WebUi::update() {
     if (_lock.locked())                          cancelInstall("Engine turning: update cancelled");
     else if (millis() - _stagedAt >= STAGE_MS)   cancelInstall("Not confirmed on the device in time");
   }
-  if (_clientAt && (int32_t)(millis() - _clientAt) >= 0) {
-    _clientAt = 0;
-    if (_wifi.mode() == WifiManager::Mode::Client) _wifi.rejoin();   // new network saved in client mode
-    else _wifi.setMode(WifiManager::Mode::Client);
+  if (_clientPending && (int32_t)(millis() - _clientAt) >= 0) {
+    _clientPending = false;
+    // Dropped if the mode was changed on the device meanwhile (its choice wins).
+    if ((uint8_t)_wifi.mode() == _clientFrom) {
+      if (_wifi.mode() == WifiManager::Mode::Client) _wifi.rejoin();   // new network saved in client mode
+      else _wifi.setMode(WifiManager::Mode::Client);
+    }
   }
 }
 
@@ -275,7 +278,11 @@ void WebUi::handleWifi() {
   // In client mode the new network is joined after the reply (the link to this page drops).
   const bool client = _wifi.mode() == WifiManager::Mode::Client;
   if (!_wifi.setClient(ssid.c_str(), pass.c_str(), !client)) return sendError(400, "Bad network name or password");
-  if (client || _server.hasArg("client")) _clientAt = millis() + CLIENT_SWITCH_MS;
+  if (client || _server.hasArg("client")) {
+    _clientAt = millis() + CLIENT_SWITCH_MS;
+    _clientPending = true;
+    _clientFrom = (uint8_t)_wifi.mode();
+  }
   _server.send(204);
 }
 

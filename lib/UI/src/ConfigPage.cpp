@@ -31,10 +31,10 @@ constexpr int ROW_Y[] = {62, 62 + ROW_STEP, 62 + 2 * ROW_STEP, 62 + 3 * ROW_STEP
 // Banner buttons: Close (a tap anywhere else on the banner too) and Accept (two
 // taps: the values read now become the reference, after a deliberate change).
 constexpr Rect BANNER     = {0, 0, 320, 40};
-constexpr Rect HIT_BANNER = {0, 0, 320, 56};        // larger than drawn: touches land low
+constexpr Rect HIT_BANNER = {0, 0, 320, 44};        // larger than drawn (touches land low), down to the cells
 constexpr Rect BTN_CLOSE  = {168, 5, 70, 30};
 constexpr Rect BTN_ACCEPT = {244, 5, 70, 30};
-constexpr Rect HIT_ACCEPT = {241, 0, 79, 56};       // to the right edge (touches read x = 319 there)
+constexpr Rect HIT_ACCEPT = {241, 0, 79, 44};       // to the right edge (touches read x = 319 there)
 constexpr uint32_t ARM_MS = 3000;                   // second Accept tap within this
 const uint16_t BANNER_BG = 0xC800;                  // #C80000: pure red (#B71C1C looked pale on the Core2)
 const uint16_t TAG_BG    = 0xC800;
@@ -68,7 +68,11 @@ void ConfigPage::onEnter() {
 
 void ConfigPage::repaint() {
   for (auto& row : _cells)
-    for (Cell& c : row) c = Cell();
+    for (Cell& c : row) {
+      const bool frame = c.frame;    // a recolor draws over the old screen: a box on it
+      c = Cell();                    // must still be erased if it no longer applies
+      c.frame = frame;
+    }
   _title = -1;
   _tagShown = false;
   drawStatic();
@@ -263,10 +267,10 @@ void ConfigPage::drawCell(int row, int side, const char* s, bool red, const char
   if (c.drawn && c.red == red && strcmp(c.sub, sub) == 0 && strcmp(c.text, s) == 0) return;
   const bool boxed = sub[0] != 0, frame = boxed && !red;
   const bool refill = !c.drawn || c.red != red || boxed || c.sub[0];
-  // Draw the box when it's new; erase it (black) only where one was drawn: the two
-  // columns' boxes overlap by 2 px, so erasing an undrawn box cut the other side's box.
-  const bool wasFramed = c.drawn && c.frame;
-  const bool reframe = frame ? !wasFramed : wasFramed;
+  // Draw the box on every fresh draw of a boxed cell; erase it (black) only where one is
+  // on screen (c.frame, kept by repaint()): the two columns' boxes overlap by 2 px, so
+  // erasing an undrawn box cut the other side's box.
+  const bool reframe = frame ? (!c.drawn || !c.frame) : c.frame;
   c.drawn = true;
   c.red = red;
   c.frame = frame;
