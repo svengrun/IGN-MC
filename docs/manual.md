@@ -140,10 +140,12 @@ away.
 
 # 3. Startup
 
-<div class="pair">
-<figure><img src="img/screen_boot.png" alt="Startup screen"><figcaption>Startup: checking the tach</figcaption></figure>
-<figure><img src="img/screen_boot_paused.png" alt="Startup paused"><figcaption>Startup paused by a touch, with the other firmware</figcaption></figure>
-</div>
+<table class="pair">
+<tr>
+<td width="50%" valign="top"><img src="img/screen_boot.png" alt="Startup screen" width="320"><br>Startup: checking the tach</td>
+<td width="50%" valign="top"><img src="img/screen_boot_paused.png" alt="Startup paused" width="320"><br>Startup paused by a touch, with the other firmware</td>
+</tr>
+</table>
 
 After switching on, the unit shows **Checking tach...** for 1.5 seconds, also
 with the engine running, so there is always time to pause the startup. Then:
@@ -265,10 +267,12 @@ Manual or Auto, the offset and the hold setting are kept after power-off.
 
 ## 4.2 E-Mag: live data
 
-<div class="pair">
-<figure><img src="img/screen_emag.png" alt="E-Mag page with coil bars"><figcaption>E-Mag page with coil bars</figcaption></figure>
-<figure><img src="img/screen_emag_large.png" alt="E-Mag page above 2000 rpm"><figcaption>Above 2000 rpm: no coil bars, larger values</figcaption></figure>
-</div>
+<table class="pair">
+<tr>
+<td width="50%" valign="top"><img src="img/screen_emag.png" alt="E-Mag page with coil bars" width="320"><br>E-Mag page with coil bars</td>
+<td width="50%" valign="top"><img src="img/screen_emag_large.png" alt="E-Mag page above 2000 rpm" width="320"><br>Above 2000 rpm: no coil bars, larger values</td>
+</tr>
+</table>
 
 Left part, left ignition on the left and right ignition on the right:
 
@@ -314,15 +318,19 @@ run-up) and compare.
 
 Examples (screens at 1200 rpm):
 
-<div class="pair">
-<figure><img src="img/coil_normal.png" alt="All coils normal"><figcaption>Normal: all four in the green band. The bars are rarely exactly the same height.</figcaption></figure>
-<figure><img src="img/coil_l12_open.png" alt="Left ignition cylinders 1 and 2 open"><figcaption>Left ignition, cylinders 1 & 2 very low (red): open circuit, for example a broken or unplugged wire.</figcaption></figure>
-</div>
+<table class="pair">
+<tr>
+<td width="50%" valign="top"><img src="img/coil_normal.png" alt="All coils normal" width="320"><br>Normal: all four in the green band. The bars are rarely exactly the same height.</td>
+<td width="50%" valign="top"><img src="img/coil_l12_open.png" alt="Left ignition cylinders 1 and 2 open" width="320"><br>Left ignition, cylinders 1 & 2 very low (red): open circuit, for example a broken or unplugged wire.</td>
+</tr>
+</table>
 
-<div class="pair">
-<figure><img src="img/coil_r34_short.png" alt="Right ignition cylinders 3 and 4 high"><figcaption>Right ignition, cylinders 3 & 4 very high (red): possible short.</figcaption></figure>
-<figure><img src="img/coil_l34_yellow.png" alt="Left ignition cylinders 3 and 4 yellow"><figcaption>Left ignition, cylinders 3 & 4 below green (yellow). If it reads the same in every test, it is probably that installation's normal; a sudden drop to this is worth checking.</figcaption></figure>
-</div>
+<table class="pair">
+<tr>
+<td width="50%" valign="top"><img src="img/coil_r34_short.png" alt="Right ignition cylinders 3 and 4 high" width="320"><br>Right ignition, cylinders 3 & 4 very high (red): possible short.</td>
+<td width="50%" valign="top"><img src="img/coil_l34_yellow.png" alt="Left ignition cylinders 3 and 4 yellow" width="320"><br>Left ignition, cylinders 3 & 4 below green (yellow). If it reads the same in every test, it is probably that installation's normal; a sudden drop to this is worth checking.</td>
+</tr>
+</table>
 
 **About the volts:** below about 1900 rpm the value follows the ignition's
 supply (the aircraft bus at low rpm, its own generator above). Above about
@@ -570,15 +578,19 @@ seconds after the unit restarts (the install dialogs say "Keep power on 30 s
 after the restart."; see First start below). If anything goes wrong, the
 installed firmware stays and keeps working.
 
-<div class="pair">
-<figure><img src="img/screen_install_sd.png" alt="Install firmware from the SD card"><figcaption>SD card: file, new and running version</figcaption></figure>
-<figure><img src="img/screen_install_web.png" alt="Install from Wi-Fi question"><figcaption>A web upload waits for Install on the unit</figcaption></figure>
-</div>
+<table class="pair">
+<tr>
+<td width="50%" valign="top"><img src="img/screen_install_sd.png" alt="Install firmware from the SD card" width="320"><br>SD card: file, new and running version</td>
+<td width="50%" valign="top"><img src="img/screen_install_web.png" alt="Install from Wi-Fi question" width="320"><br>A web upload waits for Install on the unit</td>
+</tr>
+</table>
 
-<div class="pair">
-<figure><img src="img/screen_install_older.png" alt="Install older firmware question"><figcaption>An older version asks a second time</figcaption></figure>
-<figure><img src="img/screen_boot_paused.png" alt="Startup paused with Start other firmware"><figcaption>Paused startup: start the other firmware</figcaption></figure>
-</div>
+<table class="pair">
+<tr>
+<td width="50%" valign="top"><img src="img/screen_install_older.png" alt="Install older firmware question" width="320"><br>An older version asks a second time</td>
+<td width="50%" valign="top"><img src="img/screen_boot_paused.png" alt="Startup paused with Start other firmware" width="320"><br>Paused startup: start the other firmware</td>
+</tr>
+</table>
 
 **Checks before an install (SD card and web):**
 
@@ -640,7 +652,7 @@ FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
 
 # 8. Messages and what to do
 
-::: longtable
+<div class="longtable">
 
 | Message | Meaning | What to do |
 |---|---|---|
@@ -666,7 +678,7 @@ FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
 | Engine turning: update stopped | The engine started while a web upload was running | Upload again with the engine stopped. |
 | One firmware file per upload | More than one file was sent in one upload (not possible from the web page) | Upload one file. |
 
-:::
+</div>
 
 # 9. Specifications
 
