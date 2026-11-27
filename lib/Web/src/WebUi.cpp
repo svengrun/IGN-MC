@@ -7,6 +7,7 @@
 #include <errno.h>
 #include <esp32-hal-psram.h>
 #include "FwTrial.h"
+#include "FactoryReset.h"
 #include "WebPage.h"
 
 namespace {
@@ -55,6 +56,8 @@ void WebUi::begin() {
   _server.on("/api/stored", HTTP_POST, guarded(&WebUi::handleStored));
   _server.on("/api/log", HTTP_GET, guarded(&WebUi::handleLog));
   _server.on("/api/wifi", HTTP_POST, guarded(&WebUi::handleWifi));
+  _server.on("/api/display", HTTP_POST, guarded(&WebUi::handleDisplay));
+  _server.on("/api/reset", HTTP_POST, guarded(&WebUi::handleReset));
   _server.on("/api/logs", HTTP_GET, guarded(&WebUi::handleLogs));
   _server.on("/api/logfile", HTTP_GET, guarded(&WebUi::handleLogFile));
   _server.on("/api/update", HTTP_POST, [this] { finishUpload(); }, [this] { handleUpload(); });
@@ -73,6 +76,10 @@ void WebUi::update() {
   if (_staged) {
     if (_lock.locked())                          cancelInstall("Engine turning: update cancelled");
     else if (millis() - _stagedAt >= STAGE_MS)   cancelInstall("Not confirmed on the device in time");
+  }
+  if (_rstWait) {
+    if (_lock.locked())                      cancelReset("Engine turning: reset cancelled");
+    else if (millis() - _rstAt >= RESET_MS)  cancelReset("Not confirmed on the device in time");
   }
   if (_clientPending && (int32_t)(millis() - _clientAt) >= 0) {
     _clientPending = false;
@@ -134,6 +141,19 @@ void WebUi::handleState() {
   j += ",\"lockRpm\":";
   j += (int)_lock.rpm();
   if (_hooks.statusExtra) _hooks.statusExtra(j);
+  // Configuration card: "disp":{coil,vm,vr}, "rst":{wait,msg}
+  const DisplaySettings::Values& d = DisplaySettings::get();
+  j += ",\"disp\":{\"coil\":";
+  j += d.coilAllRpm ? 1 : 0;
+  j += ",\"vm\":";
+  j += (int)d.volt;
+  j += ",\"vr\":";
+  j += (int)d.voltRpm;
+  j += "},\"rst\":{\"wait\":";
+  j += _rstWait ? "true" : "false";
+  j += ",\"msg\":";
+  jsonStr(j, _rstMsg);
+  j += "}";
 
   j += ",\"cfg\":{\"on\":";
   j += _poller.running() ? "true" : "false";
@@ -286,6 +306,58 @@ void WebUi::handleWifi() {
   _server.send(204);
 }
 
+// E-Mag page options (Configuration card). Engine stopped, like every web change.
+void WebUi::handleDisplay() {
+  if (!fromPage()) return sendError(403, "Missing X-IGN-MC header");
+  if (_lock.locked()) return sendError(423, "Engine turning: settings are blocked");
+  DisplaySettings::Values v;
+  v.coilAllRpm = _server.arg("coil") == "1";
+  v.volt = (DisplaySettings::Volt)_server.arg("vm").toInt();
+  v.voltRpm = (uint16_t)_server.arg("vr").toInt();
+  if (!_server.hasArg("vm") || !_server.hasArg("vr") || !DisplaySettings::set(v))
+    return sendError(400, "Values out of range");
+  char volt[24];
+  if (v.volt == DisplaySettings::Volt::Below) snprintf(volt, sizeof(volt), "below %u rpm", v.voltRpm);
+  else snprintf(volt, sizeof(volt), "%s", v.volt == DisplaySettings::Volt::Always ? "always" : "never");
+  _log.console("Display options set on the web page: coil bars %s, voltage row %s",
+               v.coilAllRpm ? "at all rpm" : "hidden above 2000 rpm", volt);
+  _server.send(204);
+}
+
+// Factory reset: only asks the device; nothing changes until someone taps Reset there.
+void WebUi::handleReset() {
+  if (!fromPage()) return sendError(403, "Missing X-IGN-MC header");
+  if (_lock.locked()) return sendError(423, "Engine turning: reset is blocked");
+  if (_rstWait) return sendError(409, "A reset is already waiting on the device");
+  if (_staged) return sendError(409, "A firmware update is waiting on the device");
+  _rstWifi = _server.arg("wifi") == "1";
+  _rstWait = true;
+  _rstAt = millis();
+  _rstMsg[0] = 0;
+  snprintf(_rstFrom, sizeof(_rstFrom), "%s", _server.client().remoteIP().toString().c_str());
+  _log.record("FW", "Factory reset%s asked from %s: waiting for the device", _rstWifi ? " with Wi-Fi" : "", _rstFrom);
+  if (_hooks.resetAsk) _hooks.resetAsk(_rstWifi);
+  _server.send(204);
+}
+
+void WebUi::confirmReset() {
+  if (!_rstWait) return;
+  _rstWait = false;
+  _log.record("FW", "Factory reset%s confirmed on the device: restarting", _rstWifi ? " with Wi-Fi" : "");
+  _log.flushSd();
+  FactoryReset::run(_rstWifi);
+  delay(200);   // the log line out over USB
+  ESP.restart();
+}
+
+void WebUi::cancelReset(const char* why) {
+  if (!_rstWait) return;
+  _rstWait = false;
+  snprintf(_rstMsg, sizeof(_rstMsg), "%s", why);
+  _log.record("FW", "Factory reset not done: %s", why);
+  if (_hooks.resetEnd) _hooks.resetEnd(_rstMsg);
+}
+
 // Streams the .m5fw into the spare OTA slot, like SdFirmwareUpdate.
 void WebUi::handleUpload() {
   // The server also calls this for a POST with a plain (non-multipart) body, in
@@ -308,6 +380,7 @@ void WebUi::handleUpload() {
       _upOk = false;
       _upBegun = false;
       if (_staged) return refuseUpload("Another update is waiting on the device");   // leave it alone
+      if (_rstWait) return refuseUpload("A factory reset is waiting on the device");
       _upDone = 0;
       _upPct = -1;
       _upSize = strtoul(_server.header("X-Size").c_str(), nullptr, 10);

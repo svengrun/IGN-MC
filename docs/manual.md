@@ -291,7 +291,9 @@ is off, but that data means nothing then.
 **Coil bars** (right side): see Coil data below.
 
 When all sides with a tach signal are above 2000 rpm, the bars are hidden and
-the values are shown larger. They come back below 1600 rpm.
+the values are shown larger. They come back below 1600 rpm. The web page's
+Configuration card (5.) can keep the bars at every rpm instead, and can hide
+the voltage row always or above an rpm.
 
 ### Coil data (ignition health)
 
@@ -531,6 +533,24 @@ only change while the Config page is open on the unit.
   link; open it again on that network (`ign-mc.local`). If the unit can't
   join, switch it to AP on its Wi-Fi page. In AP mode, **Forget saved
   network** deletes the saved network (it asks first).
+- **Configuration:** options kept on the unit. **Save** stores them, **Undo**
+  goes back to the saved ones; both are blocked while the engine turns.
+  - **Coil bars:** *Hide above 2000 rpm* (default; the values are then shown
+    larger, see 4.2) or *Show at all rpm*: the compact layout stays and the
+    bars keep their colours at every rpm.
+  - **Voltage row:** *Always* (default), *Only below* an rpm (500 to 2800, in
+    steps of 100; hidden above it, back 100 rpm below it) or *Never*. Without
+    it the rpm row and the TDA move closer to the middle.
+  - **Factory reset:** sets brightness, touch sound, log switches, tach pulses
+    per revolution, these options and the Config page's "as written"
+    references back to how the unit was delivered. With **Also reset Wi-Fi**
+    ticked, Wi-Fi goes Off, the saved network is forgotten and the unit makes
+    a new access point password; the page then loses its link. Not changed:
+    the ignitions' own settings, the log files on the SD card and the
+    firmware. After **Reset to factory defaults…** (the browser asks first),
+    tap **Reset** on the unit's screen within 2 minutes; the unit then
+    restarts. **Cancel**, no tap, or the engine turning leaves everything as
+    it was.
 
 ## 5.1 The settings
 

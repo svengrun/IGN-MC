@@ -32,6 +32,8 @@ public:
   void background() override;
   void update() override;
 
+  struct Rows;   // row positions with / without the voltage row (EmagPage.cpp)
+
 private:
   struct Side {
     Side(EmagIgnition* i, TachInput* t) : ign(i), tach(t) {}
@@ -45,6 +47,8 @@ private:
   void runStartup();
   void readSide(Side& s);
   bool wantBars() const;
+  bool wantVolt() const;
+  const Rows& rows() const;
   static bool isOff(const Side& s);   // live and the P-Mag reports itself switched off
   void drawStatic();
   void drawSide(int i);
@@ -55,6 +59,8 @@ private:
   TdaMonitor& _tda;
   uint8_t  _step = 0;          // startup sequence position, see runStartup()
   bool     _bars = true;       // coil bars shown (compact layout) or full-width values
+  bool     _volt = true;       // voltage row shown (DisplaySettings)
+  uint32_t _settingsVer = 0;   // DisplaySettings::version() the layout was drawn with
   uint32_t _enterMs = 0;
   uint32_t _lastDraw = 0;
   bool     _stopRightPending = false;   // right "/I0" still to send after leaving

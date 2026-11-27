@@ -38,6 +38,8 @@ select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{
 @media(max-width:480px){.tile{padding:6px 8px}.tile .v{font-size:16px}}
 .lfn{font:13px ui-monospace,Menlo,monospace}.now{font-size:12px;padding:1px 7px;border-radius:6px;background:var(--okbg);color:var(--ok);margin-left:6px}
 #lfTab td:last-child{text-align:right}#lfTab button{font-size:13px;padding:3px 10px}
+.cf td{border-top:0;padding:4px 4px;font-size:14px;color:var(--tx)}.cf select{width:auto}.sub{font-weight:600;font-size:14px;margin:4px 0 6px}
+button.dng{border-color:var(--bad);color:var(--bad)}
 .banner{background:var(--badbg);color:var(--bad);border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:14px}
 </style></head><body><main>
 <div class="row sp"><h1>IGN-MC</h1><div class="row"><span id="eng" class="badge">…</span><span id="info" class="badge"></span></div></div>
@@ -88,6 +90,19 @@ select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{
 <div class="mut" id="wifiNow" style="margin-bottom:8px"></div>
 <div class="row"><input id="ssid" placeholder="Network name" size="16"><input id="wpass" type="password" placeholder="Password" size="14"><button id="wsave">Save</button><button id="wcli">Save and switch to client</button><button id="wfgt" hidden>Forget saved network</button></div>
 <div id="wMsg" class="msg"></div></section>
+<section><div class="row sp"><h2>Configuration</h2><span class="mut">kept on this unit</span></div>
+<div class="sub">E-Mag page</div>
+<table class="cf"><tr><td style="width:34%">Coil bars</td><td><select id="dCoil"><option value="0">Hide above 2000 rpm (default)</option><option value="1">Show at all rpm</option></select></td></tr>
+<tr><td>Voltage row</td><td><div class="row"><select id="dVm"><option value="0">Always (default)</option><option value="1">Only below</option><option value="2">Never</option></select><span id="dVrBox" class="row"><input id="dVr" type="number" value="2000" step="100" min="500" max="2800" style="width:90px"><span class="mut">rpm</span></span></div></td></tr></table>
+<div class="mut" style="margin-top:6px">Coil bars at all rpm: the values stay small and the bars keep their colours above 2000 rpm. The coil data is less reliable at high rpm.</div>
+<div class="row" style="margin-top:10px"><button id="dSave" class="pri">Save</button><button id="dUndo">Undo</button></div>
+<div id="dMsg" class="msg"></div>
+<div style="border-top:1px solid var(--bd);margin:12px 0 10px"></div>
+<div class="sub">Factory reset</div>
+<div class="mut">Back to how the unit was delivered: brightness, touch sound, log switches, tach pulses per revolution, the settings above, and the Config page's "as written" references. Not changed: the ignitions' own settings, the log files on the SD card, the firmware.</div>
+<label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:14px"><input id="rWifi" type="checkbox" style="margin-top:3px"><span>Also reset Wi-Fi: mode Off, saved network forgotten, new access point password. The unit leaves this network.</span></label>
+<div class="row" style="margin-top:8px"><button id="rst" class="dng">Reset to factory defaults…</button></div>
+<div id="rMsg" class="msg"></div></section>
 </main><script>
 const $=id=>document.getElementById(id);
 let wifiMode=0;   // Wi-Fi mode from /api/state (2 = client)
@@ -216,10 +231,15 @@ async function poll(){try{const r=await fetch('/api/state');st=await r.json();co
  else if(upWait){upWait=false;$('inst').disabled=false;$('prog').style.width='0';
   if(/^Installed/.test(u.msg)){msg('fwMsg','Installed. The device restarts; reloading in 10 s','ok');setTimeout(()=>location.reload(),10000)}
   else msg('fwMsg',u.msg||'Not installed','bad')}
+ dispPaint();
+ const z=st.rst;$('rst').disabled=st.locked||z.wait;$('dSave').disabled=st.locked;
+ if(z.wait){rstWait=true;msg('rMsg','Confirm the reset on the device\'s screen within 2 minutes.','warn')}
+ else if(rstWait){rstWait=false;msg('rMsg',z.msg||'Not reset','bad')}
  wifiMode=st.wifi.mode;$('wcli').hidden=wifiMode===2;$('wfgt').hidden=wifiMode===2||!st.wifi.ssid;$('wsave').textContent=wifiMode===2?'Save and join':'Save';
  $('wifiNow').textContent=['Wi-Fi off','Access point mode','Client mode'][st.wifi.mode]+(st.wifi.ssid?' · saved network: '+st.wifi.ssid:' · no client network saved');
  paint()}catch(e){$('eng').textContent='Device not reachable';$('eng').className='badge bad';
- if(upWait){upWait=false;msg('fwMsg','The device restarts; reloading in 10 s','ok');setTimeout(()=>location.reload(),10000)}}setTimeout(poll,700)}
+ if(upWait){upWait=false;msg('fwMsg','The device restarts; reloading in 10 s','ok');setTimeout(()=>location.reload(),10000)}
+ if(rstWait){rstWait=false;msg('rMsg',$('rWifi').checked?'Reset done. The unit restarts with Wi-Fi off: this page is gone until Wi-Fi is switched on at the unit.':'Reset done. The unit restarts; reloading in 10 s','ok');if(!$('rWifi').checked)setTimeout(()=>location.reload(),10000)}}setTimeout(poll,700)}
 poll();
 
 $('inst').onclick=()=>{const f=$('file').files[0];if(!f){msg('fwMsg','Choose a .m5fw file first','bad');return}
@@ -278,6 +298,20 @@ async function wifi(cli){const n=$('ssid').value,p=new URLSearchParams({ssid:n,p
 $('wfgt').onclick=async()=>{if(!confirm('Forget the saved network? To use client mode again, enter it again.'))return;
  try{await post('/api/wifi',new URLSearchParams({forget:1}));msg('wMsg','Saved network forgotten','ok')}catch(e){msg('wMsg',e.message,'bad')}};
 $('wsave').onclick=()=>wifi(false);$('wcli').onclick=()=>wifi(true);
+
+// Configuration card: E-Mag page options (filled from /api/state until edited) and the
+// factory reset, which only asks the device: someone has to tap Reset on its screen.
+let dispEdit=false,rstWait=false;
+function dispShowVr(){$('dVrBox').style.display=$('dVm').value==='1'?'':'none'}
+function dispPaint(){const d=st&&st.disp;if(!d||dispEdit)return;$('dCoil').value=String(d.coil);$('dVm').value=String(d.vm);$('dVr').value=d.vr;dispShowVr()}
+for(const id of ['dCoil','dVm','dVr'])$(id).oninput=()=>{dispEdit=true;dispShowVr();msg('dMsg','')};
+$('dUndo').onclick=()=>{dispEdit=false;dispPaint();msg('dMsg','')};
+$('dSave').onclick=async()=>{const vr=+$('dVr').value;
+ if(!(vr>=500&&vr<=2800&&vr%100===0)){msg('dMsg','Rpm: 500 to 2800, in steps of 100','bad');return}
+ try{await post('/api/display',new URLSearchParams({coil:$('dCoil').value,vm:$('dVm').value,vr}));dispEdit=false;msg('dMsg','Saved','ok')}catch(e){msg('dMsg',e.message,'bad')}};
+$('rst').onclick=async()=>{const w=$('rWifi').checked;
+ if(!confirm('Reset to factory defaults'+(w?', Wi-Fi included':'')+'? Then confirm it on the device\'s screen.'))return;
+ try{await post('/api/reset',new URLSearchParams({wifi:w?1:0}));rstWait=true;msg('rMsg','Confirm the reset on the device\'s screen within 2 minutes.','warn')}catch(e){msg('rMsg',e.message,'bad')}};
 
 // Log files on the SD card. Single files download directly; "Download all / new" fetch them
 // one after the other and pack them into a zip here in the browser (stored, not compressed),

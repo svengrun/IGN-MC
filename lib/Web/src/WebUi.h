@@ -23,6 +23,10 @@
 //                      confirm it on the device: confirmInstall() / cancelInstall().
 //   POST /api/wifi     ssid, pass, client=1 (switch to client mode); or forget=1 (delete the
 //                      saved client network; refused in client mode)
+//   POST /api/display  coil=0|1, vm=0|1|2 (voltage row always / below vr rpm / never),
+//                      vr=500..2800 (steps of 100): the E-Mag page options (DisplaySettings)
+//   POST /api/reset    wifi=0|1: factory reset (FactoryReset), done only once someone taps
+//                      Reset on the device within RESET_MS: confirmReset() / cancelReset()
 //   GET  /api/logs     JSON: the SD card's LOGnnnn.TXT files (name, size, last time stamp)
 //   GET  /api/logfile?n=LOG0001.TXT   one log file. Sent a few KB per loop pass without
 //                      waiting on the network, so the display and the TDA keep running;
@@ -42,6 +46,7 @@
 #include "SdStorage.h"
 #include "SerialLogger.h"
 #include "WifiManager.h"
+#include "DisplaySettings.h"
 
 class WebUi {
 public:
@@ -51,6 +56,8 @@ public:
     std::function<void(bool ok, const char* msg)> installEnd;  // ok: restart follows
     std::function<void(const char* version, size_t size)> installAsk;   // ask on the device
     std::function<void(String& json)> statusExtra;          // appends ,"key":value pairs
+    std::function<void(bool wifi)> resetAsk;           // factory reset: ask on the device
+    std::function<void(const char* msg)> resetEnd;     // not done (cancelled, timed out, engine)
     std::function<void()> tick;   // during an upload (loop() is held): keep the tach / engine lock fresh
   };
 
@@ -70,6 +77,12 @@ public:
   void        confirmInstall();          // switches the boot slot and restarts (unless it fails)
   void        cancelInstall(const char* why);
 
+  // A factory reset requested on the web page, waiting for the device.
+  static constexpr uint32_t RESET_MS = 120000;
+  bool resetWaiting() const { return _rstWait; }
+  void confirmReset();                    // clears the settings and restarts
+  void cancelReset(const char* why);
+
 private:
   void begin();
   void sendError(int code, const char* msg);
@@ -82,6 +95,8 @@ private:
   void handleStored();
   void handleLog();
   void handleWifi();
+  void handleDisplay();
+  void handleReset();
   void handleLogs();
   void handleLogFile();
   void pumpDownload();
@@ -129,6 +144,13 @@ private:
   uint32_t   _dlLeft = 0, _dlSize = 0, _dlAt = 0, _dlStart = 0;
   uint8_t    _dlBuf[DL_CHUNK];
   size_t     _dlLen = 0, _dlOff = 0;
+
+  // Factory reset waiting for the device
+  bool     _rstWait = false;
+  bool     _rstWifi = false;
+  uint32_t _rstAt = 0;
+  char     _rstMsg[64] = "";
+  char     _rstFrom[16] = "";
 
   // Deferred switch to client mode (after the reply went out)
   uint32_t _clientAt = 0;          // when to switch to / rejoin client mode

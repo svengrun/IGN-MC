@@ -5,7 +5,15 @@
 #include <M5Unified.h>
 #include "Geometry.h"
 #include "Widgets.h"
+#include "DisplaySettings.h"
 #include <math.h>
+
+// Rows below the advance boxes. Without the voltage row (Configuration card)
+// its 44 px go half above the rpm row and half to the TDA moving up.
+struct EmagPage::Rows {
+  bool volt;
+  int  rpmY, line1, voltY, line2, tdaTextY, tdaBarY;
+};
 
 namespace {
 constexpr uint32_t SIDE_GAP_MS   = 500;    // never talk to both ignitions at once
@@ -23,7 +31,10 @@ constexpr uint16_t BARS_OFF_RPM  = 2000;
 constexpr uint16_t BARS_ON_RPM   = 1600;
 
 constexpr int ADV_Y     = 46;
-constexpr int RPM_Y     = 100;
+constexpr EmagPage::Rows WITH_VOLT = {true, 100, 122, 144, 166, 181, 200};
+constexpr EmagPage::Rows NO_VOLT   = {false, 115, 137, 0, 0, 166, 185};
+// "Only below N rpm": hidden above N, back below N - VOLT_HYST (no flip-flop).
+constexpr uint16_t VOLT_HYST = 100;
 
 // Rpm shown in steps of RPM_STEP. The shown value changes only once the
 // reading is more than RPM_HOLD away from it, so a reading sitting on a step
@@ -39,11 +50,8 @@ void holdRpm(int& shown, float rpm) {
 
 // Tach rpm; 0 without pulses (engine stopped or no tach signal).
 float tachRpm(const TachInput* t) { return t->active() ? t->rpm() : 0.0f; }
-constexpr int VOLT_Y    = 144;
 // TDA row (replaces the old per-side status line): text, then a horizontal
 // bar, zero in the middle. It grows toward the side that leads.
-constexpr int TDA_TEXT_Y = 181;
-constexpr int TDA_BAR_Y  = 200;
 constexpr int TDA_BAR_H  = 14;
 constexpr int TDA_MARGIN = 8;
 constexpr float TDA_RANGE_DEG = 10.0f;   // bar end = 10 deg
@@ -119,6 +127,8 @@ void EmagPage::onEnter() {
     s.f = Emag::StreamFrame();
   }
   _bars = true;
+  _volt = wantVolt();
+  _settingsVer = DisplaySettings::version();
   drawStatic();
   _step = 0;
   _enterMs = millis();
@@ -190,6 +200,7 @@ void EmagPage::readSide(Side& s) {
 // Bars stay while any side with a tach signal is below the threshold. Without
 // a tach signal the current layout is kept.
 bool EmagPage::wantBars() const {
+  if (DisplaySettings::get().coilAllRpm) return true;   // Configuration card: bars at every rpm
   bool anyLive = false, anyLow = false;
   // Shown: keep while some side is at or below 2000. Hidden: return below 1600.
   uint16_t limit = _bars ? BARS_OFF_RPM + 1 : BARS_ON_RPM;
@@ -201,13 +212,28 @@ bool EmagPage::wantBars() const {
   return anyLive ? anyLow : _bars;
 }
 
+// Voltage row per the Configuration card: always, never, or below an rpm (the
+// highest tach; without a tach signal it is shown).
+bool EmagPage::wantVolt() const {
+  const DisplaySettings::Values& d = DisplaySettings::get();
+  if (d.volt == DisplaySettings::Volt::Always) return true;
+  if (d.volt == DisplaySettings::Volt::Never) return false;
+  const float rpm = fmaxf(tachRpm(_sides[0].tach), tachRpm(_sides[1].tach));
+  return _volt ? rpm <= d.voltRpm : rpm < d.voltRpm - VOLT_HYST;
+}
+
+const EmagPage::Rows& EmagPage::rows() const { return _volt ? WITH_VOLT : NO_VOLT; }
+
 void EmagPage::update() {
   if (millis() - _lastDraw < DRAW_EVERY_MS) return;
   _lastDraw = millis();
 
-  bool bars = wantBars();
-  if (bars != _bars) {
+  const bool newSettings = DisplaySettings::version() != _settingsVer;
+  _settingsVer = DisplaySettings::version();
+  bool bars = wantBars(), volt = wantVolt();
+  if (bars != _bars || volt != _volt || newSettings) {
     _bars = bars;
+    _volt = volt;
     M5.Display.fillRect(0, 0, Layout::SCREEN_W, Layout::CONTENT_H, TFT_BLACK);
     drawStatic();
   }
@@ -223,10 +249,13 @@ void EmagPage::drawStatic() {
   label("R ADV", L.colX[1], 8);
   M5.Display.drawRoundRect(L.boxX[0], 18, L.boxW, 56, 6, TFT_DARKGREY);
   M5.Display.drawRoundRect(L.boxX[1], 18, L.boxW, 56, 6, TFT_DARKGREY);
-  label("RPM", mid, RPM_Y);
-  M5.Display.drawFastHLine(4, 122, L.width - 8, TFT_DARKGREY);
-  label("V", mid, VOLT_Y);
-  M5.Display.drawFastHLine(4, 166, L.width - 8, TFT_DARKGREY);
+  const Rows& R = rows();
+  label("RPM", mid, R.rpmY);
+  M5.Display.drawFastHLine(4, R.line1, L.width - 8, TFT_DARKGREY);
+  if (R.volt) {
+    label("V", mid, R.voltY);
+    M5.Display.drawFastHLine(4, R.line2, L.width - 8, TFT_DARKGREY);
+  }
 
   // TDA bar ticks: centre, and the alarm limit on both sides.
   const int x0 = TDA_MARGIN, x1 = L.width - TDA_MARGIN, cx = (x0 + x1) / 2;
@@ -234,8 +263,8 @@ void EmagPage::drawStatic() {
   const int lim = (int)(_tda.calc().config().limitDeg * pxPerDeg + 0.5f);
   for (int x : {cx, cx - lim, cx + lim}) {
     uint16_t col = x == cx ? (uint16_t)TFT_WHITE : (uint16_t)TFT_RED;
-    M5.Display.drawFastVLine(x, TDA_BAR_Y - 3, 2, col);
-    M5.Display.drawFastVLine(x, TDA_BAR_Y + TDA_BAR_H + 1, 2, col);
+    M5.Display.drawFastVLine(x, R.tdaBarY - 3, 2, col);
+    M5.Display.drawFastVLine(x, R.tdaBarY + TDA_BAR_H + 1, 2, col);
   }
   if (!_bars) return;
   label("L", (BAR_X[0] + BAR_X[1] + BAR_W) / 2, 216);
@@ -268,11 +297,14 @@ void EmagPage::drawSide(int i) {
   M5.Display.setTextPadding(L.valPad);
   const float rpm = tachRpm(s.tach);
   snprintf(buf, sizeof(buf), "%d", s.shownRpm);
-  M5.Display.drawString(buf, x, RPM_Y);
+  const Rows& R = rows();
+  M5.Display.drawString(buf, x, R.rpmY);
 
-  bool haveVolts = s.live && f.count >= 6;
-  if (haveVolts) snprintf(buf, sizeof(buf), "%.1f", f.pMagVolts());
-  M5.Display.drawString(haveVolts ? buf : "--", x, VOLT_Y);
+  if (R.volt) {
+    bool haveVolts = s.live && f.count >= 6;
+    if (haveVolts) snprintf(buf, sizeof(buf), "%.1f", f.pMagVolts());
+    M5.Display.drawString(haveVolts ? buf : "--", x, R.voltY);
+  }
 
   if (!_bars) return;
   const int b0 = BAR_X[i * 2], b1 = BAR_X[i * 2 + 1];
@@ -298,7 +330,7 @@ void EmagPage::drawSide(int i) {
   }
   M5.Display.fillRect(gapX, OFF_LABEL_Y, gapW, OFF_LABEL_H, TFT_BLACK);   // the label's middle, if it was there
   bool coils = s.live && f.hasCoils();
-  bool dim = rpm > COIL_DIM_RPM;
+  bool dim = rpm > COIL_DIM_RPM && !DisplaySettings::get().coilAllRpm;
   drawBar(b0, f.coil1 * 2, coils && f.coil1 > 0, dim);
   drawBar(b1, f.coil2 * 2, coils && f.coil2 > 0, dim);
 }
@@ -371,7 +403,8 @@ void EmagPage::drawTda() {
   M5.Display.setTextDatum(middle_center);
   M5.Display.setTextColor(fg, bg);
   M5.Display.setTextPadding(x1 - x0);
-  M5.Display.drawString(buf, cx, TDA_TEXT_Y);
+  const Rows& R = rows();
+  M5.Display.drawString(buf, cx, R.tdaTextY);
   M5.Display.setTextPadding(0);
 
   // Bar: the filled part [f0, f1) and the dark track around it, no overlap.
@@ -384,7 +417,7 @@ void EmagPage::drawTda() {
   const uint16_t fill = offShown ? offCol
                       : a < cfg.clearDeg ? (uint16_t)TFT_GREEN
                       : a <= cfg.limitDeg ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_RED;
-  if (f0 > x0) M5.Display.fillRect(x0, TDA_BAR_Y, f0 - x0, TDA_BAR_H, track);
-  if (f1 > f0) M5.Display.fillRect(f0, TDA_BAR_Y, f1 - f0, TDA_BAR_H, fill);
-  if (x1 > f1) M5.Display.fillRect(f1, TDA_BAR_Y, x1 - f1, TDA_BAR_H, track);
+  if (f0 > x0) M5.Display.fillRect(x0, R.tdaBarY, f0 - x0, TDA_BAR_H, track);
+  if (f1 > f0) M5.Display.fillRect(f0, R.tdaBarY, f1 - f0, TDA_BAR_H, fill);
+  if (x1 > f1) M5.Display.fillRect(f1, R.tdaBarY, x1 - f1, TDA_BAR_H, track);
 }
