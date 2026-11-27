@@ -121,6 +121,14 @@ easy drop-in replacement.
 - **RS-232:** 9600 baud, 8 data bits, no parity, 1 stop bit.
 - **Tach inputs:** the ignitions' tach outputs (12 V pulses). They go through
   optocouplers on the board.
+- **Engine monitor rpm problems:** the P-Mag's tach output also feeds the
+  aircraft's engine monitor, and IGN-MC adds a load to that line. If the
+  engine monitor's rpm reading drops out or reads low after IGN-MC is
+  installed (usually at idle), fit a **470 Ω resistor** in each tach wire
+  going to IGN-MC (pins 7 and 4), between the split to the engine monitor and
+  IGN-MC. Don't use a higher value: with 1 kΩ, IGN-MC itself missed tach
+  pulses below about 1300 rpm. Not needed with a Garmin engine monitor
+  (tested); needed on at least one Dynon installation.
 
 ## 2.5 Power
 
