@@ -15,6 +15,7 @@ public:
       : _left(left), _right(right), _calc(cfg) {}
 
   void update();   // also picks up a ppr change of either TachInput
+  void setSideOff(bool left, bool right);   // TdaCalc::setSideOff, now
   const TdaCalc& calc() const { return _calc; }
 
 private:

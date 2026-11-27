@@ -136,8 +136,21 @@ void TdaCalc::disarm(State s) {
   _over = false;
 }
 
+void TdaCalc::setSideOff(bool left, bool right, uint32_t nowMs) {
+  _offNow = (left ? 1 : 0) | (right ? 2 : 0);
+  if (_offNow) {
+    _offShown = _offNow;
+    _offLastMs = nowMs;
+  }
+}
+
 void TdaCalc::update(uint32_t nowMs) {
   pair(nowMs);
+  // Hold after the side is back on: until the reading is under clearDeg (or not
+  // armed, e.g. the engine stopped), at most offHoldMs.
+  if (_offShown && !_offNow &&
+      (nowMs - _offLastMs >= _c.offHoldMs || !_haveAvg || fabsf(_avg) < _c.clearDeg))
+    _offShown = 0;
 
   const bool lAct = _left.any && nowMs - _left.lastMs < _c.lostMs;
   const bool rAct = _right.any && nowMs - _right.lastMs < _c.lostMs;
@@ -170,6 +183,12 @@ void TdaCalc::update(uint32_t nowMs) {
   }
 
   const float a = fabsf(_avg);
+  if (_offShown) {   // ignition check: the divergence is expected
+    _over = false;
+    _alarm = false;
+    _state = State::Ok;
+    return;
+  }
   if (a > _c.limitDeg) {
     if (!_over) { _over = true; _overSinceMs = nowMs; }
     if (nowMs - _overSinceMs >= _c.alarmMs) _alarm = true;

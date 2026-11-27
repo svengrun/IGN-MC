@@ -27,6 +27,7 @@ public:
     uint32_t avgMs       = 1000;       // averaging time constant
     uint32_t lostMs      = 1000;       // no pulses this long = tach lost
     uint32_t gapMs       = 500;        // no valid sample this long = start over
+    uint32_t offHoldMs   = 5000;       // after an ignition is back on: no alarm for at most this long
     float    rpmMatch    = 0.10f;      // left / right period may differ this much
     float    periodJump  = 0.25f;      // period vs the previous one (missed pulse)
   };
@@ -55,6 +56,15 @@ public:
   void addLeft(uint32_t tick, uint32_t nowMs);
   void addRight(uint32_t tick, uint32_t nowMs);
   void dropped();               // edges were lost: start pairing over
+
+  // Ignition switched off (the P-Mag's stream mode byte, EmagPage): a mag check, so a
+  // divergence is expected. No alarm while a side is off, and after it is back on
+  // until the reading is under clearDeg again (at most offHoldMs). Call whenever the
+  // ignition data changes; false, false when no data comes (page left, no stream).
+  void setSideOff(bool left, bool right, uint32_t nowMs);
+  // Sides shown as off: bit 0 left, bit 1 right. Kept through the hold after the
+  // side is back on, so the screen says why there is no alarm.
+  uint8_t offMask() const { return _offShown; }
   void update(uint32_t nowMs);  // pair new edges, run the arm / alarm timers
 
   State state() const { return _state; }
@@ -101,5 +111,8 @@ private:
   uint32_t _overSinceMs = 0;
   bool     _over = false;
   bool     _alarm = false;
+  uint8_t  _offNow = 0;           // sides reported off now (setSideOff)
+  uint8_t  _offShown = 0;         // offMask(): _offNow, or the last one during the hold
+  uint32_t _offLastMs = 0;        // last time a side was reported off
   State    _state = State::NoSignal;
 };

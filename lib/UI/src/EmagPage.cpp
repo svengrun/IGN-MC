@@ -14,6 +14,9 @@ constexpr uint32_t NO_DATA_MS    = 3000;
 constexpr uint32_t DRAW_EVERY_MS = 200;
 // Coil data is unreliable above ~1800 rpm but shown in colour up to here.
 constexpr uint16_t COIL_DIM_RPM  = 2000;
+// A switched-off ignition is shown in yellow; above this rpm (in flight, not a
+// ground mag check) the TDA line says it in red.
+constexpr uint16_t OFF_RED_RPM   = 2100;
 // Coil bars are hidden once every live side is above BARS_OFF_RPM and come
 // back when one drops below BARS_ON_RPM, so the layout doesn't flip-flop.
 constexpr uint16_t BARS_OFF_RPM  = 2000;
@@ -66,6 +69,8 @@ constexpr int BAR_W      = 16;
 constexpr int BAR_TOP    = 16;
 constexpr int BAR_BOTTOM = 204;
 constexpr int BAR_MAX    = 100;   // raw x 2; raw 50 and up fill the bar
+constexpr int OFF_LABEL_Y = 100;  // "OFF" across a switched-off side's bars (Font2, 16 px high)
+constexpr int OFF_LABEL_H = 16;
 
 // share = percent of the bar height. The scale is non-linear: each band is
 // linear inside, but the green band gets far more height than its value range.
@@ -129,11 +134,14 @@ void EmagPage::repaint() {
 }
 
 void EmagPage::background() {
-  _tda.update();
   if (_shown) {
     runStartup();
     for (Side& s : _sides) readSide(s);
   }
+  // The TDA holds its alarm back while a side reports switched off (mag check).
+  // Only this page has the ignition data; elsewhere nothing is reported off.
+  _tda.setSideOff(_shown && isOff(_sides[0]), _shown && isOff(_sides[1]));
+  _tda.update();
   if (_stopRightPending && millis() - _leaveMs >= SIDE_GAP_MS) {
     _stopRightPending = false;
     // The next page may have taken the port meanwhile (the Config poller sends its own
@@ -246,10 +254,15 @@ void EmagPage::drawSide(int i) {
   M5.Display.setTextSize(1);
   M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
 
+  // Switched off: "OFF" in place of the advance, and no coil bars (the P-Mag keeps
+  // sending coil data while off, but it means nothing then).
+  const bool off = isOff(s);
   M5.Display.setFont(L.advFont);
   M5.Display.setTextPadding(L.advPad);
   if (s.live) snprintf(buf, sizeof(buf), "%.1f", f.targetAdvanceDeg());
-  M5.Display.drawString(s.live ? buf : "--", x, ADV_Y);
+  if (off) M5.Display.setTextColor(TFT_YELLOW, TFT_BLACK);
+  M5.Display.drawString(off ? "OFF" : s.live ? buf : "--", x, ADV_Y);
+  M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
 
   M5.Display.setFont(L.valFont);
   M5.Display.setTextPadding(L.valPad);
@@ -262,11 +275,35 @@ void EmagPage::drawSide(int i) {
   M5.Display.drawString(haveVolts ? buf : "--", x, VOLT_Y);
 
   if (!_bars) return;
+  const int b0 = BAR_X[i * 2], b1 = BAR_X[i * 2 + 1];
+  const int gapX = b0 + BAR_W, gapW = b1 - gapX;   // black space between the two bars
+  if (off) {
+    // Empty bars with "OFF" across them. The bars are drawn around the label, so
+    // nothing under it is overwritten every redraw (no flicker).
+    for (int bx : {b0, b1}) {
+      M5.Display.setClipRect(bx, 0, BAR_W, OFF_LABEL_Y);
+      drawBar(bx, 0, false, false);
+      M5.Display.setClipRect(bx, OFF_LABEL_Y + OFF_LABEL_H, BAR_W, Layout::CONTENT_H);
+      drawBar(bx, 0, false, false);
+    }
+    M5.Display.clearClipRect();
+    M5.Display.setFont(&fonts::Font2);
+    M5.Display.setTextDatum(top_center);
+    M5.Display.setTextColor(TFT_YELLOW, TFT_BLACK);
+    M5.Display.setTextPadding(b1 + BAR_W - b0);
+    M5.Display.drawString("OFF", (b0 + b1 + BAR_W) / 2, OFF_LABEL_Y);
+    M5.Display.setTextPadding(0);
+    M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
+    return;
+  }
+  M5.Display.fillRect(gapX, OFF_LABEL_Y, gapW, OFF_LABEL_H, TFT_BLACK);   // the label's middle, if it was there
   bool coils = s.live && f.hasCoils();
   bool dim = rpm > COIL_DIM_RPM;
-  drawBar(BAR_X[i * 2],     f.coil1 * 2, coils && f.coil1 > 0, dim);
-  drawBar(BAR_X[i * 2 + 1], f.coil2 * 2, coils && f.coil2 > 0, dim);
+  drawBar(b0, f.coil1 * 2, coils && f.coil1 > 0, dim);
+  drawBar(b1, f.coil2 * 2, coils && f.coil2 > 0, dim);
 }
+
+bool EmagPage::isOff(const Side& s) { return s.live && s.f.switchedOff(); }
 
 // Band background above the bar, solid bar below; no overlap, so no flicker.
 void EmagPage::drawBar(int x, int value, bool valid, bool dim) {
@@ -298,7 +335,17 @@ void EmagPage::drawTda() {
 
   char buf[40];
   uint16_t fg = TFT_DARKGREY, bg = TFT_BLACK;
-  switch (t.state()) {
+  // A switched-off side (mag check) replaces the reading and the alarm (TdaCalc holds
+  // it back); tach lost, rpm differ and ppr mismatch still show as they are.
+  const uint8_t offMask = t.offMask();
+  const bool offShown = offMask && t.state() != State::LeftLost && t.state() != State::RightLost &&
+                        t.state() != State::RpmDiffer && t.state() != State::PprMismatch;
+  const float maxRpm = fmaxf(tachRpm(_sides[0].tach), tachRpm(_sides[1].tach));
+  const uint16_t offCol = maxRpm > OFF_RED_RPM ? (uint16_t)TFT_RED : (uint16_t)TFT_YELLOW;
+  if (offShown) {
+    snprintf(buf, sizeof(buf), "TDA  %s OFF", offMask == 3 ? "BOTH" : offMask == 1 ? "LEFT" : "RIGHT");
+    fg = offCol;
+  } else switch (t.state()) {
     case State::NoSignal:  snprintf(buf, sizeof(buf), "TDA  no tach signal"); break;
     case State::Low:       snprintf(buf, sizeof(buf), "TDA  off below %d rpm", (int)cfg.armRpm); break;
     case State::RpmDiffer: snprintf(buf, sizeof(buf), "TDA  left/right rpm differ"); fg = TFT_RED; break;
@@ -328,13 +375,14 @@ void EmagPage::drawTda() {
   M5.Display.setTextPadding(0);
 
   // Bar: the filled part [f0, f1) and the dark track around it, no overlap.
-  const bool show = t.armed();
+  const bool show = t.armed() && !(offShown && offMask == 3);
   const float pxPerDeg = (x1 - x0) / 2 / TDA_RANGE_DEG;
   int len = show ? (int)(fminf(a, TDA_RANGE_DEG) * pxPerDeg + 0.5f) : 0;
   int f0 = deg > 0 ? cx - len : cx, f1 = deg > 0 ? cx : cx + len;   // LEFT leads = to the left
   if (show && len == 0) { f0 = cx - 1; f1 = cx + 1; }                // a sliver at zero
   const uint16_t track = M5.Display.color565(40, 40, 40);
-  const uint16_t fill = a < cfg.clearDeg ? (uint16_t)TFT_GREEN
+  const uint16_t fill = offShown ? offCol
+                      : a < cfg.clearDeg ? (uint16_t)TFT_GREEN
                       : a <= cfg.limitDeg ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_RED;
   if (f0 > x0) M5.Display.fillRect(x0, TDA_BAR_Y, f0 - x0, TDA_BAR_H, track);
   if (f1 > f0) M5.Display.fillRect(f0, TDA_BAR_Y, f1 - f0, TDA_BAR_H, fill);

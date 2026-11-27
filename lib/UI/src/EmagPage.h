@@ -15,6 +15,9 @@
 // also drives the coil-bar hiding and dimming.
 // Bottom row: timing divergence (TDA) bar and value, updated in background()
 // so the average is already settled when the page is shown.
+// A side whose stream says it is switched off (mag check) shows "OFF" for the
+// advance and across its coil bars, and the TDA line "TDA  RIGHT OFF" (yellow,
+// red above 2100 rpm) instead of the reading or CHECK IGNITION.
 // Owns both ports while visible: starts the hex stream on enter (left first,
 // right 500 ms later) and stops it on leave.
 class EmagPage : public Page {
@@ -42,6 +45,7 @@ private:
   void runStartup();
   void readSide(Side& s);
   bool wantBars() const;
+  static bool isOff(const Side& s);   // live and the P-Mag reports itself switched off
   void drawStatic();
   void drawSide(int i);
   void drawBar(int x, int value, bool valid, bool dim);

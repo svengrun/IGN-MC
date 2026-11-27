@@ -282,7 +282,11 @@ Left part, left ignition on the left and right ignition on the right:
 | RPM | From the tach input, in steps of 10 rpm. 0 without tach pulses. |
 | V | The ignition's supply voltage as it reports it (see below) |
 
-A side shows `--` if its ignition hasn't sent data for 3 seconds.
+A side shows `--` if its ignition hasn't sent data for 3 seconds, and a yellow
+**OFF** in place of the advance while its ignition reports itself switched off
+(mag check, or the switch off with the engine stopped). Its coil bars are then
+empty with **OFF** across them: the ignition keeps sending coil data while it
+is off, but that data means nothing then.
 
 **Coil bars** (right side): see Coil data below.
 
@@ -361,9 +365,18 @@ arms, and red "TDA tach ppr L2 R1 differ" when the ignitions are set to
 different tach pulses per revolution.
 
 **Mag check:** when one ignition is switched off, its tach pulses come about
-15–18° earlier than those of the running one. The TDA then shows a large
-divergence and **CHECK IGNITION** within 2 seconds. This is expected during a
-mag check.
+15–18° later than those of the running one, so the TDA reading swings by that
+much. The ignition reports that it is switched off, about once a second, and
+IGN-MC then shows **TDA  RIGHT OFF** (or LEFT OFF, BOTH OFF) instead of the
+reading. The bar still shows the swing. There is no **CHECK IGNITION** while a
+side is off, nor after it is back on until the reading is under 4° again (at
+most 5 seconds). The text is yellow, and red above 2100 rpm: an ignition off in
+flight deserves attention. Tach lost, rpm differ and ppr differ still show as
+usual.
+
+If the "off" report doesn't arrive (for example the ignition's data stops), the
+TDA works as without it: a divergence above 6° for 2 seconds shows **CHECK
+IGNITION**, which is then expected during the mag check.
 
 ## 4.3 Config
 
@@ -622,7 +635,7 @@ Each log line starts with a type and the seconds since power-on:
 |---|---|
 | `LS:` / `LR:` | Sent to / received from the left ignition |
 | `RS:` / `RR:` | Sent to / received from the right ignition |
-| `TD:` | Tach and TDA, once a second while the engine turns, e.g. `TD: 123.456 L1800 R1805 TDA +1.2 Ok G0/0` (+ = left leads; G = tach pulses dropped as glitches since power-on, left / right) |
+| `TD:` | Tach and TDA, once a second while the engine turns, e.g. `TD: 123.456 L1800 R1805 TDA +1.2 Ok G0/0` (+ = left leads; G = tach pulses dropped as glitches since power-on, left / right; ` off R`, ` off L` or ` off LR` at the end while an ignition reports itself switched off, and until the TDA is back under 4°) |
 | `PW:` | Power, every 10 s: the unit's 5 V input as average (lowest..highest), the current (Core2 only), the USB-C voltage (Core2 only), the power chip's temperature and the aircraft bus, e.g. `PW: 10.006 5V 4.94 (4.93..4.95) chip 39.3 C bus 12.4 V` |
 | `VB:` | Vibration (CoreS3 only), g RMS: every second while the engine turns, every 10 s with it stopped, e.g. `VB: 123.456 rpm 1800 rms 0.123 1x 0.045 2x 0.067 g` (`1x -- 2x --` below 300 rpm; `lost N` = seconds dropped because the unit was busy) |
 | `FW:` | Firmware: the version running at each start, every update step (from the SD card or the web page, with the uploader's address), cancels, refusals, the first-start check and rollbacks |
@@ -656,7 +669,8 @@ FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
 
 | Message | Meaning | What to do |
 |---|---|---|
-| **CHECK IGNITION** | The ignitions' timing differs by more than 6° | Expected during a mag check. Otherwise follow your aircraft's procedures for an ignition problem. |
+| **CHECK IGNITION** | The ignitions' timing differs by more than 6° | Expected during a mag check if the ignition didn't report itself off. Otherwise follow your aircraft's procedures for an ignition problem. |
+| **TDA  RIGHT OFF** / **LEFT OFF** / **BOTH OFF**, **OFF** for the advance | That ignition reports itself switched off | Expected during a mag check (yellow). Red above 2100 rpm: check the ignition switches. |
 | `--` on a side | No data from that ignition for 3 s | Check the wiring. After power-up, wait up to about 45 s. |
 | TDA LEFT / RIGHT tach lost | No tach pulses from one side | Check that tach wire. |
 | Config page not available | Engine running (tach above 50 rpm) | Stop the engine. |

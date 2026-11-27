@@ -25,6 +25,7 @@ struct Scenario {
   std::function<bool(int)> dropLeft = [](int) { return false; };       // pulse k missing
   std::function<bool(double)> rightOff = [](double) { return false; };
   std::function<bool(double)> leftOff = [](double) { return false; };
+  std::function<uint8_t(double)> offMask = [](double) { return (uint8_t)0; };  // setSideOff
   uint32_t tickBase = 12345;
   uint8_t ppr = 2;
 };
@@ -60,6 +61,8 @@ static void run(const Scenario& s, double seconds,
       if (ev[i].left) calc.addLeft(tick, ms);
       else            calc.addRight(tick, ms);
     }
+    const uint8_t off = s.offMask(now);
+    calc.setSideOff(off & 1, off & 2, (uint32_t)(now * 1000));
     calc.update((uint32_t)(now * 1000));
     check(now, calc);
   }
@@ -235,6 +238,53 @@ int main() {
     bool alarm = false;
     run(s, 8.0, [&](double, const TdaCalc& c) { if (c.state() == State::Alarm) alarm = true; });
     CHECK(!alarm, "short spike raised the alarm");
+  }
+
+  // Mag check: right switched off for 4 s (its pulse 17 deg later), reported off 0.8 s
+  // after the switch and back on 0.8 s after (the stream comes once a second).
+  // No alarm while off, none while the average settles; offMask() until then.
+  {
+    Scenario s;
+    s.rpm = [](double) { return 1800.0; };
+    s.offset = [](double t) { return (t > 4 && t < 8) ? 17.0 : 0.0; };
+    s.offMask = [](double t) { return (uint8_t)((t > 4.8 && t < 8.8) ? 2 : 0); };
+    bool alarm = false; uint8_t maskAt6 = 0, maskAt9 = 0, maskEnd = 9; float degAt6 = 0;
+    run(s, 16.0, [&](double t, const TdaCalc& c) {
+      if (c.state() == State::Alarm) alarm = true;
+      if (fabs(t - 6) < 0.011) { maskAt6 = c.offMask(); degAt6 = c.divergenceDeg(); }
+      if (fabs(t - 9) < 0.011) maskAt9 = c.offMask();
+      maskEnd = c.offMask();
+    });
+    CHECK(!alarm, "mag check raised the alarm");
+    CHECK(maskAt6 == 2 && degAt6 > 10, "mag check: mask %d, %.1f deg at 6 s", maskAt6, degAt6);
+    CHECK(maskAt9 == 2, "mag check: hold ended before the reading settled (mask %d)", maskAt9);
+    CHECK(maskEnd == 0, "mag check: still shown off at the end");
+  }
+  // The off report comes late (3 s): the alarm that came up is cleared by it.
+  {
+    Scenario s;
+    s.rpm = [](double) { return 1800.0; };
+    s.offset = [](double t) { return t > 4 ? 17.0 : 0.0; };
+    s.offMask = [](double t) { return (uint8_t)(t > 7.0 ? 1 : 0); };
+    State at6 = {}, at8 = {};
+    run(s, 8.0, [&](double t, const TdaCalc& c) {
+      if (fabs(t - 6.9) < 0.011) at6 = c.state();
+      at8 = c.state();
+    });
+    CHECK(at6 == State::Alarm && at8 == State::Ok, "late off report: %d then %d", (int)at6, (int)at8);
+  }
+  // Stays diverged after the side is back on (a real fault): alarm after the 5 s hold.
+  {
+    Scenario s;
+    s.rpm = [](double) { return 1800.0; };
+    s.offset = [](double t) { return t > 4 ? 17.0 : 0.0; };
+    s.offMask = [](double t) { return (uint8_t)((t > 4.5 && t < 7) ? 2 : 0); };
+    State at11 = {}, at15 = {};
+    run(s, 15.0, [&](double t, const TdaCalc& c) {
+      if (fabs(t - 11.5) < 0.011) at11 = c.state();
+      at15 = c.state();
+    });
+    CHECK(at11 == State::Ok && at15 == State::Alarm, "fault after off: %d then %d", (int)at11, (int)at15);
   }
 
   if (failures) { printf("%d failure(s)\n", failures); return 1; }

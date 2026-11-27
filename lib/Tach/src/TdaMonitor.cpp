@@ -23,3 +23,5 @@ void TdaMonitor::update() {
   }
   _calc.update(now);
 }
+
+void TdaMonitor::setSideOff(bool left, bool right) { _calc.setSideOff(left, right, millis()); }

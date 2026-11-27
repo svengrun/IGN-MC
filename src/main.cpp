@@ -272,20 +272,26 @@ void logSupply() {
 // stops), plus one at once on every TDA state change, e.g. the alarm.
 //   TD: 123.456 L1800 R1805 TDA +1.2 Ok G0/0   + = LEFT leads; "--" = not armed;
 //   G = tach edges dropped as glitches since power-on, left / right
+//   " off R" (L, LR) at the end while an ignition reports itself switched off (mag
+//   check, E-Mag page only), and through the TDA's hold after it is back on
 void logTach() {
   static uint32_t last = 0;
   static bool wasTurning = false;
   static TdaCalc::State lastState = TdaCalc::State::NoSignal;
+  static uint8_t lastOff = 0;
   const TdaCalc& t = tda.calc();
+  const uint8_t off = t.offMask();
   const bool turning = tachLeft.rpm() > 0 || tachRight.rpm() > 0;
-  const bool changed = t.state() != lastState;
+  const bool changed = t.state() != lastState || off != lastOff;
   if (!changed && (!(turning || wasTurning) || millis() - last < TACH_LOG_MS)) return;
   char deg[10] = "--";
   if (t.armed()) snprintf(deg, sizeof(deg), "%+.1f", t.divergenceDeg());
-  serialLog.record("TD", "L%d R%d TDA %s %s G%lu/%lu", (int)tachLeft.rpm(), (int)tachRight.rpm(), deg,
+  static const char* const OFF[4] = {"", " off L", " off R", " off LR"};
+  serialLog.record("TD", "L%d R%d TDA %s %s G%lu/%lu%s", (int)tachLeft.rpm(), (int)tachRight.rpm(), deg,
                    TdaCalc::stateName(t.state()), (unsigned long)tachLeft.glitches(),
-                   (unsigned long)tachRight.glitches());
+                   (unsigned long)tachRight.glitches(), OFF[off & 3]);
   last = millis();
+  lastOff = off;
   wasTurning = turning;
   lastState = t.state();
 }

@@ -123,7 +123,7 @@ struct StreamFrame {
   uint16_t rpm            = 0;   // high byte first
   uint8_t  targetAdvance  = 0;   // RPM-based advance, steps of 1.4 deg. This is the advance to display.
   uint8_t  byte3          = 0;   // not an advance: 0x1F stopped, 0x00 running (live capture); meaning unknown
-  uint8_t  mode           = 0;   // 0 or 1, meaning unknown (1 seen running with low volts), not used
+  uint8_t  mode           = 0;   // 1 = this ignition is switched off (switchedOff()), 0 = on
   uint8_t  volt           = 0;   // pMagVolts()
   uint8_t  temp           = 0;   // degrees C
   uint8_t  coil1          = 0;   // coil charge time, cylinders 1/2. Raw 18..31 running (mostly 21..25), 0 = stopped.
@@ -132,6 +132,10 @@ struct StreamFrame {
 
   float targetAdvanceDeg() const  { return stepsToDeg(targetAdvance); }
   bool  hasCoils() const          { return count >= FRAME_BYTES; }
+  // Switched off (mag check, or the switch off with the engine stopped). Found in flight
+  // logs (2026-11-26): mode 1 on the side that was off in every mag check, matching the
+  // TDA sign. The P-Mag keeps sending coil data while off; it isn't valid then.
+  bool  switchedOff() const       { return count >= 5 && mode == 1; }
   // Same scale as the /w reply (raw / 10 + 0.5): generator or bus, whichever the
   // ignition runs on (see pMagVolts(uint8_t)). Live capture: 13.1 V stopped,
   // rising with rpm to 17.7 V at 1800 rpm on the generator.
