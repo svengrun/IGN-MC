@@ -11,11 +11,14 @@ namespace {
 using namespace Widgets::InstallDialog;
 constexpr Rect HIT_LEFT  = {20, 132, 140, 68};   // larger than drawn (touches land low)
 constexpr Rect HIT_RIGHT = {160, 132, 140, 68};
+constexpr uint32_t ARM_MS = 3000;                // second Reset tap within this
+constexpr uint16_t RESET_RED = 0xC800;             // #C80000, the Config banner's red
 }  // namespace
 
 void ResetPrompt::open(bool wifi) {
   _wifi = wifi;
   _open = true;
+  _armedAt = 0;
   draw();
 }
 
@@ -29,18 +32,35 @@ void ResetPrompt::draw() {
                 DIALOG.y + 79, middle_center, _wifi ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE, BG);
   Widgets::text(&fonts::Font2, "The unit restarts.", cx, DIALOG.y + 96, middle_center, TFT_LIGHTGREY, BG);
   button(BTN_LEFT, "Cancel", false);
-  // Red, not the usual blue: this one can't be undone.
-  const uint16_t red = M5.Display.color565(176, 30, 30), line = M5.Display.color565(230, 70, 70);
-  M5.Display.fillRoundRect(BTN_RIGHT.x, BTN_RIGHT.y, BTN_RIGHT.w, BTN_RIGHT.h, 5, red);
-  M5.Display.drawRoundRect(BTN_RIGHT.x, BTN_RIGHT.y, BTN_RIGHT.w, BTN_RIGHT.h, 5, line);
-  Widgets::text(&fonts::Font2, "Reset", BTN_RIGHT.x + BTN_RIGHT.w / 2, BTN_RIGHT.y + BTN_RIGHT.h / 2,
-                middle_center, TFT_WHITE, red);
+  drawReset();
+}
+
+// Red, not the usual blue: this one can't be undone. Armed: yellow "Sure?" like Accept on
+// the Config page.
+void ResetPrompt::drawReset() {
+  const Rect& r = BTN_RIGHT;
+  const uint16_t bg = _armedAt ? (uint16_t)TFT_YELLOW : RESET_RED, fg = _armedAt ? (uint16_t)TFT_BLACK : (uint16_t)TFT_WHITE;
+  M5.Display.fillRoundRect(r.x, r.y, r.w, r.h, 5, bg);
+  M5.Display.drawRoundRect(r.x, r.y, r.w, r.h, 5, TFT_WHITE);
+  Widgets::text(&fonts::Font2, _armedAt ? "Sure?" : "Reset", r.x + r.w / 2, r.y + r.h / 2, middle_center, fg, bg);
+}
+
+void ResetPrompt::update() {
+  if (_open && _armedAt && millis() - _armedAt >= ARM_MS) {   // second tap didn't come
+    _armedAt = 0;
+    drawReset();
+  }
 }
 
 ResetPrompt::Action ResetPrompt::onTap(int x, int y) {
   if (!_open) return Action::None;
   if (Feedback::hit(HIT_LEFT, x, y)) return Action::Cancel;
-  if (Feedback::hit(HIT_RIGHT, x, y)) return Action::Reset;
+  if (Feedback::hit(HIT_RIGHT, x, y)) {
+    if (_armedAt) return Action::Reset;
+    _armedAt = millis();
+    if (!_armedAt) _armedAt = 1;
+    drawReset();
+  }
   return Action::None;
 }
 

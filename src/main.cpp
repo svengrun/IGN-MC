@@ -761,6 +761,7 @@ void loop() {
       }
       if (!web.resetWaiting()) { resetPrompt.close(); waitRelease = true; }
     }
+    resetPrompt.update();
     pages.background();
   } else if (waitRelease) {
     if (!M5.Touch.getCount()) waitRelease = false;
