@@ -22,6 +22,7 @@
 #include <M5Unified.h>
 #include <Preferences.h>
 #include <Wire.h>
+#include "esp_rom_sys.h"
 #include "Rs232Port.h"
 #include "BrightnessControl.h"
 #include "LightSensor.h"
@@ -255,9 +256,18 @@ void logVibration() {
 #endif
 
 // Power chip, every SUPPLY_LOG_MS (readings every 250 ms in loop()):
-//   PW: 12.345 5V 5.02 (4.98..5.05) 0.31 A USB 0.00 V chip 41.2 C bus 13.9 V
+//   PW: 12.345 5V 5.02 (4.98..5.05) 0.31 A USB 0.00 V chip 41.2 C bus 13.9 V (13.8..14.0)
 // 5V = its input from the adapter PCBA (average, min..max), A = drawn from it, USB = USB-C
-// (Core2 v1.0 only: AXP192; like the current), bus = aircraft bus at the PCBA's sense input.
+// (Core2 v1.0 only: AXP192; like the current), bus = aircraft bus at the PCBA's sense input
+// (latest, then min..max since the last line).
+float busMin = -1, busMax = -1;   // aircraft bus range since the last PW: line (250 ms readings)
+
+void trackBus() {
+  const float v = busVoltage.volts();
+  if (busMin < 0 || v < busMin) busMin = v;
+  if (busMax < 0 || v > busMax) busMax = v;
+}
+
 void logSupply() {
   static uint32_t last = 0;
   if (!supply.present() || millis() - last < SUPPLY_LOG_MS) return;
@@ -267,8 +277,9 @@ void logSupply() {
   char amps[16] = "", usb[20] = "";
   if (st.amps >= 0) snprintf(amps, sizeof(amps), " %.2f A", st.amps);
   if (st.usb >= 0) snprintf(usb, sizeof(usb), " USB %.2f V", st.usb);
-  serialLog.record("PW", "5V %.2f (%.2f..%.2f)%s%s chip %.1f C bus %.1f V", st.v, st.vMin, st.vMax,
-                   amps, usb, st.tempC, busVoltage.volts());
+  serialLog.record("PW", "5V %.2f (%.2f..%.2f)%s%s chip %.1f C bus %.1f V (%.1f..%.1f)", st.v, st.vMin,
+                   st.vMax, amps, usb, st.tempC, busVoltage.volts(), busMin, busMax);
+  busMin = busMax = -1;
 }
 
 // One line per TACH_LOG_MS while a tach turns (and one with 0 rpm after it
@@ -570,12 +581,82 @@ void bootCheck() {
 // AXP192's 3.0 V cut-off and it switches the unit off. So the limit is lifted
 // (the PCBA's buck gives 2 A), and charging is off: there is nothing to charge.
 // USB-C on the Core2 v1.0 is ACIN, which has no such limit.
-// The AXP2101 (Core2 v1.1, CoreS3) is left as it is; its input current limit
-// (reg 0x16) is logged at boot: to be checked on aircraft power without a battery.
+// The AXP2101 (Core2 v1.1, CoreS3) keeps its input current limit (reg 0x16, logged at boot);
+// its input voltage limit is lowered (below).
 uint8_t powerReg30[2] = {};       // AXP192 reg 0x30 before / after, for the log
 
+// Why this start happened, for the brownout question (CoreS3 switched off during an engine
+// start, 2026-11-27, and stayed off until switched on by hand): the ESP32's reset reason,
+// and on the AXP2101 its power-on source (reg 0x20) and the last power-off source (0x21),
+// read before anything else touches the chip. Logged once at boot as a PW: line.
+char startInfo[140] = "";
+
+const char* resetReasonName(esp_reset_reason_t r) {
+  switch (r) {
+    case ESP_RST_POWERON:   return "power-on";
+    case ESP_RST_EXT:       return "external pin";
+    case ESP_RST_SW:        return "software";
+    case ESP_RST_PANIC:     return "crash";
+    case ESP_RST_INT_WDT:   return "interrupt watchdog";
+    case ESP_RST_TASK_WDT:  return "task watchdog";
+    case ESP_RST_WDT:       return "watchdog";
+    case ESP_RST_DEEPSLEEP: return "deep sleep";
+    case ESP_RST_BROWNOUT:  return "brownout";
+    case ESP_RST_SDIO:      return "SDIO";
+    default:                return "unknown";
+  }
+}
+
+// Bit names of AXP2101 reg 0x20 (power-on source) / 0x21 (power-off source), bit 0 first.
+void axpBits(char* out, size_t n, uint8_t v, const char* const names[8]) {
+  out[0] = 0;
+  for (int b = 0; b < 8; b++)
+    if (v & (1 << b)) {
+      const size_t len = strlen(out);
+      snprintf(out + len, n - len, "%s%s", len ? "+" : "", names[b]);
+    }
+  if (!out[0]) snprintf(out, n, "none");
+}
+
+void readStartInfo() {
+  const esp_reset_reason_t r = esp_reset_reason();
+  // The ROM's own code as well: this IDF reports a USB reset (CoreS3) as "unknown"; ROM 21
+  // = USB, 15 = brownout, 1 = power-on.
+  int len = snprintf(startInfo, sizeof(startInfo), "Start: reset %s (ROM %d)", resetReasonName(r),
+                     (int)esp_rom_get_reset_reason(0));
+  if (M5.Power.getType() != m5::Power_Class::pmic_axp2101) return;
+  static const char* const ON[8]  = {"key", "IRQ", "VBUS", "batt charge", "batt insert",
+                                     "EN", "bit6", "bit7"};
+  static const char* const OFF[8] = {"key", "software", "EN low", "VSYS low", "VBUS high",
+                                     "DCDC low", "DCDC high", "hot"};
+  const uint8_t on = M5.Power.Axp2101.readRegister8(0x20);
+  const uint8_t off = M5.Power.Axp2101.readRegister8(0x21);
+  const uint8_t st = M5.Power.Axp2101.readRegister8(0x00);
+  const uint8_t voff = M5.Power.Axp2101.readRegister8(0x24);
+  char a[48], b[48];
+  axpBits(a, sizeof(a), on, ON);
+  axpBits(b, sizeof(b), off, OFF);
+  snprintf(startInfo + len, sizeof(startInfo) - len,
+           ", AXP2101 on by %s (%02X), last off by %s (%02X), batt %s, VSYS off %u mV",
+           a, on, b, off, (st & 0x08) ? "yes" : "no", 2600u + (voff & 0x07) * 100u);
+}
+
+uint8_t vindpm[2] = {};           // AXP2101 reg 0x15 before / after, for the log
+
 void powerSetup() {
+  readStartInfo();
   M5.Power.setBatteryCharge(false);
+  // AXP2101 VBUS input voltage limit (reg 0x15 bits 3..0, 3.88 V + 80 mV x code; default 4.36 V)
+  // to its lowest, so the chip keeps taking current from a sagging 5 V longer. A dip that sags
+  // the PCBA's 5 V without removing it can switch the AXP2101 off ("VSYS low") with nothing to
+  // switch it on again but the power key (bench 2026-11-27: dips to 4.25..5.1 V input); with
+  // this the unit runs down to ~4.8 V input and the band moves to ~4.1..4.7 V. More margin, not
+  // a cure: the cure is the PCBA's buck switching off cleanly (EN divider, rev B).
+  if (M5.Power.getType() == m5::Power_Class::pmic_axp2101) {
+    vindpm[0] = M5.Power.Axp2101.readRegister8(0x15);
+    M5.Power.Axp2101.writeRegister8(0x15, vindpm[0] & 0xF0);
+    vindpm[1] = M5.Power.Axp2101.readRegister8(0x15);
+  }
 #if !defined(CONFIG_IDF_TARGET_ESP32S3)   // M5Unified has no AXP192 on the ESP32-S3
   if (M5.Power.getType() != m5::Power_Class::pmic_axp192) return;
   const uint8_t before = M5.Power.Axp192.readRegister8(0x30);
@@ -653,6 +734,7 @@ void setup() {
   serialLog.begin(portA, portB);   // opens LOGnnnn.TXT if SD logging is on
   serialLog.console("Firmware %s (%s)", FW_VERSION, BOARD_NAME);
   serialLog.record("FW", "Running %s on %s (slot %s)", FW_VERSION, BOARD_NAME, FwTrial::slot());
+  serialLog.record("PW", "%s", startInfo);
   if (fwMsg[0]) serialLog.record("FW", "%s", fwMsg);
   storedCheck.begin(configPoller, FW_VERSION,
                     [](void*, const char* text) { serialLog.record("CF", "%s", text); }, nullptr);
@@ -660,8 +742,9 @@ void setup() {
     serialLog.console("Power: AXP192, VBUS limit off (reg 0x30 %02X -> %02X), charging off",
                       powerReg30[0], powerReg30[1]);
   else if (M5.Power.getType() == m5::Power_Class::pmic_axp2101)
-    serialLog.console("Power: AXP2101, input current limit reg 0x16 = %02X, charging off",
-                      M5.Power.Axp2101.readRegister8(0x16));
+    serialLog.record("PW", "AXP2101: input current limit reg 0x16 = %02X, input voltage limit reg 0x15 %02X -> %02X"
+                     " (%u -> %u mV), charging off", M5.Power.Axp2101.readRegister8(0x16), vindpm[0], vindpm[1],
+                     3880u + (vindpm[0] & 0x0F) * 80u, 3880u + (vindpm[1] & 0x0F) * 80u);
   else
     serialLog.console("Power: PMIC type %d, charging off", (int)M5.Power.getType());
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -711,6 +794,7 @@ void loop() {
   M5.update();
   if (updateTach()) {
     busVoltage.update();           // aircraft bus, shown on the web page
+    trackBus();                    // its range for the PW: line
     supply.update();               // power chip readings for the PW: line
   }
   brightness.update();             // auto brightness (CoreS3 light sensor)

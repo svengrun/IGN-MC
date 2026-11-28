@@ -146,6 +146,17 @@ the unit automatically turns on.
 **Power-off:** the unit switches off as soon as aircraft power (and USB) goes
 away.
 
+**Voltage dips while starting the engine:** if the aircraft bus voltage drops
+to about 4–5 V and comes back without going away completely, the unit can
+switch itself off and stay off when the voltage returns. That can happen when
+the starter pulls a weak battery down. Shallower dips don't affect the unit.
+After deeper dips (below about 4 V) or a complete loss of power it restarts by
+itself.
+
+If the screen is dark after an engine start although aircraft power is on,
+**press the power button once** to switch the unit back on. Settings are kept;
+logging continues in a new log file.
+
 # 3. Startup
 
 <table class="pair">
@@ -664,7 +675,7 @@ Each log line starts with a type and the seconds since power-on:
 | `LS:` / `LR:` | Sent to / received from the left ignition |
 | `RS:` / `RR:` | Sent to / received from the right ignition |
 | `TD:` | Tach and TDA, once a second while the engine turns, e.g. `TD: 123.456 L1800 R1805 TDA +1.2 Ok G0/0` (+ = left leads; G = tach pulses dropped as glitches since power-on, left / right; ` off R`, ` off L` or ` off LR` at the end while an ignition reports itself switched off, and until the TDA is back under 4°) |
-| `PW:` | Power, every 10 s: the unit's 5 V input as average (lowest..highest), the current (Core2 only), the USB-C voltage (Core2 only), the power chip's temperature and the aircraft bus, e.g. `PW: 10.006 5V 4.94 (4.93..4.95) chip 39.3 C bus 12.4 V` |
+| `PW:` | Power, every 10 s: the unit's 5 V input as average (lowest..highest), the current (Core2 only), the USB-C voltage (Core2 only), the power chip's temperature and the aircraft bus (latest, then lowest..highest), e.g. `PW: 10.006 5V 4.94 (4.93..4.95) chip 39.3 C bus 12.4 V (12.3..12.5)`. At startup one line says why the unit started, e.g. `PW: 1.950 Start: reset power-on (ROM 1), AXP2101 on by VBUS (04), last off by none (00), batt no, VSYS off 2600 mV` |
 | `VB:` | Vibration (CoreS3 only), g RMS: every second while the engine turns, every 10 s with it stopped, e.g. `VB: 123.456 rpm 1800 rms 0.123 1x 0.045 2x 0.067 g` (`1x -- 2x --` below 300 rpm; `lost N` = seconds dropped because the unit was busy) |
 | `FW:` | Firmware: the version running at each start, every update step (from the SD card or the web page, with the uploader's address), cancels, refusals, the first-start check and rollbacks |
 | `CF:` | Settings check: the values stored by each write (with its date in UTC), and after each power-up whether they are still there, e.g. `CF: 5.580 Left settings differ from IGN-MC write 2 on 2026-11-26 01:10 UTC: max ADV`, followed by the values read and written; also Accept and Forget |
@@ -699,6 +710,7 @@ FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
 |---|---|---|
 | **CHECK IGNITION** | The ignitions' timing differs by more than 6° | Expected during a mag check if the ignition didn't report itself off. Otherwise follow your aircraft's procedures for an ignition problem. |
 | **TDA  RIGHT OFF** / **LEFT OFF** / **BOTH OFF**, **OFF** for the advance | That ignition reports itself switched off | Expected during a mag check (yellow). Red above 2100 rpm: check the ignition switches. |
+| Screen dark after an engine start, aircraft power on | A voltage dip during the start switched the unit off (see 2.5) | Press the power button once. |
 | `--` on a side | No data from that ignition for 3 s | Check the wiring. After power-up, wait up to about 45 s. |
 | TDA LEFT / RIGHT tach lost | No tach pulses from one side | Check that tach wire. |
 | Config page not available | Engine running (tach above 50 rpm) | Stop the engine. |
