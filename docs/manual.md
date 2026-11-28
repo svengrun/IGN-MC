@@ -637,7 +637,7 @@ risk):
 
 - **IO-390 or other angle-valve engines with 20° BTDC on the data plate:** ADV
   shift −7.0° or −4.2°, max ADV 28.0°.
-- **IO-360 or other engines with 25° BTDC on the data plate:** ADV shift +1.4°,
+- **IO-360 or other engines with 25° BTDC on the data plate:** ADV shift −1.4°,
   max ADV 33.6°.
 
 **Clock the P-Mags to TDC.** Time each P-Mag to TDC with the procedure in the
