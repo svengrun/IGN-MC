@@ -21,9 +21,9 @@ Third-party components keep their own licenses; see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The files in `flasher/boot/`
 are built from Espressif's ESP-IDF and Arduino-ESP32 and are covered there.
 
-"Emagair", "E-Mag" and "P-Mag" are names of their owner. They are used here
+"Emagair", "E-Mag", Hartzell and "P-Mag" are names of their owner. They are used here
 only to say which ignitions this project works with. This project is not
-made, endorsed or supported by Emagair.
+made, endorsed or supported by Emagair or Hartzell Aviation.
 
 There is no warranty for any part of this project (GPL sections 15-16,
 CERN-OHL-S section 6, CC BY-SA section 5). It is not certified for use in
