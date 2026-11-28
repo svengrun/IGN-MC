@@ -650,8 +650,7 @@ void powerSetup() {
   // to its lowest, so the chip keeps taking current from a sagging 5 V longer. A dip that sags
   // the PCBA's 5 V without removing it can switch the AXP2101 off ("VSYS low") with nothing to
   // switch it on again but the power key (bench 2026-11-27: dips to 4.25..5.1 V input); with
-  // this the unit runs down to ~4.8 V input and the band moves to ~4.1..4.7 V. More margin, not
-  // a cure: the cure is the PCBA's buck switching off cleanly (EN divider, rev B).
+  // this the unit runs down to ~4.8 V input and the band moves to ~4.1..4.7 V.
   if (M5.Power.getType() == m5::Power_Class::pmic_axp2101) {
     vindpm[0] = M5.Power.Axp2101.readRegister8(0x15);
     M5.Power.Axp2101.writeRegister8(0x15, vindpm[0] & 0xF0);
