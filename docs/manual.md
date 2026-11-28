@@ -430,7 +430,7 @@ it is open, settings can be changed from the web page; the title then shows
 
 ### Not as written
 
-The read-back after a write (5.2) reads what the ignition holds in memory. It
+The read-back after a write (5.3) reads what the ignition holds in memory. It
 can't show whether the values were stored permanently. So the unit keeps the
 values of its last write for each side and compares them with the first
 reading after each power-up:
@@ -601,7 +601,58 @@ settings can only change while the Config page is open on the unit.
 - **Mode:** sets what the ignition's LED shows. Not configurable: it stays in
   "Sense" mode and is shown read-only.
 
-## 5.2 How a settings write works
+## 5.2 A few words on P-Mag timing
+
+**Curve A and curve B.** A P-Mag keeps two configurations. **Curve A** is fixed
+at the factory and can't be changed; it is selected with a jumper between
+P-Mag pins 2 and 3. **Curve B** is used without the jumper and is the only one
+that can be configured. Both use the same firing table, which advances the
+timing with rpm and manifold pressure; curve B adds its own ADV shift and max
+ADV on top. As delivered, curve B fires about 5° earlier than curve A
+throughout.
+
+**With IGN-MC connected, the P-Mag runs on curve B.** IGN-MC's serial lines use
+P-Mag pins 2 and 3, so there is no jumper. The P-Mag then runs on curve B with
+whatever was last written to it: the factory values, unless a different
+configuration was written before.
+
+**The factory curve B is aggressive.** Owners who read it from their P-Mags
+reported:
+
+| Factory curve B (one P-Mag, as delivered) | Value |
+|---|---|
+| ADV shift | +4.2° (3 steps) |
+| Max ADV | 40.6° |
+| Advance at full power | about 32° BTDC |
+| Advance at lower power | up to 40.6° BTDC |
+
+Most Lycoming engines specify 20° or 25° BTDC magneto timing, so this is 7–12°
+more advance at full power. **For most engine installations, adjusting ADV
+shift and max ADV is strongly recommended.** Start from the timing your engine
+manufacturer specifies, stay conservative, and change in small steps, watching
+CHTs.
+
+Examples used by owners (not recommendations for your engine; use at your own
+risk):
+
+- **IO-390 or other angle-valve engines with 20° BTDC on the data plate:** ADV
+  shift −7.0° or −4.2°, max ADV 28.0°.
+- **IO-360 or other engines with 25° BTDC on the data plate:** ADV shift +1.4°,
+  max ADV 33.6°.
+
+**Clock the P-Mags to TDC.** Time each P-Mag to TDC with the procedure in the
+P-Mag ignition manual, and pause IGN-MC while you do it (see 3. Startup). Then
+the advance values on the E-Mag page and the max ADV setting are real degrees
+before TDC.
+
+If you clock the P-Mags a few degrees past TDC instead (for example for a light
+composite prop, or to lower the advance overall), every advance is that much
+less than IGN-MC shows. Subtract it when choosing ADV shift and max ADV, and
+when reading the advance on the E-Mag page. For example, clocked 3° past TDC, a
+max ADV of 35.0° fires at most 32° BTDC, and an E-Mag reading of 28.0° is 25°
+BTDC.
+
+## 5.3 How a settings write works
 
 1. Both ignitions must have answered recently and all values must have been
    read in the last 15 seconds. The engine must be stopped.
