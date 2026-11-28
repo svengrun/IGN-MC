@@ -1,6 +1,6 @@
-# IGN-MC Core2 adapter PCBA, rev A
+# IGN-MC adapter board PCBA, rev A
 
-An adapter board that plugs into the M-Bus of an M5Stack Core2 and connects it
+An adapter board that plugs into the M-Bus of an M5Stack Core2 or CoreS3 and connects it
 to two Emagair E-Mag / P-Mag ignitions through one DA-15 connector:
 
 - two RS-232 ports (TI TRS3221E, not isolated, shared ground)
