@@ -45,7 +45,7 @@ button.dng{border-color:var(--bad);color:var(--bad)}
 <div class="row sp"><h1>IGN-MC</h1><div class="row"><span id="eng" class="badge">…</span><span id="info" class="badge"></span></div></div>
 
 <section><div class="row sp"><h2>Settings</h2><span id="cfgAge" class="mut"></span></div>
-<div id="lockBan" class="banner" hidden>Engine turning above 50 rpm: settings and firmware updates are blocked.</div>
+<div id="lockBan" class="banner" hidden>Engine turning above 50 rpm: ignition settings and firmware updates are blocked.</div>
 <div id="cfgOn" class="msg" style="margin:0 0 8px"></div>
 <table id="tbl"><tr><td style="width:34%">Setting</td><td>Left</td><td>Right</td></tr></table>
 <div class="row" style="margin-top:10px"><button id="write" class="pri">Write changes</button><button id="copy">Copy left to right</button><button id="undo">Undo edits</button></div>
@@ -233,7 +233,7 @@ async function poll(){try{const r=await fetch('/api/state');st=await r.json();co
   if(/^Installed/.test(u.msg)){msg('fwMsg','Installed. The device restarts; reloading in 10 s','ok');setTimeout(()=>location.reload(),10000)}
   else msg('fwMsg',u.msg||'Not installed','bad')}
  dispPaint();
- const z=st.rst;$('rst').disabled=st.locked||z.wait;$('dSave').disabled=st.locked;
+ const z=st.rst;$('rst').disabled=st.locked||z.wait;
  if(z.wait){rstWait=true;msg('rMsg','Confirm the reset on the device\'s screen within 2 minutes.','warn')}
  else if(rstWait){rstWait=false;msg('rMsg',z.msg||'Not reset','bad')}
  wifiMode=st.wifi.mode;$('wcli').hidden=wifiMode===2;$('wfgt').hidden=wifiMode===2||!st.wifi.ssid;$('wsave').textContent=wifiMode===2?'Save and join':'Save';

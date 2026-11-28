@@ -35,7 +35,7 @@ outputs, and shows:
 Safety rules built into the unit:
 
 - **Engine lock:** while either tach reads more than 50 rpm, the Config, Setup
-  and Wi-Fi pages are blocked and the unit shows the live data. Settings can't
+  and Wi-Fi pages are blocked and the unit shows the live data. Ignition settings can't
   be read or written and firmware can't be installed with the engine running.
 - Settings are only written while the **Config page is open on the unit
   itself**. The web page can't open it.
@@ -553,7 +553,8 @@ only change while the Config page is open on the unit.
   join, switch it to AP on its Wi-Fi page. In AP mode, **Forget saved
   network** deletes the saved network (it asks first).
 - **Configuration:** options kept on the unit. **Save** stores them, **Undo**
-  goes back to the saved ones; both are blocked while the engine turns.
+  goes back to the saved ones; both also work while the engine turns (the
+  E-Mag page changes at once). Factory reset is blocked while the engine turns.
   - **Coil bars:** *Hide above 2000 rpm* (default; the values are then shown
     larger, see 4.2) or *Show at all rpm*: the compact layout stays and the
     bars keep their colours at every rpm.

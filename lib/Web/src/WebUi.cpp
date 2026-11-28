@@ -308,10 +308,11 @@ void WebUi::handleWifi() {
   _server.send(204);
 }
 
-// E-Mag page options (Configuration card). Engine stopped, like every web change.
+// E-Mag page options (Configuration card). Allowed with the engine running (user's
+// choice): they only change how the E-Mag page draws; the NVS write is like the
+// Brightness page's.
 void WebUi::handleDisplay() {
   if (!fromPage()) return sendError(403, "Missing X-IGN-MC header");
-  if (_lock.locked()) return sendError(423, "Engine turning: settings are blocked");
   DisplaySettings::Values v;
   v.coilAllRpm = _server.arg("coil") == "1";
   v.volt = (DisplaySettings::Volt)_server.arg("vm").toInt();
