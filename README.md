@@ -61,8 +61,8 @@ And also:
 | Part | |
 |---|---|
 | M5Stack Core2 or CoreS3 | The CoreS3 has no touch buttons below the screen (swipes only), but it has a light sensor, a proximity sensor and an accelerometer, which the IGN-MC firmware uses for automatic screen brightness (held while a hand is near) and vibration logging |
-| Core2 adapter PCBA rev A | Plugs into the M-Bus of either board. Two RS-232 transceivers, two optocoupled tach inputs, a 5 V buck converter from the aircraft bus, bus-voltage sense. One DA-15 connector to the aircraft. |
-| Enclosure | 3D-printable panel adapter that holds the Core2 (or CoreS3) and the board |
+| Core2 adapter PCBA | Plugs into the M-Bus of either board. Two RS-232 transceivers, two optocoupled tach inputs, a 5 V buck converter from the aircraft bus, bus-voltage sense. One DA-15 connector to the aircraft. |
+| Enclosure | 3D-printable panel adapter that holds the Core2 (or CoreS3) and the adapter board |
 
 <p align="center"><img src="docs/img/wiring.svg" alt="Wiring overview: IGN-MC between the two P-Mags and the aircraft bus" width="640"></p>
 
