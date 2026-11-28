@@ -38,7 +38,7 @@ select.diff{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}select.edit{
 @media(max-width:480px){.tile{padding:6px 8px}.tile .v{font-size:16px}}
 .lfn{font:13px ui-monospace,Menlo,monospace}.now{font-size:12px;padding:1px 7px;border-radius:6px;background:var(--okbg);color:var(--ok);margin-left:6px}
 #lfTab td:last-child{text-align:right}#lfTab button{font-size:13px;padding:3px 10px}
-.cf td{border-top:0;padding:4px 4px;font-size:14px;color:var(--tx)}.cf select{width:auto}.sub{font-weight:600;font-size:14px;margin:4px 0 6px}
+.cf tr td{border-top:0;padding:4px 4px;font-size:14px;color:var(--tx)}.cf select{width:auto}.sub{font-weight:600;font-size:14px;margin:4px 0 6px}
 button.dng{border-color:var(--bad);color:var(--bad)}
 .banner{background:var(--badbg);color:var(--bad);border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:14px}
 </style></head><body><main>
