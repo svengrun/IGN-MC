@@ -130,6 +130,11 @@ easy drop-in replacement.
   IGN-MC. Don't use a higher value: with 1 kΩ, IGN-MC itself missed tach
   pulses below about 1300 rpm. Not needed with a Garmin engine monitor
   (tested); needed on at least one Dynon installation.
+- **Timing the P-Mags to TDC:** follow the procedure in the P-Mag ignition
+  manual, and pause IGN-MC first: touch the screen while it says "Touch to
+  pause startup" (see 3. Startup). IGN-MC talks to the ignitions as soon as
+  it starts, and that takes a P-Mag out of setup mode, so TDC can't be set.
+  Leave it paused until both ignitions are timed, then touch to resume.
 
 ## 2.5 Power
 
@@ -181,12 +186,11 @@ transmitters stay switched off). Touch again to continue; the tach check then
 runs again. The paused screen also offers **Start other firmware** (see
 6. Firmware update).
 
-**Why pause:** besides being a safety feature, it is needed to time the
-ignitions. To clock a P-Mag to TDC with the procedure in the P-Mag ignition
-manual, the P-Mag has to stay in setup mode. When the IGN-MC talks to an
-ignition it takes it out of setup mode, which makes setting TDC impossible.
-So pause the startup before timing the ignitions, and leave it paused until
-you are done.
+**Why pause:** besides being a safety feature, pausing is needed to time the
+ignitions to TDC with the procedure in the P-Mag ignition manual. The P-Mag
+has to stay in setup mode for that, and IGN-MC takes it out of setup mode as
+soon as it talks to it. So pause the startup before timing the ignitions, and
+leave it paused until you are done.
 
 **Ignition start-up delay:** after power-up the ignitions may not answer for
 10–15 seconds, sometimes up to about 45 seconds. The unit keeps trying every
