@@ -35,8 +35,9 @@ outputs, and shows:
 Safety rules built into the unit:
 
 - **Engine lock:** while either tach reads more than 50 rpm, the Config, Setup
-  and Wi-Fi pages are blocked and the unit shows the live data. Ignition settings can't
-  be read or written and firmware can't be installed with the engine running.
+  and Wi-Fi pages are blocked and the unit shows the live data. Ignition
+  settings can't be read or written and firmware can't be installed with the
+  engine running.
 - Settings are only written while the **Config page is open on the unit
   itself**. The web page can't open it.
 - Every setting is read back and checked before it is stored in the ignition.
@@ -311,8 +312,9 @@ is off, but that data means nothing then.
 
 When all sides with a tach signal are above 2000 rpm, the bars are hidden and
 the values are shown larger. They come back below 1600 rpm. The web page's
-Configuration card (5.) can keep the bars at every rpm instead, and can hide
-the voltage row always or above an rpm.
+Configuration card (5.) can keep the bars at every rpm instead, hide the
+voltage row always or above an rpm, and show the rpm from the ignition data
+instead of the tach.
 
 ### Coil data (ignition health)
 
@@ -500,8 +502,8 @@ come from its own web page and are addressed to its own address or
 # 5. Web page
 
 Open the address shown on the Wi-Fi page in a browser. The web page needs no
-internet connection and has no password (see Security in 4.5); settings can
-only change while the Config page is open on the unit.
+internet connection and has no password (see Security in 4.5); ignition
+settings can only change while the Config page is open on the unit.
 
 - **Status:** engine stopped or turning, the firmware version, and whether
   the unit shows its Config page.
