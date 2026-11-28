@@ -33,12 +33,9 @@ CLAUDE.md
 **/CLAUDE.md
 *_HANDOFF.md
 
-# PCBA: only the release folders (one per board revision); order files,
-# duplicates and EasyEDA workspace stay local
-PCBA/*
-!PCBA/release/
-PCBA/release/*
-!PCBA/release/Core2_adapter_PCBA_revA/
+# PCBA: order files, duplicates and EasyEDA workspace stay local; the board
+# release is in adapter-board/
+PCBA/
 *-Produce_*.exe
 /Top+null+*.png
 /Bottom+null+*.png

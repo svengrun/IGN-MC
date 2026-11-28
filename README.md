@@ -68,7 +68,7 @@ And also:
 
 Everything needed to order and build the board (Gerbers, BOM, pick-and-place,
 schematic, EasyEDA source, ordering settings, DA-15 pinout, power limits) is in
-[`PCBA/release/Core2_adapter_PCBA_revA/`](PCBA/release/Core2_adapter_PCBA_revA/).
+[`adapter-board/`](adapter-board/).
 The enclosure is in [`mech/`](mech/).
 
 ## Building it
@@ -157,7 +157,7 @@ tools/                build script, P-Mag simulator, TDA bench test,
                       screenshots over USB, manual PDF build, assembly drawings
 docs/                 user manual and assembly guide (Markdown, drawings, screenshots)
 flasher/              USB flasher
-PCBA/release/         adapter board release files
+adapter-board/        adapter board release files
 mech/                 enclosure (STEP files and the scripts that generate them)
 ```
 

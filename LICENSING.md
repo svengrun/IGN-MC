@@ -11,7 +11,7 @@ the same license.
 | Part | Files | License |
 |---|---|---|
 | Software | `src/`, `lib/`, `tools/`, `flasher/` (script), `mech/*.py`, `platformio.ini` | GNU GPL v3.0 or later ([LICENSE](LICENSE), [LICENSES/GPL-3.0.txt](LICENSES/GPL-3.0.txt)) |
-| Hardware | `PCBA/release/` (schematic, Gerbers, BOM, CPL, EasyEDA source, STEP), `mech/*.step` | CERN Open Hardware Licence v2, Strongly Reciprocal (CERN-OHL-S-2.0, [LICENSES/CERN-OHL-S-2.0.txt](LICENSES/CERN-OHL-S-2.0.txt)) |
+| Hardware | `adapter-board/` (schematic, Gerbers, BOM, CPL, EasyEDA source, STEP), `mech/*.step` | CERN Open Hardware Licence v2, Strongly Reciprocal (CERN-OHL-S-2.0, [LICENSES/CERN-OHL-S-2.0.txt](LICENSES/CERN-OHL-S-2.0.txt)) |
 | Documentation | README files and other written docs | Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0, [LICENSES/CC-BY-SA-4.0.txt](LICENSES/CC-BY-SA-4.0.txt)) |
 
 Hardware source location (CERN-OHL-S sections 1.9 and 4):
