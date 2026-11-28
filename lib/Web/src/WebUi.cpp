@@ -141,7 +141,7 @@ void WebUi::handleState() {
   j += ",\"lockRpm\":";
   j += (int)_lock.rpm();
   if (_hooks.statusExtra) _hooks.statusExtra(j);
-  // Configuration card: "disp":{coil,vm,vr}, "rst":{wait,msg}
+  // Configuration card: "disp":{coil,vm,vr,rs}, "rst":{wait,msg}
   const DisplaySettings::Values& d = DisplaySettings::get();
   j += ",\"disp\":{\"coil\":";
   j += d.coilAllRpm ? 1 : 0;
@@ -149,6 +149,8 @@ void WebUi::handleState() {
   j += (int)d.volt;
   j += ",\"vr\":";
   j += (int)d.voltRpm;
+  j += ",\"rs\":";
+  j += (int)d.rpmSrc;
   j += "},\"rst\":{\"wait\":";
   j += _rstWait ? "true" : "false";
   j += ",\"msg\":";
@@ -314,13 +316,17 @@ void WebUi::handleDisplay() {
   v.coilAllRpm = _server.arg("coil") == "1";
   v.volt = (DisplaySettings::Volt)_server.arg("vm").toInt();
   v.voltRpm = (uint16_t)_server.arg("vr").toInt();
+  // rs missing (a page loaded before this option existed): keep the current source
+  v.rpmSrc = _server.hasArg("rs") ? (DisplaySettings::RpmSrc)_server.arg("rs").toInt()
+                                  : DisplaySettings::get().rpmSrc;
   if (!_server.hasArg("vm") || !_server.hasArg("vr") || !DisplaySettings::set(v))
     return sendError(400, "Values out of range");
   char volt[24];
   if (v.volt == DisplaySettings::Volt::Below) snprintf(volt, sizeof(volt), "below %u rpm", v.voltRpm);
   else snprintf(volt, sizeof(volt), "%s", v.volt == DisplaySettings::Volt::Always ? "always" : "never");
-  _log.console("Display options set on the web page: coil bars %s, voltage row %s",
-               v.coilAllRpm ? "at all rpm" : "hidden above 2000 rpm", volt);
+  _log.console("Display options set on the web page: coil bars %s, voltage row %s, rpm from %s",
+               v.coilAllRpm ? "at all rpm" : "hidden above 2000 rpm", volt,
+               v.rpmSrc == DisplaySettings::RpmSrc::Stream ? "ignition data" : "tach pulses");
   _server.send(204);
 }
 

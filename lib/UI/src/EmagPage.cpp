@@ -194,7 +194,15 @@ void EmagPage::readSide(Side& s) {
   // Only frames since this page was entered count (onEnter cleared the old one).
   uint32_t last = s.ign->lastFrameMs();
   s.live = last != 0 && (int32_t)(last - _enterMs) >= 0 && millis() - last < NO_DATA_MS;
-  holdRpm(s.shownRpm, tachRpm(s.tach));   // per reading, not per redraw
+  // Rpm numbers per the Configuration card: tach pulses, or the ignition's
+  // stream (-1 = "--" without stream data, like the advance). Same steps and hold.
+  if (DisplaySettings::get().rpmSrc == DisplaySettings::RpmSrc::Stream) {
+    if (!s.live) s.shownRpm = -1;
+    else holdRpm(s.shownRpm, s.f.rpm);
+  } else {
+    if (s.shownRpm < 0) s.shownRpm = 0;
+    holdRpm(s.shownRpm, tachRpm(s.tach));   // per reading, not per redraw
+  }
 }
 
 // Bars stay while any side with a tach signal is below the threshold. Without
@@ -298,7 +306,7 @@ void EmagPage::drawSide(int i) {
   const float rpm = tachRpm(s.tach);
   snprintf(buf, sizeof(buf), "%d", s.shownRpm);
   const Rows& R = rows();
-  M5.Display.drawString(buf, x, R.rpmY);
+  M5.Display.drawString(s.shownRpm < 0 ? "--" : buf, x, R.rpmY);
 
   if (R.volt) {
     bool haveVolts = s.live && f.count >= 6;

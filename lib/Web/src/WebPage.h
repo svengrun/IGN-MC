@@ -93,8 +93,9 @@ button.dng{border-color:var(--bad);color:var(--bad)}
 <section><div class="row sp"><h2>Configuration</h2><span class="mut">kept on this unit</span></div>
 <div class="sub">E-Mag page</div>
 <table class="cf"><tr><td style="width:34%">Coil bars</td><td><select id="dCoil"><option value="0">Hide above 2000 rpm (default)</option><option value="1">Show at all rpm</option></select></td></tr>
-<tr><td>Voltage row</td><td><div class="row"><select id="dVm"><option value="0">Always (default)</option><option value="1">Only below</option><option value="2">Never</option></select><span id="dVrBox" class="row"><input id="dVr" type="number" value="2000" step="100" min="500" max="2800" style="width:90px"><span class="mut">rpm</span></span></div></td></tr></table>
-<div class="mut" style="margin-top:6px">Coil bars at all rpm: the values stay small and the bars keep their colours above 2000 rpm. The coil data is less reliable at high rpm.</div>
+<tr><td>Voltage row</td><td><div class="row"><select id="dVm"><option value="0">Always (default)</option><option value="1">Only below</option><option value="2">Never</option></select><span id="dVrBox" class="row"><input id="dVr" type="number" value="2000" step="100" min="500" max="2800" style="width:90px"><span class="mut">rpm</span></span></div></td></tr>
+<tr><td>RPM shown</td><td><select id="dRs"><option value="0">Tach pulses (default)</option><option value="1">Ignition data</option></select></td></tr></table>
+<div class="mut" style="margin-top:6px">Coil bars at all rpm: the values stay small and the bars keep their colours above 2000 rpm. The coil data is less reliable at high rpm. RPM shown: only the rpm numbers on the E-Mag page; the TDA, the engine lock and the other rules always use the tach.</div>
 <div class="row" style="margin-top:10px"><button id="dSave" class="pri">Save</button><button id="dUndo">Undo</button></div>
 <div id="dMsg" class="msg"></div>
 <div style="border-top:1px solid var(--bd);margin:12px 0 10px"></div>
@@ -303,12 +304,12 @@ $('wsave').onclick=()=>wifi(false);$('wcli').onclick=()=>wifi(true);
 // factory reset, which only asks the device: someone has to tap Reset on its screen.
 let dispEdit=false,rstWait=false;
 function dispShowVr(){$('dVrBox').style.display=$('dVm').value==='1'?'':'none'}
-function dispPaint(){const d=st&&st.disp;if(!d||dispEdit)return;$('dCoil').value=String(d.coil);$('dVm').value=String(d.vm);$('dVr').value=d.vr;dispShowVr()}
-for(const id of ['dCoil','dVm','dVr'])$(id).oninput=()=>{dispEdit=true;dispShowVr();msg('dMsg','')};
+function dispPaint(){const d=st&&st.disp;if(!d||dispEdit)return;$('dCoil').value=String(d.coil);$('dVm').value=String(d.vm);$('dVr').value=d.vr;$('dRs').value=String(d.rs||0);dispShowVr()}
+for(const id of ['dCoil','dVm','dVr','dRs'])$(id).oninput=()=>{dispEdit=true;dispShowVr();msg('dMsg','')};
 $('dUndo').onclick=()=>{dispEdit=false;dispPaint();msg('dMsg','')};
 $('dSave').onclick=async()=>{const vr=+$('dVr').value;
  if(!(vr>=500&&vr<=2800&&vr%100===0)){msg('dMsg','Rpm: 500 to 2800, in steps of 100','bad');return}
- try{await post('/api/display',new URLSearchParams({coil:$('dCoil').value,vm:$('dVm').value,vr}));dispEdit=false;msg('dMsg','Saved','ok')}catch(e){msg('dMsg',e.message,'bad')}};
+ try{await post('/api/display',new URLSearchParams({coil:$('dCoil').value,vm:$('dVm').value,vr,rs:$('dRs').value}));dispEdit=false;msg('dMsg','Saved','ok')}catch(e){msg('dMsg',e.message,'bad')}};
 $('rst').onclick=async()=>{const w=$('rWifi').checked;
  if(!confirm('Reset to factory defaults'+(w?', Wi-Fi included':'')+'? Then confirm it on the device\'s screen.'))return;
  try{await post('/api/reset',new URLSearchParams({wifi:w?1:0}));rstWait=true;msg('rMsg','Confirm the reset on the device\'s screen within 2 minutes.','warn')}catch(e){msg('rMsg',e.message,'bad')}};

@@ -9,11 +9,14 @@
 
 namespace DisplaySettings {
 enum class Volt : uint8_t { Always = 0, Below = 1, Never = 2 };
+// Where the E-Mag page's rpm numbers come from (only those: everything else uses the tach).
+enum class RpmSrc : uint8_t { Tach = 0, Stream = 1 };
 
 struct Values {
   bool     coilAllRpm = false;          // coil bars (in colour) at every rpm; false = hidden above 2000
   Volt     volt       = Volt::Always;   // the voltage row
   uint16_t voltRpm    = 2000;           // Below: shown below this rpm
+  RpmSrc   rpmSrc     = RpmSrc::Tach;   // rpm numbers: tach pulses or the ignition's stream
 };
 
 constexpr uint16_t VOLT_RPM_MIN = 500, VOLT_RPM_MAX = 2800, VOLT_RPM_STEP = 100;

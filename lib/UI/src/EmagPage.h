@@ -41,7 +41,7 @@ private:
     TachInput*        tach;
     bool              live = false;
     Emag::StreamFrame f;
-    int               shownRpm = 0;   // rpm as drawn (steps of 10)
+    int               shownRpm = 0;   // rpm as drawn (steps of 10); -1 = "--" (stream source, no data)
   };
 
   void runStartup();

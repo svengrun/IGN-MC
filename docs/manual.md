@@ -298,7 +298,7 @@ Left part, left ignition on the left and right ignition on the right:
 | Value | Meaning |
 |---|---|
 | L ADV / R ADV | Target advance in degrees, from the ignition |
-| RPM | From the tach input, in steps of 10 rpm. 0 without tach pulses. |
+| RPM | From the tach input, in steps of 10 rpm. 0 without tach pulses. Can be set to the ignition's data instead (web page, Configuration: RPM shown); then `--` without data from that ignition. |
 | V | The ignition's supply voltage as it reports it (see below) |
 
 A side shows `--` if its ignition hasn't sent data for 3 seconds, and a yellow
@@ -560,6 +560,11 @@ only change while the Config page is open on the unit.
   - **Voltage row:** *Always* (default), *Only below* an rpm (500 to 2800, in
     steps of 100; hidden above it, back 100 rpm below it) or *Never*. Without
     it the rpm row and the TDA move closer to the middle.
+  - **RPM shown:** *Tach pulses* (default) or *Ignition data*: the rpm each
+    ignition reports in its data. Only the rpm numbers on the E-Mag page
+    change (same steps of 10 rpm); the TDA, the engine lock, the coil bar and
+    voltage row rules and the log always use the tach. With *Ignition data* a
+    side shows `--` after 3 s without data from that ignition.
   - **Factory reset:** sets brightness, touch sound, log switches, tach pulses
     per revolution, these options and the Config page's "as written"
     references back to how the unit was delivered. With **Also reset Wi-Fi**

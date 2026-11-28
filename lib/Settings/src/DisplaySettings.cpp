@@ -11,7 +11,7 @@ Values   cur;
 uint32_t ver = 0;
 
 bool valid(const Values& v) {
-  return (uint8_t)v.volt <= (uint8_t)Volt::Never && v.voltRpm >= VOLT_RPM_MIN &&
+  return (uint8_t)v.volt <= (uint8_t)Volt::Never && (uint8_t)v.rpmSrc <= (uint8_t)RpmSrc::Stream && v.voltRpm >= VOLT_RPM_MIN &&
          v.voltRpm <= VOLT_RPM_MAX && v.voltRpm % VOLT_RPM_STEP == 0;
 }
 }  // namespace
@@ -23,6 +23,7 @@ void begin() {
   v.coilAllRpm = p.getUChar("coil", 0) != 0;
   v.volt = (Volt)p.getUChar("vm", (uint8_t)Volt::Always);
   v.voltRpm = p.getUShort("vr", 2000);
+  v.rpmSrc = (RpmSrc)p.getUChar("rs", (uint8_t)RpmSrc::Tach);
   p.end();
   if (valid(v)) cur = v;
   ver++;
@@ -38,6 +39,7 @@ bool set(const Values& v) {
     p.putUChar("coil", v.coilAllRpm ? 1 : 0);
     p.putUChar("vm", (uint8_t)v.volt);
     p.putUShort("vr", v.voltRpm);
+    p.putUChar("rs", (uint8_t)v.rpmSrc);
     p.end();
   }
   cur = v;
