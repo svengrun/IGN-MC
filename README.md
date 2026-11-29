@@ -53,8 +53,7 @@ And also:
   second, to the SD card, USB and the web page.
 - **Firmware update** from the SD card, from the web page, or over USB with the
   flasher script. A new firmware that doesn't start falls back to the previous one.
-- **Power**: runs on the aircraft bus (or USB on the bench). The battery is
-  removed for safety, so the unit switches off with aircraft power.
+- **Power**: runs on the aircraft bus (or USB on the bench).
 
 ## Hardware
 
