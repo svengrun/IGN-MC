@@ -229,7 +229,7 @@ The two M3 screws have **different lengths**:
 
 A new Core2 or CoreS3 doesn't have the IGN-MC firmware yet. The first install has to
 be done over USB from a computer; later updates can come from the SD card or
-the web page.
+the web page. The computer use needs to have any python3 (3.7 or newer) installed.
 
 1. Download the flasher zip for your board from the latest release on the
    repository's GitHub Releases page and unzip it: `IGN-MC-flasher-<version>.zip`
