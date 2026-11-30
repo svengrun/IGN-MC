@@ -619,7 +619,7 @@ configuration was written before.
 **The factory curve B is aggressive.** Owners who read it from their P-Mags
 reported:
 
-| Factory curve B (one P-Mag, as delivered) | Value |
+| Factory curve B | Value |
 |---|---|
 | ADV shift | +4.2° (3 steps) |
 | Max ADV | 40.6° |
