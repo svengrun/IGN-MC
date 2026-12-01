@@ -24,7 +24,7 @@ outputs, and shows:
 
 - **Live data** from both ignitions: rpm, target advance, the ignition's
   supply voltage and four coil bars.
-- **Timing divergence alarm (TDA):** compares the left and right tach pulses
+- **Timing divergence (TD):** compares the left and right tach pulses
   and shows how far the two ignitions' timing differs, in crank degrees. If
   they differ by more than 6° for 2 seconds it shows a red **CHECK IGNITION**.
 - **Configuration** of both ignitions side by side, with differences between
@@ -368,9 +368,9 @@ supply (the aircraft bus at low rpm, its own generator above). Above about
 1900 rpm the reported value drops to 7–10 V and rises again with rpm. This
 comes from the ignition and doesn't mean the supply has failed.
 
-### TDA (timing divergence alarm)
+### TD (timing divergence)
 
-The bottom line shows the TDA: how far the left and right ignitions' timing
+The bottom line shows the TD: how far the left and right ignitions' timing
 differs, in crank degrees, as a number and a bar. The bar's zero is in the
 middle and it grows toward the side that fires earlier ("leads"). Full scale
 is ±10°, the red ticks mark ±6°.
@@ -379,22 +379,22 @@ Examples, as shown with the coil bars (without them the text also says "deg"):
 
 | Display | Meaning |
 |---|---|
-| ![](img/tda_ok.png) | **Green:** less than 4° apart. Here the left ignition fires 1.5° earlier. |
-| ![](img/tda_warn.png) | **Yellow:** 4–6° apart. |
-| ![](img/tda_alarm.png) | **CHECK IGNITION:** more than 6° for 2 seconds. Clears below 4°. A reading above 6° that hasn't lasted 2 s yet shows in red without the banner. |
-| ![](img/tda_low.png) | **Grey**: the TDA works from 450 rpm. |
-| ![](img/tda_nosignal.png) | **Grey**: no tach pulses on either side (engine stopped). |
-| ![](img/tda_lost.png) | **Red**: one tach has no pulses while the other side runs (here the right). Check that tach wire. |
-| ![](img/tda_differ.png) | **Red**: the two tachs read more than 10 % apart (here 1200 / 1400 rpm), so no comparison. |
+| ![](img/td_ok.png) | **Green:** less than 4° apart. Here the left ignition fires 1.5° earlier. |
+| ![](img/td_warn.png) | **Yellow:** 4–6° apart. |
+| ![](img/td_alarm.png) | **CHECK IGNITION:** more than 6° for 2 seconds. Clears below 4°. A reading above 6° that hasn't lasted 2 s yet shows in red without the banner. |
+| ![](img/td_low.png) | **Grey**: the TD works from 450 rpm. |
+| ![](img/td_nosignal.png) | **Grey**: no tach pulses on either side (engine stopped). |
+| ![](img/td_lost.png) | **Red**: one tach has no pulses while the other side runs (here the right). Check that tach wire. |
+| ![](img/td_differ.png) | **Red**: the two tachs read more than 10 % apart (here 1200 / 1400 rpm), so no comparison. |
 
-Two more texts can appear: grey "TDA settling" for 1 second after the TDA
-arms, and red "TDA tach ppr L2 R1 differ" when the ignitions are set to
+Two more texts can appear: grey "TD settling" for 1 second after the TD
+arms, and red "TD tach ppr L2 R1 differ" when the ignitions are set to
 different tach pulses per revolution.
 
 **Mag check:** when one ignition is switched off, its tach pulses come about
-15–18° later than those of the running one, so the TDA reading swings by that
+15–18° later than those of the running one, so the TD reading swings by that
 much. The ignition reports that it is switched off, about once a second, and
-IGN-MC then shows **TDA  RIGHT OFF** (or LEFT OFF, BOTH OFF) instead of the
+IGN-MC then shows **TD  RIGHT OFF** (or LEFT OFF, BOTH OFF) instead of the
 reading. The bar still shows the swing. There is no **CHECK IGNITION** while a
 side is off, nor after it is back on until the reading is under 4° again (at
 most 5 seconds). The text is yellow, and red above 2100 rpm: an ignition off in
@@ -402,7 +402,7 @@ flight deserves attention. Tach lost, rpm differ and ppr differ still show as
 usual.
 
 If the "off" report doesn't arrive (for example the ignition's data stops), the
-TDA works as without it: a divergence above 6° for 2 seconds shows **CHECK
+TD works as without it: a divergence above 6° for 2 seconds shows **CHECK
 IGNITION**, which is then expected during the mag check.
 
 ## 4.3 Config
@@ -537,7 +537,7 @@ settings can only change while the Config page is open on the unit.
   300 rpm. The numbers depend on how the unit is mounted: compare them with
   your own earlier readings, for example before and after balancing the prop.
 - **Log:** the live log. **Pause**, **Clear view** and **Download**. The buttons
-  below them pick which lines are shown: Left serial, Right serial, Tach / TDA,
+  below them pick which lines are shown: Left serial, Right serial, Tach / TD,
   Power, Vibration, Firmware and System, each with its number of lines. Tap one to
   hide or show it; **All** shows everything again. The search field shows only
   lines that contain the text (for example `/I1` or `Alarm`), and the count next
@@ -566,10 +566,10 @@ settings can only change while the Config page is open on the unit.
     bars keep their colours at every rpm.
   - **Voltage row:** *Always* (default), *Only below* an rpm (500 to 2800, in
     steps of 100; hidden above it, back 100 rpm below it) or *Never*. Without
-    it the rpm row and the TDA move closer to the middle.
+    it the rpm row and the TD move closer to the middle.
   - **RPM shown:** *Tach pulses* (default) or *Ignition data*: the rpm each
     ignition reports in its data. Only the rpm numbers on the E-Mag page
-    change (same steps of 10 rpm); the TDA, the engine lock, the coil bar and
+    change (same steps of 10 rpm); the TD, the engine lock, the coil bar and
     voltage row rules and the log always use the tach. With *Ignition data* a
     side shows `--` after 3 s without data from that ignition.
   - **Factory reset:** sets brightness, touch sound, log switches, tach pulses
@@ -737,7 +737,7 @@ Each log line starts with a type and the seconds since power-on:
 |---|---|
 | `LS:` / `LR:` | Sent to / received from the left ignition |
 | `RS:` / `RR:` | Sent to / received from the right ignition |
-| `TD:` | Tach and TDA, once a second while the engine turns, e.g. `TD: 123.456 L1800 R1805 TDA +1.2 Ok G0/0` (+ = left leads; G = tach pulses dropped as glitches since power-on, left / right; ` off R`, ` off L` or ` off LR` at the end while an ignition reports itself switched off, and until the TDA is back under 4°) |
+| `TD:` | Tach and TD, once a second while the engine turns, e.g. `TD: 123.456 L1800 R1805 TD +1.2 Ok G0/0` (+ = left leads; G = tach pulses dropped as glitches since power-on, left / right; ` off R`, ` off L` or ` off LR` at the end while an ignition reports itself switched off, and until the TD is back under 4°) |
 | `PW:` | Power, every 10 s: the unit's 5 V input as average (lowest..highest), the current (Core2 only), the USB-C voltage (Core2 only), the power chip's temperature and the aircraft bus (latest, then lowest..highest), e.g. `PW: 10.006 5V 4.94 (4.93..4.95) chip 39.3 C bus 12.4 V (12.3..12.5)`. At startup one line says why the unit started, e.g. `PW: 1.950 Start: reset power-on (ROM 1), AXP2101 on by VBUS (04), last off by none (00), batt no, VSYS off 2600 mV` |
 | `VB:` | Vibration (CoreS3 only), g RMS: every second while the engine turns, every 10 s with it stopped, e.g. `VB: 123.456 rpm 1800 rms 0.123 1x 0.045 2x 0.067 g` (`1x -- 2x --` below 300 rpm; `lost N` = seconds dropped because the unit was busy) |
 | `FW:` | Firmware: the version running at each start, every update step (from the SD card or the web page, with the uploader's address), cancels, refusals, the first-start check and rollbacks |
@@ -772,14 +772,14 @@ FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
 | Message | Meaning | What to do |
 |---|---|---|
 | **CHECK IGNITION** | The ignitions' timing differs by more than 6° | Expected during a mag check if the ignition didn't report itself off. Otherwise follow your aircraft's procedures for an ignition problem. |
-| **TDA  RIGHT OFF** / **LEFT OFF** / **BOTH OFF**, **OFF** for the advance | That ignition reports itself switched off | Expected during a mag check (yellow). Red above 2100 rpm: check the ignition switches. |
+| **TD  RIGHT OFF** / **LEFT OFF** / **BOTH OFF**, **OFF** for the advance | That ignition reports itself switched off | Expected during a mag check (yellow). Red above 2100 rpm: check the ignition switches. |
 | Screen dark after an engine start, aircraft power on | A voltage dip during the start switched the unit off (see 2.5) | Press the power button once. |
 | `--` on a side | No data from that ignition for 3 s | Check the wiring. After power-up, wait up to about 45 s. |
-| TDA LEFT / RIGHT tach lost | No tach pulses from one side | Check that tach wire. |
+| TD LEFT / RIGHT tach lost | No tach pulses from one side | Check that tach wire. |
 | Config page not available | Engine running (tach above 50 rpm) | Stop the engine. |
 | No SD card / SD error | Card missing or unreadable | Insert the card, or format it (FAT32 or exFAT). |
-| TDA left/right rpm differ | The two tachs read more than 10 % apart, so no comparison | Check both tach wires. If it stays, one ignition may be missing pulses. |
-| TDA tach ppr L2 R1 differ | The ignitions are set to different tach pulses per revolution | Set both to the same tach PPR on the web page (engine stopped). |
+| TD left/right rpm differ | The two tachs read more than 10 % apart, so no comparison | Check both tach wires. If it stays, one ignition may be missing pulses. |
+| TD tach ppr L2 R1 differ | The ignitions are set to different tach pulses per revolution | Set both to the same tach PPR on the web page (engine stopped). |
 | Left not as written (Config banner, web page) | After power-up the ignition doesn't hold what IGN-MC last wrote: the write wasn't stored, or the settings were changed with another tool | Check the values ("written" shows what was written) and write them again on the web page. If the change was on purpose: Accept. |
 | Write failed (Config title) | A settings write from the web page didn't finish | See the message on the web page (below). The settings are read again at once; check them before writing again. |
 | Left max ADV not confirmed: nothing stored | A value didn't read back correctly after three tries, so that side wasn't stored. "Right not stored" means the left side was already stored. | Check the wiring and write again. Values sent before the failure may stay in the ignition's memory (not stored) until power-off. |
@@ -810,7 +810,7 @@ FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
 | Vibration sensor | CoreS3: total, 1x and 2x crank order, g RMS |
 | Ignition ports | 2 × RS-232, 9600 baud, not isolated |
 | Tach inputs | 2, optocoupled |
-| TDA | ±10° display, alarm above 6° for 2 s, armed from 450 rpm |
+| TD | ±10° display, alarm above 6° for 2 s, armed from 450 rpm |
 | Engine lock | Config, Setup and Wi-Fi blocked above 50 rpm |
 | Wi-Fi | Off, own access point (WPA2) or client; web page on port 80 |
 | SD card | microSD, FAT16/32 or exFAT |

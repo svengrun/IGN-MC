@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Sven Gruenitz
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "TdaCalc.h"
+#include "TdCalc.h"
 #include <math.h>
 
 namespace {
@@ -9,7 +9,7 @@ namespace {
 inline int32_t diff(uint32_t a, uint32_t b) { return (int32_t)(a - b); }
 }  // namespace
 
-const char* TdaCalc::stateName(State s) {
+const char* TdCalc::stateName(State s) {
   switch (s) {
     case State::NoSignal:    return "NoSignal";
     case State::LeftLost:    return "LeftLost";
@@ -24,7 +24,7 @@ const char* TdaCalc::stateName(State s) {
   return "?";
 }
 
-void TdaCalc::note(Side& s, uint32_t tick, uint32_t nowMs) {
+void TdCalc::note(Side& s, uint32_t tick, uint32_t nowMs) {
   s.prev = s.last;
   s.last = tick;
   if (s.n < 2) s.n++;
@@ -32,16 +32,16 @@ void TdaCalc::note(Side& s, uint32_t tick, uint32_t nowMs) {
   s.any = true;
 }
 
-float TdaCalc::rpmFromTicks(uint32_t ticks, uint8_t ppr) const {
+float TdCalc::rpmFromTicks(uint32_t ticks, uint8_t ppr) const {
   if (ticks == 0 || ppr == 0) return 0;
   return 60.0f * (float)_c.ticksPerSec / ((float)ppr * (float)ticks);
 }
 
-float TdaCalc::rpmOf(const Side& s, uint8_t ppr) const {
+float TdCalc::rpmOf(const Side& s, uint8_t ppr) const {
   return s.n < 2 ? 0.0f : rpmFromTicks(s.last - s.prev, ppr);
 }
 
-void TdaCalc::setPpr(uint8_t left, uint8_t right) {
+void TdCalc::setPpr(uint8_t left, uint8_t right) {
   if (left == _pprL && right == _pprR) return;
   _pprL = left;
   _pprR = right;
@@ -49,7 +49,7 @@ void TdaCalc::setPpr(uint8_t left, uint8_t right) {
   _haveAvg = false;
 }
 
-void TdaCalc::addLeft(uint32_t tick, uint32_t nowMs) {
+void TdCalc::addLeft(uint32_t tick, uint32_t nowMs) {
   note(_left, tick, nowMs);
   if (_lCount == LEFT_KEEP) {
     for (int i = 1; i < LEFT_KEEP; i++) _l[i - 1] = _l[i];
@@ -58,7 +58,7 @@ void TdaCalc::addLeft(uint32_t tick, uint32_t nowMs) {
   _l[_lCount++] = tick;
 }
 
-void TdaCalc::addRight(uint32_t tick, uint32_t nowMs) {
+void TdCalc::addRight(uint32_t tick, uint32_t nowMs) {
   note(_right, tick, nowMs);
   if (_rCount == RIGHT_QUEUE) {     // left side not keeping up: drop the oldest
     for (int i = 1; i < RIGHT_QUEUE; i++) _r[i - 1] = _r[i];
@@ -68,7 +68,7 @@ void TdaCalc::addRight(uint32_t tick, uint32_t nowMs) {
   _r[_rCount++] = tick;
 }
 
-void TdaCalc::dropped() {
+void TdCalc::dropped() {
   _lCount = 0;
   _rCount = 0;
   _haveRPrev = false;
@@ -77,7 +77,7 @@ void TdaCalc::dropped() {
 }
 
 // Pair every queued right edge that has a left edge on both sides of it.
-void TdaCalc::pair(uint32_t nowMs) {
+void TdCalc::pair(uint32_t nowMs) {
   while (_rCount > 0 && _lCount > 0) {
     const uint32_t r = _r[0];
     int k = 0;                                   // first left edge after r
@@ -93,7 +93,7 @@ void TdaCalc::pair(uint32_t nowMs) {
 
 // One right edge r with Lp = _l[k-1] <= r < Ln = _l[k]. Returns true if the
 // sample was used.
-bool TdaCalc::sample(uint32_t r, int k, uint32_t nowMs) {
+bool TdCalc::sample(uint32_t r, int k, uint32_t nowMs) {
   if (k < 2 || !_haveRPrev) return false;        // need Lpp and the previous right edge
   const uint32_t lpp = _l[k - 2], lp = _l[k - 1], ln = _l[k];
 
@@ -130,13 +130,13 @@ bool TdaCalc::sample(uint32_t r, int k, uint32_t nowMs) {
   return true;
 }
 
-void TdaCalc::disarm(State s) {
+void TdCalc::disarm(State s) {
   _state = s;
   _alarm = false;
   _over = false;
 }
 
-void TdaCalc::setSideOff(bool left, bool right, uint32_t nowMs) {
+void TdCalc::setSideOff(bool left, bool right, uint32_t nowMs) {
   _offNow = (left ? 1 : 0) | (right ? 2 : 0);
   if (_offNow) {
     _offShown = _offNow;
@@ -144,7 +144,7 @@ void TdaCalc::setSideOff(bool left, bool right, uint32_t nowMs) {
   }
 }
 
-void TdaCalc::update(uint32_t nowMs) {
+void TdCalc::update(uint32_t nowMs) {
   pair(nowMs);
   // Hold after the side is back on: until the reading is under clearDeg (or not
   // armed, e.g. the engine stopped), at most offHoldMs.

@@ -9,10 +9,10 @@
 #include <math.h>
 
 // Rows below the advance boxes. Without the voltage row (Configuration card)
-// its 44 px go half above the rpm row and half to the TDA moving up.
+// its 44 px go half above the rpm row and half to the TD moving up.
 struct EmagPage::Rows {
   bool volt;
-  int  rpmY, line1, voltY, line2, tdaTextY, tdaBarY;
+  int  rpmY, line1, voltY, line2, tdTextY, tdBarY;
 };
 
 namespace {
@@ -23,7 +23,7 @@ constexpr uint32_t DRAW_EVERY_MS = 200;
 // Coil data is unreliable above ~1800 rpm but shown in colour up to here.
 constexpr uint16_t COIL_DIM_RPM  = 2000;
 // A switched-off ignition is shown in yellow; above this rpm (in flight, not a
-// ground mag check) the TDA line says it in red.
+// ground mag check) the TD line says it in red.
 constexpr uint16_t OFF_RED_RPM   = 2100;
 // Coil bars are hidden once every live side is above BARS_OFF_RPM and come
 // back when one drops below BARS_ON_RPM, so the layout doesn't flip-flop.
@@ -50,11 +50,11 @@ void holdRpm(int& shown, float rpm) {
 
 // Tach rpm; 0 without pulses (engine stopped or no tach signal).
 float tachRpm(const TachInput* t) { return t->active() ? t->rpm() : 0.0f; }
-// TDA row (replaces the old per-side status line): text, then a horizontal
+// TD row (replaces the old per-side status line): text, then a horizontal
 // bar, zero in the middle. It grows toward the side that leads.
-constexpr int TDA_BAR_H  = 14;
-constexpr int TDA_MARGIN = 8;
-constexpr float TDA_RANGE_DEG = 10.0f;   // bar end = 10 deg
+constexpr int TD_BAR_H  = 14;
+constexpr int TD_MARGIN = 8;
+constexpr float TD_RANGE_DEG = 10.0f;   // bar end = 10 deg
 
 // Value area: with coil bars it ends at x = 220, without it uses the full width.
 struct Columns {
@@ -148,10 +148,10 @@ void EmagPage::background() {
     runStartup();
     for (Side& s : _sides) readSide(s);
   }
-  // The TDA holds its alarm back while a side reports switched off (mag check).
+  // The TD holds its alarm back while a side reports switched off (mag check).
   // Only this page has the ignition data; elsewhere nothing is reported off.
-  _tda.setSideOff(_shown && isOff(_sides[0]), _shown && isOff(_sides[1]));
-  _tda.update();
+  _td.setSideOff(_shown && isOff(_sides[0]), _shown && isOff(_sides[1]));
+  _td.update();
   if (_stopRightPending && millis() - _leaveMs >= SIDE_GAP_MS) {
     _stopRightPending = false;
     // The next page may have taken the port meanwhile (the Config poller sends its own
@@ -163,7 +163,7 @@ void EmagPage::background() {
 }
 
 // The right side is stopped 500 ms later from background(): waiting here would
-// stall loop() for longer than the TDA's 0.5 s restart limit.
+// stall loop() for longer than the TD's 0.5 s restart limit.
 void EmagPage::onLeave() {
   _shown = false;
   _sides[0].ign->setStreamMode(Emag::StreamMode::Off);
@@ -247,7 +247,7 @@ void EmagPage::update() {
   }
   drawSide(0);
   drawSide(1);
-  drawTda();
+  drawTd();
 }
 
 void EmagPage::drawStatic() {
@@ -265,14 +265,14 @@ void EmagPage::drawStatic() {
     M5.Display.drawFastHLine(4, R.line2, L.width - 8, TFT_DARKGREY);
   }
 
-  // TDA bar ticks: centre, and the alarm limit on both sides.
-  const int x0 = TDA_MARGIN, x1 = L.width - TDA_MARGIN, cx = (x0 + x1) / 2;
-  const float pxPerDeg = (x1 - x0) / 2 / TDA_RANGE_DEG;
-  const int lim = (int)(_tda.calc().config().limitDeg * pxPerDeg + 0.5f);
+  // TD bar ticks: centre, and the alarm limit on both sides.
+  const int x0 = TD_MARGIN, x1 = L.width - TD_MARGIN, cx = (x0 + x1) / 2;
+  const float pxPerDeg = (x1 - x0) / 2 / TD_RANGE_DEG;
+  const int lim = (int)(_td.calc().config().limitDeg * pxPerDeg + 0.5f);
   for (int x : {cx, cx - lim, cx + lim}) {
     uint16_t col = x == cx ? (uint16_t)TFT_WHITE : (uint16_t)TFT_RED;
-    M5.Display.drawFastVLine(x, R.tdaBarY - 3, 2, col);
-    M5.Display.drawFastVLine(x, R.tdaBarY + TDA_BAR_H + 1, 2, col);
+    M5.Display.drawFastVLine(x, R.tdBarY - 3, 2, col);
+    M5.Display.drawFastVLine(x, R.tdBarY + TD_BAR_H + 1, 2, col);
   }
   if (!_bars) return;
   label("L", (BAR_X[0] + BAR_X[1] + BAR_W) / 2, 216);
@@ -364,18 +364,18 @@ void EmagPage::drawBar(int x, int value, bool valid, bool dim) {
 
 // One text line and the bar. Green below the clear level, yellow up to the
 // limit, red above it; the alarm turns the text line into a red banner.
-void EmagPage::drawTda() {
-  using State = TdaCalc::State;
-  const TdaCalc& t = _tda.calc();
-  const TdaCalc::Config& cfg = t.config();
+void EmagPage::drawTd() {
+  using State = TdCalc::State;
+  const TdCalc& t = _td.calc();
+  const TdCalc::Config& cfg = t.config();
   const Columns& L = _bars ? WITH_BARS : FULL;
-  const int x0 = TDA_MARGIN, x1 = L.width - TDA_MARGIN, cx = (x0 + x1) / 2;
+  const int x0 = TD_MARGIN, x1 = L.width - TD_MARGIN, cx = (x0 + x1) / 2;
   const float deg = t.divergenceDeg();
   const float a = fabsf(deg);
 
   char buf[40];
   uint16_t fg = TFT_DARKGREY, bg = TFT_BLACK;
-  // A switched-off side (mag check) replaces the reading and the alarm (TdaCalc holds
+  // A switched-off side (mag check) replaces the reading and the alarm (TdCalc holds
   // it back); tach lost, rpm differ and ppr mismatch still show as they are.
   const uint8_t offMask = t.offMask();
   const bool offShown = offMask && t.state() != State::LeftLost && t.state() != State::RightLost &&
@@ -383,26 +383,26 @@ void EmagPage::drawTda() {
   const float maxRpm = fmaxf(tachRpm(_sides[0].tach), tachRpm(_sides[1].tach));
   const uint16_t offCol = maxRpm > OFF_RED_RPM ? (uint16_t)TFT_RED : (uint16_t)TFT_YELLOW;
   if (offShown) {
-    snprintf(buf, sizeof(buf), "TDA  %s OFF", offMask == 3 ? "BOTH" : offMask == 1 ? "LEFT" : "RIGHT");
+    snprintf(buf, sizeof(buf), "TD  %s OFF", offMask == 3 ? "BOTH" : offMask == 1 ? "LEFT" : "RIGHT");
     fg = offCol;
   } else switch (t.state()) {
-    case State::NoSignal:  snprintf(buf, sizeof(buf), "TDA  no tach signal"); break;
-    case State::Low:       snprintf(buf, sizeof(buf), "TDA  off below %d rpm", (int)cfg.armRpm); break;
-    case State::RpmDiffer: snprintf(buf, sizeof(buf), "TDA  left/right rpm differ"); fg = TFT_RED; break;
-    case State::Settling:  snprintf(buf, sizeof(buf), "TDA  settling"); break;
-    case State::LeftLost:  snprintf(buf, sizeof(buf), "TDA  LEFT tach lost");  fg = TFT_RED; break;
-    case State::RightLost: snprintf(buf, sizeof(buf), "TDA  RIGHT tach lost"); fg = TFT_RED; break;
-    case State::PprMismatch: snprintf(buf, sizeof(buf), "TDA tach ppr L%u R%u differ", t.pprLeft(), t.pprRight());
+    case State::NoSignal:  snprintf(buf, sizeof(buf), "TD  no tach signal"); break;
+    case State::Low:       snprintf(buf, sizeof(buf), "TD  off below %d rpm", (int)cfg.armRpm); break;
+    case State::RpmDiffer: snprintf(buf, sizeof(buf), "TD  left/right rpm differ"); fg = TFT_RED; break;
+    case State::Settling:  snprintf(buf, sizeof(buf), "TD  settling"); break;
+    case State::LeftLost:  snprintf(buf, sizeof(buf), "TD  LEFT tach lost");  fg = TFT_RED; break;
+    case State::RightLost: snprintf(buf, sizeof(buf), "TD  RIGHT tach lost"); fg = TFT_RED; break;
+    case State::PprMismatch: snprintf(buf, sizeof(buf), "TD tach ppr L%u R%u differ", t.pprLeft(), t.pprRight());
                              fg = TFT_RED; break;
     case State::Ok:
-      if (a < 0.05f) snprintf(buf, sizeof(buf), "TDA 0.0 deg");
-      else snprintf(buf, sizeof(buf), _bars ? "TDA %.1f  %s leads" : "TDA %.1f deg  %s leads",
+      if (a < 0.05f) snprintf(buf, sizeof(buf), "TD 0.0 deg");
+      else snprintf(buf, sizeof(buf), _bars ? "TD %.1f  %s leads" : "TD %.1f deg  %s leads",
                     a, deg > 0 ? "LEFT" : "RIGHT");   // shorter beside the coil bars, to fit
       fg = a < cfg.clearDeg ? (uint16_t)TFT_GREEN : a <= cfg.limitDeg ? (uint16_t)TFT_YELLOW
                                                                       : (uint16_t)TFT_RED;
       break;
     case State::Alarm:
-      snprintf(buf, sizeof(buf), _bars ? "%.1f  CHECK IGNITION" : "TDA %.1f deg  CHECK IGNITION", a);
+      snprintf(buf, sizeof(buf), _bars ? "%.1f  CHECK IGNITION" : "TD %.1f deg  CHECK IGNITION", a);
       fg = TFT_WHITE; bg = TFT_RED;
       break;
   }
@@ -412,20 +412,20 @@ void EmagPage::drawTda() {
   M5.Display.setTextColor(fg, bg);
   M5.Display.setTextPadding(x1 - x0);
   const Rows& R = rows();
-  M5.Display.drawString(buf, cx, R.tdaTextY);
+  M5.Display.drawString(buf, cx, R.tdTextY);
   M5.Display.setTextPadding(0);
 
   // Bar: the filled part [f0, f1) and the dark track around it, no overlap.
   const bool show = t.armed() && !(offShown && offMask == 3);
-  const float pxPerDeg = (x1 - x0) / 2 / TDA_RANGE_DEG;
-  int len = show ? (int)(fminf(a, TDA_RANGE_DEG) * pxPerDeg + 0.5f) : 0;
+  const float pxPerDeg = (x1 - x0) / 2 / TD_RANGE_DEG;
+  int len = show ? (int)(fminf(a, TD_RANGE_DEG) * pxPerDeg + 0.5f) : 0;
   int f0 = deg > 0 ? cx - len : cx, f1 = deg > 0 ? cx : cx + len;   // LEFT leads = to the left
   if (show && len == 0) { f0 = cx - 1; f1 = cx + 1; }                // a sliver at zero
   const uint16_t track = M5.Display.color565(40, 40, 40);
   const uint16_t fill = offShown ? offCol
                       : a < cfg.clearDeg ? (uint16_t)TFT_GREEN
                       : a <= cfg.limitDeg ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_RED;
-  if (f0 > x0) M5.Display.fillRect(x0, R.tdaBarY, f0 - x0, TDA_BAR_H, track);
-  if (f1 > f0) M5.Display.fillRect(f0, R.tdaBarY, f1 - f0, TDA_BAR_H, fill);
-  if (x1 > f1) M5.Display.fillRect(f1, R.tdaBarY, x1 - f1, TDA_BAR_H, track);
+  if (f0 > x0) M5.Display.fillRect(x0, R.tdBarY, f0 - x0, TD_BAR_H, track);
+  if (f1 > f0) M5.Display.fillRect(f0, R.tdBarY, f1 - f0, TD_BAR_H, fill);
+  if (x1 > f1) M5.Display.fillRect(f1, R.tdBarY, x1 - f1, TD_BAR_H, track);
 }

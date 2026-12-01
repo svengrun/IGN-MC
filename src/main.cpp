@@ -9,7 +9,7 @@
 //   Rs232       - Rs232Port: wrapper around a HardwareSerial UART
 //   Brightness  - BrightnessControl: screen brightness + persistence
 //   Power       - BusVoltage: aircraft bus voltage on the adapter PCBA
-//   Tach        - TachInput: P-Mag tach inputs (MCPWM capture), TdaCalc / TdaMonitor: TDA
+//   Tach        - TachInput: P-Mag tach inputs (MCPWM capture), TdCalc / TdMonitor: TD
 //   Emag        - E-Mag / P-Mag protocol (EmagProtocol, EmagIgnition)
 //   Storage     - SdStorage (SdFat, exFAT), SdFirmwareUpdate, FwImage (version tag),
 //                 FwTrial (first start of new firmware, other slot)
@@ -40,7 +40,7 @@
 #include "EmagIgnition.h"
 #include "EmagPage.h"
 #include "TachInput.h"
-#include "TdaMonitor.h"
+#include "TdMonitor.h"
 #include "EngineLock.h"
 #include "SdStorage.h"
 #include "SerialLogger.h"
@@ -101,7 +101,7 @@ constexpr uint32_t SERIAL_CFG = SERIAL_8N1;
 // off (high-Z) through boot and reset, so glitches never reach the ignitions.
 // BUS_SENSE_PIN: aircraft bus through a diode and a 100k / 15k divider (ADC1).
 
-// Tach inputs: rpm on the E-Mag page and the TDA (timing divergence alarm,
+// Tach inputs: rpm on the E-Mag page and the TD (timing divergence,
 // bottom row of the E-Mag page). Timed on the tach pulse's falling (trailing) edge.
 // P-Mag tach (12 V square wave, 2 ppr) -> H11L1 optocoupler on the PCBA, with
 // 4.7k pull-ups to 3.3 V. Inverting: tach high = pin low. Keep cfg.external_rtc and
@@ -121,15 +121,15 @@ constexpr uint32_t BOOT_TACH_MS = 1500;
 // SD card slot chip select, G4 on both boards (SPI shared with the display).
 constexpr int SD_CS_PIN = 4;
 
-// TDA limits (user's choice): alarm above 6 deg for 2 s, armed from 450 rpm.
-constexpr float TDA_LIMIT_DEG = 6.0f;
-constexpr float TDA_CLEAR_DEG = 4.0f;
-constexpr float TDA_ARM_RPM   = 450.0f;
+// TD limits (user's choice): alarm above 6 deg for 2 s, armed from 450 rpm.
+constexpr float TD_LIMIT_DEG = 6.0f;
+constexpr float TD_CLEAR_DEG = 4.0f;
+constexpr float TD_ARM_RPM   = 450.0f;
 // ---------------------------------------------------------------------------
 
 // Tach rpm is averaged over this window; updated in loop() so every page sees the same value.
 constexpr uint32_t TACH_UPDATE_MS = 250;
-// Rpm and TDA log line (SD, USB serial, web log) while a tach is turning. The TDA average
+// Rpm and TD log line (SD, USB serial, web log) while a tach is turning. The TD average
 // has a 1 s time constant, so a shorter interval adds little.
 constexpr uint32_t TACH_LOG_MS = 1000;
 // Power chip line (5 V input, current, temperature; SD, USB, web log), always.
@@ -154,20 +154,20 @@ uint32_t vibWindows = 0, vibLost = 0;   // since power-on: windows, FIFO overflo
 TachInput tachLeft(TACH_LEFT_PIN, 0, TACH_PPR);     // MCPWM capture CAP0
 TachInput tachRight(TACH_RIGHT_PIN, 1, TACH_PPR);   // MCPWM capture CAP1
 
-TdaCalc::Config tdaConfig() {
-  TdaCalc::Config c;
+TdCalc::Config tdConfig() {
+  TdCalc::Config c;
   c.ppr      = TACH_PPR;
-  c.limitDeg = TDA_LIMIT_DEG;
-  c.clearDeg = TDA_CLEAR_DEG;
-  c.armRpm   = TDA_ARM_RPM;
+  c.limitDeg = TD_LIMIT_DEG;
+  c.clearDeg = TD_CLEAR_DEG;
+  c.armRpm   = TD_ARM_RPM;
   return c;
 }
-TdaMonitor tda(tachLeft, tachRight, tdaConfig());
+TdMonitor td(tachLeft, tachRight, tdConfig());
 
 EmagIgnition emagLeft(portA);    // left ignition on port A
 EmagIgnition emagRight(portB);   // right ignition on port B
 
-EmagPage          emagPage(emagLeft, emagRight, tachLeft, tachRight, tda);
+EmagPage          emagPage(emagLeft, emagRight, tachLeft, tachRight, td);
 EngineLock        engineLock(tachLeft, tachRight, CONFIG_BLOCK_RPM);
 ConfigPoller      configPoller(emagLeft, emagRight);   // Config page + web page
 StoredCheck       storedCheck;     // written settings still there after power-up? (Config + web page, CF: lines)
@@ -187,7 +187,7 @@ WifiManager wifi;
 WifiPage    wifiPage(wifi, engineLock);
 
 // Tach ppr per side: the ignition's /t setting, read on the Config page and
-// remembered, so rpm and TDA are right at the next boot even with the engine running.
+// remembered, so rpm and TD are right at the next boot even with the engine running.
 Preferences tachPrefs;
 TachInput* const tachSide[2] = {&tachLeft, &tachRight};
 const char* const PPR_KEY[2] = {"pprL", "pprR"};
@@ -283,17 +283,17 @@ void logSupply() {
 }
 
 // One line per TACH_LOG_MS while a tach turns (and one with 0 rpm after it
-// stops), plus one at once on every TDA state change, e.g. the alarm.
-//   TD: 123.456 L1800 R1805 TDA +1.2 Ok G0/0   + = LEFT leads; "--" = not armed;
+// stops), plus one at once on every TD state change, e.g. the alarm.
+//   TD: 123.456 L1800 R1805 TD +1.2 Ok G0/0   + = LEFT leads; "--" = not armed;
 //   G = tach edges dropped as glitches since power-on, left / right
 //   " off R" (L, LR) at the end while an ignition reports itself switched off (mag
-//   check, E-Mag page only), and through the TDA's hold after it is back on
+//   check, E-Mag page only), and through the TD's hold after it is back on
 void logTach() {
   static uint32_t last = 0;
   static bool wasTurning = false;
-  static TdaCalc::State lastState = TdaCalc::State::NoSignal;
+  static TdCalc::State lastState = TdCalc::State::NoSignal;
   static uint8_t lastOff = 0;
-  const TdaCalc& t = tda.calc();
+  const TdCalc& t = td.calc();
   const uint8_t off = t.offMask();
   const bool turning = tachLeft.rpm() > 0 || tachRight.rpm() > 0;
   const bool changed = t.state() != lastState || off != lastOff;
@@ -301,8 +301,8 @@ void logTach() {
   char deg[10] = "--";
   if (t.armed()) snprintf(deg, sizeof(deg), "%+.1f", t.divergenceDeg());
   static const char* const OFF[4] = {"", " off L", " off R", " off LR"};
-  serialLog.record("TD", "L%d R%d TDA %s %s G%lu/%lu%s", (int)tachLeft.rpm(), (int)tachRight.rpm(), deg,
-                   TdaCalc::stateName(t.state()), (unsigned long)tachLeft.glitches(),
+  serialLog.record("TD", "L%d R%d TD %s %s G%lu/%lu%s", (int)tachLeft.rpm(), (int)tachRight.rpm(), deg,
+                   TdCalc::stateName(t.state()), (unsigned long)tachLeft.glitches(),
                    (unsigned long)tachRight.glitches(), OFF[off & 3]);
   last = millis();
   lastOff = off;

@@ -1,6 +1,6 @@
-# TDA bench test (`tools/tda_bench.py`)
+# TD bench test (`tools/td_bench.py`)
 
-`tda_bench.py` tests IGN-MC's timing divergence alarm (TDA) without an engine. A Rigol
+`td_bench.py` tests IGN-MC's timing divergence (TD) without an engine. A Rigol
 DG902 Pro two-channel generator stands in for the two tach signals. The script sets rpm,
 phase and waveform on the generator and reads the unit's `TD:` log lines over USB (Core2 or CoreS3).
 
@@ -33,7 +33,7 @@ The script never writes voltages, offset or load.
 **Python:** the PlatformIO one, which has pyserial:
 
 ```bash
-~/.platformio/penv/bin/python tools/tda_bench.py --check
+~/.platformio/penv/bin/python tools/td_bench.py --check
 ```
 
 **Before the tests start**, the script:
@@ -48,14 +48,14 @@ settings, and checks that the levels and waveform haven't changed.
 
 ## What the unit reports
 
-One `TD:` line per second while a tach turns, and one at once whenever the TDA state changes:
+One `TD:` line per second while a tach turns, and one at once whenever the TD state changes:
 
 ```
-TD: 123.456 L1800 R1805 TDA +1.2 Ok G0/0
+TD: 123.456 L1800 R1805 TD +1.2 Ok G0/0
 ```
 
-The fields are: seconds since power-on, left and right rpm, the TDA reading in crank degrees,
-the state, and glitch counts. A reading of `--` means the TDA isn't armed.
+The fields are: seconds since power-on, left and right rpm, the TD reading in crank degrees,
+the state, and glitch counts. A reading of `--` means the TD isn't armed.
 
 **Sign:** + means the LEFT side leads, so the right pulse comes later. At 2 ppr, one crank
 degree is two generator degrees. Rpm to generator frequency is rpm × 2 / 60, so
@@ -94,7 +94,7 @@ changes move it. That tests the response, not the absolute zero.
 For example:
 
 ```bash
-~/.platformio/penv/bin/python tools/tda_bench.py --batch | tee logs/bench/batch-$(date +%F).txt
+~/.platformio/penv/bin/python tools/td_bench.py --batch | tee logs/bench/batch-$(date +%F).txt
 ```
 
 **Results:** each check prints `PASS` or `FAIL`, and `note` lines are for information. The
@@ -163,16 +163,16 @@ reading runs through the whole range. This is for information only.
 ## Waveform tests (`--waveform`)
 
 The main tests use clean, regular pulses. The waveform tests make one channel's signal
-imperfect and check what the TDA does with it. Everything runs at 1800 rpm (60 pulses/s per
+imperfect and check what the TD does with it. Everything runs at 1800 rpm (60 pulses/s per
 side).
 
 The run starts with two steps:
 1. **Absolute reading** after Align Phase, as with `--aligned`.
 2. **Phase direction check**, so the script knows which way to steer.
 
-### How the TDA pairs pulses
+### How the TD pairs pulses
 
-Both tests aim at how the TDA turns pulses into a reading:
+Both tests aim at how the TD turns pulses into a reading:
 - **Placing:** each right pulse is placed between the two left pulses around it. Its position
   in that interval gives the phase.
 - **Rejecting:** a pair is thrown away if:
@@ -196,14 +196,14 @@ This runs first on the left channel and then on the right. The other channel doe
 steering: it moves the reading to 0, then +5°, −5° and back to 0, so the burst channel is
 left alone.
 
-**Why both sides are tested:** a lost pulse hits the TDA differently on each side.
+**Why both sides are tested:** a lost pulse hits the TD differently on each side.
 - **Left pulse lost:** the interval around the next right pulse spans two periods. Placed
   between those left pulses, that right pulse would give a wrong phase. The 25 % period-jump
   check has to catch this, both on the long period and on the normal period after it.
 - **Right pulse lost:** one interval simply has no right pulse. That's one sample fewer and
   should not matter.
 
-**Pass:** every reading within 0.5° of the steered offset, with the TDA armed. A missed pulse
+**Pass:** every reading within 0.5° of the steered offset, with the TD armed. A missed pulse
 must neither move the reading nor raise the alarm. Bench result: all pass, within 0.3°.
 
 ### Phase jitter (information only)
@@ -222,7 +222,7 @@ channel stays clean and holds the reading near 0. Two kinds:
    showing how much the 1 s average lets through.
 2. **Period check:** jitter also changes the right side's pulse-to-pulse period. With sine
    modulation the largest change per pulse is about 0.8 % per crank degree of deviation.
-   Once that exceeds 10 %, pairs are rejected for "periods differ", and the TDA is armed less
+   Once that exceeds 10 %, pairs are rejected for "periods differ", and the TD is armed less
    often or not at all.
 
 | Sine deviation | ±1° | ±5° | ±15° | ±30° | ±45° |
@@ -243,7 +243,7 @@ Each step prints:
 
 **Why there is no pass / fail:** jitter on one side only isn't what an engine does. Engine
 roughness moves both sides together; that's the rough idle test in `--batch`. This test
-shows where the TDA stops coping, not a requirement.
+shows where the TD stops coping, not a requirement.
 
 **Open questions:**
 - Why the mean moves with large sine jitter (+0.6 at ±15°, −5.2 at ±30°).
@@ -278,7 +278,7 @@ Each dropout passes if there is no alarm, it ends in Ok, and the last readings a
 ### Sweeps
 
 Both channels sweep 700 → 2700 → 700 rpm in step (linear, held for 2 s at each end), once at
-1000 rpm/s and once at 4000 rpm/s. Each sweep passes if the TDA is armed, there's no alarm, and
+1000 rpm/s and once at 4000 rpm/s. Each sweep passes if the TD is armed, there's no alarm, and
 every reading is within ±1°.
 
 ### Rough idle (also `--rough`)
@@ -312,7 +312,7 @@ Turn on SD logging and open the web page to load the unit at the same time. Benc
 
 ## Mag check (`--magcheck`)
 
-This records the TDA through one mag check, without judging it. The sequence:
+This records the TD through one mag check, without judging it. The sequence:
 
 | Key | Side off | Time | Rpm |
 |---|---|---|---|
@@ -324,7 +324,7 @@ This records the TDA through one mag check, without judging it. The sequence:
 
 The side that's off keeps sending tach pulses, about 17° later; this comes from an engine log.
 Whenever the key isn't on both, the rpm is 70 lower. Only the relative phase matters to the
-TDA, so the right channel's phase stands in for whichever side is off. Frequency coupling is on.
+TD, so the right channel's phase stands in for whichever side is off. Frequency coupling is on.
 
 The test prints each key change, every `TD:` line under it, and a summary: reading and rpm
 range, states, and where the alarm came, if it did. The phase direction check before it is

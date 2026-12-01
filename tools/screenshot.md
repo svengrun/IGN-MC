@@ -24,7 +24,7 @@ the name.
 **Part of the screen only**, as x, y, width, height in pixels:
 
 ```bash
-~/.platformio/penv/bin/python tools/screenshot.py --crop 0,168,224,58 docs/img/tda_ok.png
+~/.platformio/penv/bin/python tools/screenshot.py --crop 0,168,224,58 docs/img/td_ok.png
 ```
 
 | Option | Does |
@@ -68,8 +68,8 @@ suggestions, not necessarily the ones used for the current pictures.
 **Tools used for setting up the screens:**
 - Two P-Mag simulators (`tools/pmag_sim.py`, see `tools/pmag_sim.md`) give the serial data:
   advance, volts and coils.
-- The generator gives the tach rpm and TDA, as for `tools/tda_bench.py`. The E-Mag page's
-  rpm, the coil bars and the TDA come from the tach inputs, not from the serial stream.
+- The generator gives the tach rpm and TD, as for `tools/td_bench.py`. The E-Mag page's
+  rpm, the coil bars and the TD come from the tach inputs, not from the serial stream.
 
 ### Pages and dialogs
 
@@ -106,25 +106,25 @@ through the control pipe:
 echo coil2=49 > /tmp/right.ctl
 ```
 
-### TDA strips (crop of the E-Mag page)
+### TD strips (crop of the E-Mag page)
 
-Each strip is `--crop 0,168,224,58` of the E-Mag page (224 × 58): the TDA text and bar.
+Each strip is `--crop 0,168,224,58` of the E-Mag page (224 × 58): the TD text and bar.
 The generator drives the tachs with CH1 on the left. +2 generator degrees on CH2 gives
-−1° TDA, so a TDA of +X° needs −2X generator degrees on CH2 (after zeroing the reading).
+−1° TD, so a TD of +X° needs −2X generator degrees on CH2 (after zeroing the reading).
 
 | File | Shows | How to get it |
 |---|---|---|
-| `tda_ok.png` | Green, below 4°: left fires 1.5° earlier | 1200 rpm, TDA +1.5° |
-| `tda_warn.png` | Yellow, 4..6° | 1200 rpm, TDA e.g. +5° |
-| `tda_alarm.png` | Red "CHECK IGNITION" banner: above 6° for 2 s | 1200 rpm, TDA e.g. +8°, wait 2 s |
-| `tda_low.png` | Grey: off below 450 rpm | Both tachs below 450 rpm (e.g. 400) |
-| `tda_nosignal.png` | Grey: no tach pulses | Both generator outputs off |
-| `tda_lost.png` | Red: right tach lost | Right output off, left running |
-| `tda_differ.png` | Red: left / right rpm differ | 1200 / 1400 rpm |
+| `td_ok.png` | Green, below 4°: left fires 1.5° earlier | 1200 rpm, TD +1.5° |
+| `td_warn.png` | Yellow, 4..6° | 1200 rpm, TD e.g. +5° |
+| `td_alarm.png` | Red "CHECK IGNITION" banner: above 6° for 2 s | 1200 rpm, TD e.g. +8°, wait 2 s |
+| `td_low.png` | Grey: off below 450 rpm | Both tachs below 450 rpm (e.g. 400) |
+| `td_nosignal.png` | Grey: no tach pulses | Both generator outputs off |
+| `td_lost.png` | Red: right tach lost | Right output off, left running |
+| `td_differ.png` | Red: left / right rpm differ | 1200 / 1400 rpm |
 
 ## Tips
 
-- **Hold the state:** the TDA needs about 2 s to settle after a change, and the alarm another
+- **Hold the state:** the TD needs about 2 s to settle after a change, and the alarm another
   2 s. Shoot once the screen has settled.
 - **The shot is taken as the screen is when the line arrives.** Anything that changes during
   the few seconds of sending, such as a changing value, may show half old and half new.

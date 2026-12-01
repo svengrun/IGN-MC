@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Sven Gruenitz
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Automated TDA bench test: Rigol DG902 Pro -> the unit's tach inputs (Core2 or CoreS3).
+"""Automated TD bench test: Rigol DG902 Pro -> the unit's tach inputs (Core2 or CoreS3).
 
 Sets rpm and phase on the generator and checks the unit's "TD:" log lines,
 read over USB serial ("Log to USB serial" must be on, Setup page).
-Manual: tools/tda_bench.md (every test, its pass criteria, generator notes).
+Manual: tools/td_bench.md (every test, its pass criteria, generator notes).
 
-  ~/.platformio/penv/bin/python tools/tda_bench.py --check     # links only
-  ~/.platformio/penv/bin/python tools/tda_bench.py             # all tests, ~5 min
-  ~/.platformio/penv/bin/python tools/tda_bench.py --drift     # plus the small rpm delta test
-  ~/.platformio/penv/bin/python tools/tda_bench.py --outputs   # only the output on/off test
-  ~/.platformio/penv/bin/python tools/tda_bench.py --waveform  # only skipped pulses and jitter
-  ~/.platformio/penv/bin/python tools/tda_bench.py --soak 90   # fixed 1800 rpm, 3 deg, 90 minutes
-  ~/.platformio/penv/bin/python tools/tda_bench.py --batch     # dropouts, sweeps, common rough idle (~10 min)
-  ~/.platformio/penv/bin/python tools/tda_bench.py --dropouts  # only the dropouts (~4 min)
-  ~/.platformio/penv/bin/python tools/tda_bench.py --magcheck  # only the mag check (~1 min)
+  ~/.platformio/penv/bin/python tools/td_bench.py --check     # links only
+  ~/.platformio/penv/bin/python tools/td_bench.py             # all tests, ~5 min
+  ~/.platformio/penv/bin/python tools/td_bench.py --drift     # plus the small rpm delta test
+  ~/.platformio/penv/bin/python tools/td_bench.py --outputs   # only the output on/off test
+  ~/.platformio/penv/bin/python tools/td_bench.py --waveform  # only skipped pulses and jitter
+  ~/.platformio/penv/bin/python tools/td_bench.py --soak 90   # fixed 1800 rpm, 3 deg, 90 minutes
+  ~/.platformio/penv/bin/python tools/td_bench.py --batch     # dropouts, sweeps, common rough idle (~10 min)
+  ~/.platformio/penv/bin/python tools/td_bench.py --dropouts  # only the dropouts (~4 min)
+  ~/.platformio/penv/bin/python tools/td_bench.py --magcheck  # only the mag check (~1 min)
 
 Rules (user's choice): frequency, phase, align phase, output on/off, frequency coupling and, with
 --waveform / --batch, burst, phase modulation, sweep and sequence are written, never
@@ -26,7 +26,7 @@ The main tests couple CH2's frequency to CH1 (ratio 1), so an rpm change no long
 the channels' phase; rpm_differ and drift switch the coupling off while they run.
 
 Without Align Phase the channels' relative phase is unknown, so each block
-first zeroes the TDA reading by moving the right channel's phase. That tests
+first zeroes the TD reading by moving the right channel's phase. That tests
 how the reading responds to a known change, not the absolute zero. --aligned
 and --waveform also read the absolute value after an Align Phase.
 
@@ -49,13 +49,13 @@ import serial
 PPR = 2
 DEG_TOL = 0.5       # crank degrees
 RPM_TOL = 0.01      # fraction
-AVG_WAIT_S = 8.0    # the TDA average has a 1 s time constant and a phase step can be 90 deg
+AVG_WAIT_S = 8.0    # the TD average has a 1 s time constant and a phase step can be 90 deg
 ARMED = {"Ok", "Alarm"}
-TD_RE = re.compile(r"^TD: ([\d.]+) L(-?\d+) R(-?\d+) TDA (\S+) (\w+)")
+TD_RE = re.compile(r"^TD: ([\d.]+) L(-?\d+) R(-?\d+) TDA? (\S+) (\w+)")   # "TDA" before 2026-12-01
 
 
 def fold(deg):
-    """Crank degrees into -90..90, the range the TDA can show at 2 ppr."""
+    """Crank degrees into -90..90, the range the TD can show at 2 ppr."""
     return (deg + 90) % 180 - 90
 
 
@@ -209,18 +209,18 @@ class Bench:
         self.gen.set_phase(self.right, self.zero_phase + self.sign * 2 * deg)
 
     def read(self):
-        """Settled TDA reading in crank degrees: (deg or None, last record)."""
+        """Settled TD reading in crank degrees: (deg or None, last record)."""
         recs = self.log.collect(AVG_WAIT_S)
         good = [r for r in recs if r["state"] in ARMED and r["deg"] is not None][-2:]
         last = recs[-1] if recs else None
         return (sum(r["deg"] for r in good) / len(good) if good else None), last
 
     def start_rpm(self, rpm):
-        """Set rpm on both channels and wait until the TDA is armed."""
+        """Set rpm on both channels and wait until the TD is armed."""
         self.rpm(rpm)
         self.log.collect(1.5)     # a quick change can stay armed: don't take the old state
         if self.log.wait_state(ARMED, 10) is None:
-            self.result(False, f"{rpm} rpm: TDA never armed")
+            self.result(False, f"{rpm} rpm: TD never armed")
             return False
         return True
 
@@ -230,7 +230,7 @@ class Bench:
         self.gen.set_phase(self.right, self.zero_phase + 20)      # 10 crank degrees
         m1, _ = self.read()
         if m0 is None or m1 is None:
-            self.result(False, "phase direction: no TDA reading")
+            self.result(False, "phase direction: no TD reading")
             return False
         d = fold(m1 - m0)
         self.sign = 1 if d > 0 else -1
@@ -245,7 +245,7 @@ class Bench:
         for _ in range(2):
             m, _rec = self.read()
             if m is None:
-                self.result(False, "zeroing: no TDA reading")
+                self.result(False, "zeroing: no TD reading")
                 return False
             self.zero_phase = (self.zero_phase - self.sign * 2 * m) % 360
             self.gen.set_phase(self.right, self.zero_phase)
@@ -351,7 +351,7 @@ class Bench:
         for _ in range(2):
             m, _rec = self.read()
             if m is None:
-                self.result(False, "zeroing: no TDA reading")
+                self.result(False, "zeroing: no TD reading")
                 return False
             self.steer(ch, -m)
         return True
@@ -707,7 +707,7 @@ class Bench:
         """One mag check (user's sequence): from both at 1800 rpm to L for about 0.5 s, R for 2 s,
         L for 2 s, back to both. A side switched off keeps sending tach pulses, about 17 crank
         deg later (engine log of 2026-11-14), and the rpm is 70 lower whenever the key isn't on
-        both. Only the relative phase matters to the TDA, so the right channel's phase stands in
+        both. Only the relative phase matters to the TD, so the right channel's phase stands in
         for whichever side is off. Records the TD lines only, no pass / fail (user's choice); the
         alarm is kept as is."""
         RUN, CHECK, SHIFT = 1800, 1730, 17
@@ -765,7 +765,7 @@ def find_port():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Automated TDA bench test")
+    ap = argparse.ArgumentParser(description="Automated TD bench test")
     ap.add_argument("--ip", default="192.168.20.35")
     ap.add_argument("--scpi-port", type=int, default=5025)
     ap.add_argument("--port", help="the unit's USB serial port (default: the one Core2 found; a CoreS3 needs it)")
@@ -846,7 +846,7 @@ def main():
             return
         print("Phase direction at 1800 rpm", flush=True)
         if not bench.start_rpm(1800):
-            sys.exit("TDA not armed: stopping")
+            sys.exit("TD not armed: stopping")
         if args.aligned:
             bench.absolute()
         if not bench.calibrate_sign():

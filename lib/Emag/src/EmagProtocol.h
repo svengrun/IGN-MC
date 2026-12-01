@@ -134,7 +134,7 @@ struct StreamFrame {
   bool  hasCoils() const          { return count >= FRAME_BYTES; }
   // Switched off (mag check, or the switch off with the engine stopped). Found in flight
   // logs (2026-11-26): mode 1 on the side that was off in every mag check, matching the
-  // TDA sign. The P-Mag keeps sending coil data while off; it isn't valid then.
+  // TD sign. The P-Mag keeps sending coil data while off; it isn't valid then.
   bool  switchedOff() const       { return count >= 5 && mode == 1; }
   // Same scale as the /w reply (raw / 10 + 0.5): generator or bus, whichever the
   // ignition runs on (see pMagVolts(uint8_t)). Live capture: 13.1 V stopped,

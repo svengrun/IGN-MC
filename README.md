@@ -11,7 +11,7 @@ adapter board that connects it to both ignitions over RS-232 & tach signals.
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/img/screen_emag.png" alt="E-Mag page: advance, rpm, volts, coil bars and the TDA" width="320"><br>Live data from both ignitions, with coil bars and the timing divergence alarm</td>
+<td width="50%" valign="top"><img src="docs/img/screen_emag.png" alt="E-Mag page: advance, rpm, volts, coil bars and the TD" width="320"><br>Live data from both ignitions, with coil bars and the timing divergence alarm</td>
 <td width="50%" valign="top"><img src="docs/img/screen_config.png" alt="Config page: settings of both ignitions side by side" width="320"><br>The settings of both ignitions side by side; left / right differences in red</td>
 </tr>
 </table>
@@ -24,8 +24,8 @@ adapter board that connects it to both ignitions over RS-232 & tach signals.
 
 <table>
 <tr>
-<td width="240" valign="top"><img src="docs/img/tda_ok.png" alt="TDA 1.5 deg, left leads (green)" width="224"><br><img src="docs/img/tda_warn.png" alt="TDA 5.1 deg (yellow)" width="224"><br><img src="docs/img/tda_alarm.png" alt="CHECK IGNITION banner (red)" width="224"></td>
-<td valign="top"><b>Timing divergence alarm (TDA)</b><br>Compares the left and right tach pulses and shows how far the two ignitions' timing differs, in crank degrees, as a number and a bar. Above 6° for 2 s it shows a red <b>CHECK IGNITION</b>. Independent of rpm and acceleration, and tolerant of missed pulses and a rough idle.</td>
+<td width="240" valign="top"><img src="docs/img/td_ok.png" alt="TD 1.5 deg, left leads (green)" width="224"><br><img src="docs/img/td_warn.png" alt="TD 5.1 deg (yellow)" width="224"><br><img src="docs/img/td_alarm.png" alt="CHECK IGNITION banner (red)" width="224"></td>
+<td valign="top"><b>Timing divergence (TD)</b><br>Compares the left and right tach pulses and shows how far the two ignitions' timing differs, in crank degrees, as a number and a bar. Above 6° for 2 s it shows a red <b>CHECK IGNITION</b>. Independent of rpm and acceleration, and tolerant of missed pulses and a rough idle.</td>
 </tr>
 <tr>
 <td width="240" valign="top"><img src="docs/img/coil_r34_short.png" alt="Coil bars: right ignition cylinders 3 and 4 in the red" width="224"></td>
@@ -49,7 +49,7 @@ And also:
 
 - **Engine lock**: above 50 rpm the Config, Setup and Wi-Fi pages are blocked
   and the display stays on the live data.
-- **Logging**: every byte to and from both ignitions plus one tach/TDA line a
+- **Logging**: every byte to and from both ignitions plus one tach/TD line a
   second, to the SD card, USB and the web page.
 - **Firmware update** from the SD card, from the web page, or over USB with the
   flasher script. A new firmware that doesn't start falls back to the previous one.
@@ -136,7 +136,7 @@ are reached by swiping.
 | Page | |
 |---|---|
 | Brightness | Screen brightness (CoreS3: the screen's light, with Auto from its light sensor) |
-| E-Mag | Live data and the TDA |
+| E-Mag | Live data and the TD |
 | Config | Settings of both ignitions, side by side |
 | Setup | Firmware update from SD, log switches, touch sound |
 | Wi-Fi | Off / access point / client, QR code to join or open the page |
@@ -147,12 +147,12 @@ are reached by swiping.
 src/main.cpp          pin config, wiring of the parts, setup() / loop()
 lib/                  one library per concern:
   Emag/               ignition protocol (no Arduino dependencies), settings poller
-  Tach/               tach capture, TDA math and monitor, engine lock
+  Tach/               tach capture, TD math and monitor, engine lock
   UI/                 pages, navigation, gestures, widgets
   Web/  Net/          web server and page, Wi-Fi modes
   Logging/  Storage/  RS-232 log, SD card, firmware install
   Rs232/  Power/  Brightness/
-tools/                build script, P-Mag simulator, TDA bench test,
+tools/                build script, P-Mag simulator, TD bench test,
                       screenshots over USB, manual PDF build, assembly drawings
 docs/                 user manual and assembly guide (Markdown, drawings, screenshots)
 flasher/              USB flasher
@@ -165,7 +165,7 @@ mech/                 enclosure (STEP files and the scripts that generate them)
 - **Host tests** (run on a computer, no hardware needed):
 
   ```
-  c++ -std=c++17 -Ilib/Tach/src lib/Tach/test/host_test.cpp lib/Tach/src/TdaCalc.cpp -o /tmp/tda_test && /tmp/tda_test
+  c++ -std=c++17 -Ilib/Tach/src lib/Tach/test/host_test.cpp lib/Tach/src/TdCalc.cpp -o /tmp/td_test && /tmp/td_test
   c++ -std=c++17 -Ilib/Emag/src lib/Emag/test/host_test.cpp lib/Emag/src/EmagProtocol.cpp -o /tmp/emag_test && /tmp/emag_test
   ```
 
@@ -173,10 +173,10 @@ mech/                 enclosure (STEP files and the scripts that generate them)
   serial port or a virtual port, for testing without an engine, including
   lost commands and a slow power-up. Manual:
   [`tools/pmag_sim.md`](tools/pmag_sim.md).
-- **TDA bench test** (`tools/tda_bench.py`): drives a Rigol DG 900 Pro series two-channel signal
+- **TD bench test** (`tools/td_bench.py`): drives a Rigol DG 900 Pro series two-channel signal
   generator as left and right tach and checks the device's readings: accuracy,
   alarm, missed pulses, jitter, dropouts, sweeps, rough idle, soak and a mag
-  check. Manual: [`tools/tda_bench.md`](tools/tda_bench.md).
+  check. Manual: [`tools/td_bench.md`](tools/td_bench.md).
 - **Screenshots** (`tools/screenshot.py`): saves the unit's screen as a PNG
   over USB; the pictures in the user manual are made with it. Manual, with how
   each picture is set up: [`tools/screenshot.md`](tools/screenshot.md).

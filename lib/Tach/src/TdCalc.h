@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
-// Timing divergence (TDA) math: phase between the left and right P-Mag tach
+// Timing divergence (TD) math: phase between the left and right P-Mag tach
 // pulses in crank degrees. No Arduino dependencies (host-testable, see
 // lib/Tach/test/host_test.cpp).
 //
@@ -14,7 +14,7 @@
 
 #include <stdint.h>
 
-class TdaCalc {
+class TdCalc {
 public:
   struct Config {
     uint32_t ticksPerSec = 80000000;   // MCPWM capture clock
@@ -44,8 +44,8 @@ public:
     Alarm,
   };
 
-  TdaCalc() : TdaCalc(Config()) {}
-  explicit TdaCalc(const Config& c) : _c(c), _pprL(c.ppr), _pprR(c.ppr) {}
+  TdCalc() : TdCalc(Config()) {}
+  explicit TdCalc(const Config& c) : _c(c), _pprL(c.ppr), _pprR(c.ppr) {}
 
   // Pulses per revolution of each side (1 or 2). A change starts over.
   void setPpr(uint8_t left, uint8_t right);

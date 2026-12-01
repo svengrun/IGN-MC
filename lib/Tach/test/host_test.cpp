@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Sven Gruenitz
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Host test for TdaCalc (no Arduino needed):
-//   c++ -std=c++17 -Ilib/Tach/src lib/Tach/test/host_test.cpp lib/Tach/src/TdaCalc.cpp -o /tmp/tda_test && /tmp/tda_test
+// Host test for TdCalc (no Arduino needed):
+//   c++ -std=c++17 -Ilib/Tach/src lib/Tach/test/host_test.cpp lib/Tach/src/TdCalc.cpp -o /tmp/td_test && /tmp/td_test
 // Simulates the two P-Mag tach signals: left edges every 180 crank degrees
 // (2 ppr), right edges offset by a known angle, rpm and offset over time.
-#include "TdaCalc.h"
+#include "TdCalc.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -15,7 +15,7 @@
 #include <tuple>
 #include <vector>
 
-using State = TdaCalc::State;
+using State = TdCalc::State;
 
 struct Scenario {
   std::function<double(double)> rpm;                      // rpm at time t (s)
@@ -34,7 +34,7 @@ struct Probe { double t; State state; float deg; };
 
 // Runs until `seconds`, calls check(t, calc) after every update (every 20 ms).
 static void run(const Scenario& s, double seconds,
-                const std::function<void(double, const TdaCalc&)>& check) {
+                const std::function<void(double, const TdCalc&)>& check) {
   struct Ev { double t; bool left; };
   std::vector<Ev> ev;
   std::mt19937 rng(1);
@@ -51,7 +51,7 @@ static void run(const Scenario& s, double seconds,
     for (double tr = 0.1; tr < seconds; tr += 60.0 / (s.rightRpm * s.ppr)) ev.push_back({tr, false});
   std::sort(ev.begin(), ev.end(), [](const Ev& a, const Ev& b) { return a.t < b.t; });
 
-  TdaCalc calc;
+  TdCalc calc;
   calc.setPpr(s.ppr, s.ppr);
   size_t i = 0;
   for (double now = 0; now < seconds; now += 0.02) {
@@ -81,7 +81,7 @@ static void steady(double rpm, double off, double jitter = 0, uint8_t ppr = 2) {
   s.offset = [=](double) { return off; };
   s.jitter = jitter;
   float last = 0; State st = State::NoSignal; bool sawAlarmEarly = false;
-  run(s, 6.0, [&](double t, const TdaCalc& c) {
+  run(s, 6.0, [&](double t, const TdCalc& c) {
     if (t < 2.5 && c.state() == State::Alarm) sawAlarmEarly = true;
     last = c.divergenceDeg(); st = c.state();
   });
@@ -106,12 +106,12 @@ int main() {
     s.ppr = 1;
     s.rpm = [](double) { return 1500.0; };
     float rl = 0;
-    run(s, 3.0, [&](double, const TdaCalc& c) { rl = c.rpmLeft(); });
+    run(s, 3.0, [&](double, const TdCalc& c) { rl = c.rpmLeft(); });
     CHECK(fabs(rl - 1500) < 1, "1 ppr rpm: %.1f", rl);
   }
   // Left 2 ppr, right 1 ppr: no comparison.
   {
-    TdaCalc c;
+    TdCalc c;
     c.setPpr(2, 1);
     for (int k = 0; k < 200; k++) {
       uint32_t ms = k * 20;
@@ -133,7 +133,7 @@ int main() {
     s.offset = [](double) { return 3.0; };
     s.tickBase = 0xFFFFFFFFu - 80000000u * 3;   // wraps at t = 3 s
     float last = 0; State st{};
-    run(s, 6.0, [&](double, const TdaCalc& c) { last = c.divergenceDeg(); st = c.state(); });
+    run(s, 6.0, [&](double, const TdCalc& c) { last = c.divergenceDeg(); st = c.state(); });
     CHECK(st == State::Ok && fabs(last - 3.0) < 0.1, "wrap: state %d read %.2f", (int)st, last);
   }
 
@@ -143,7 +143,7 @@ int main() {
     s.rpm = [](double t) { return t < 1 ? 500 : t < 4 ? 500 + (t - 1) / 3 * 2300 : 2800; };
     s.offset = [](double) { return 2.0; };
     float worst = 0; bool alarm = false;
-    run(s, 6.0, [&](double, const TdaCalc& c) {
+    run(s, 6.0, [&](double, const TdCalc& c) {
       if (c.armed()) worst = std::max(worst, (float)fabs(c.divergenceDeg() - 2.0));
       if (c.state() == State::Alarm) alarm = true;
     });
@@ -156,7 +156,7 @@ int main() {
     s.rpm = [](double) { return 400.0; };
     s.offset = [](double) { return 10.0; };
     State st{};
-    run(s, 4.0, [&](double, const TdaCalc& c) { st = c.state(); });
+    run(s, 4.0, [&](double, const TdCalc& c) { st = c.state(); });
     CHECK(st == State::Low, "400 rpm: state %d", (int)st);
   }
 
@@ -167,7 +167,7 @@ int main() {
     s.offset = [](double) { return 1.0; };
     s.dropLeft = [](int k) { return k % 50 == 25; };
     float worst = 0; bool alarm = false;
-    run(s, 8.0, [&](double, const TdaCalc& c) {
+    run(s, 8.0, [&](double, const TdCalc& c) {
       if (c.armed()) worst = std::max(worst, (float)fabs(c.divergenceDeg() - 1.0));
       if (c.state() == State::Alarm) alarm = true;
     });
@@ -180,11 +180,11 @@ int main() {
     s.rpm = [](double) { return 1500.0; };
     s.rightOff = [](double t) { return t > 3; };
     State st{};
-    run(s, 5.0, [&](double, const TdaCalc& c) { st = c.state(); });
+    run(s, 5.0, [&](double, const TdCalc& c) { st = c.state(); });
     CHECK(st == State::RightLost, "right lost: state %d", (int)st);
     s.rightOff = [](double) { return false; };
     s.leftOff = [](double t) { return t > 3; };
-    run(s, 5.0, [&](double, const TdaCalc& c) { st = c.state(); });
+    run(s, 5.0, [&](double, const TdCalc& c) { st = c.state(); });
     CHECK(st == State::LeftLost, "left lost: state %d", (int)st);
   }
 
@@ -195,7 +195,7 @@ int main() {
     s.leftOff = [](double t) { return t > 3; };
     s.rightOff = [](double t) { return t > 3; };
     State st{};
-    run(s, 5.0, [&](double, const TdaCalc& c) { st = c.state(); });
+    run(s, 5.0, [&](double, const TdCalc& c) { st = c.state(); });
     CHECK(st == State::NoSignal, "both stop: state %d", (int)st);
   }
 
@@ -209,7 +209,7 @@ int main() {
     s.rightRpm = r;
     State st{};
     bool armed = false;
-    run(s, 4.0, [&](double t, const TdaCalc& c) {
+    run(s, 4.0, [&](double t, const TdCalc& c) {
       if (t > 1.0) { st = c.state(); armed |= c.armed(); }
     });
     CHECK(st == want && !armed, "rpm L%.0f R%.0f: state %d armed %d", l, r, (int)st, armed);
@@ -221,7 +221,7 @@ int main() {
     s.rpm = [](double) { return 2000.0; };
     s.offset = [](double t) { return t < 6 ? 7.0 : t < 12 ? 5.0 : 3.0; };
     State at5{}, at11{}, at18{};
-    run(s, 18.0, [&](double t, const TdaCalc& c) {
+    run(s, 18.0, [&](double t, const TdCalc& c) {
       if (fabs(t - 5.5) < 0.011) at5 = c.state();
       if (fabs(t - 11.5) < 0.011) at11 = c.state();
       at18 = c.state();
@@ -236,7 +236,7 @@ int main() {
     s.rpm = [](double) { return 2000.0; };
     s.offset = [](double t) { return (t > 4 && t < 4.5) ? 8.0 : 1.0; };
     bool alarm = false;
-    run(s, 8.0, [&](double, const TdaCalc& c) { if (c.state() == State::Alarm) alarm = true; });
+    run(s, 8.0, [&](double, const TdCalc& c) { if (c.state() == State::Alarm) alarm = true; });
     CHECK(!alarm, "short spike raised the alarm");
   }
 
@@ -249,7 +249,7 @@ int main() {
     s.offset = [](double t) { return (t > 4 && t < 8) ? 17.0 : 0.0; };
     s.offMask = [](double t) { return (uint8_t)((t > 4.8 && t < 8.8) ? 2 : 0); };
     bool alarm = false; uint8_t maskAt6 = 0, maskAt9 = 0, maskEnd = 9; float degAt6 = 0;
-    run(s, 16.0, [&](double t, const TdaCalc& c) {
+    run(s, 16.0, [&](double t, const TdCalc& c) {
       if (c.state() == State::Alarm) alarm = true;
       if (fabs(t - 6) < 0.011) { maskAt6 = c.offMask(); degAt6 = c.divergenceDeg(); }
       if (fabs(t - 9) < 0.011) maskAt9 = c.offMask();
@@ -267,7 +267,7 @@ int main() {
     s.offset = [](double t) { return t > 4 ? 17.0 : 0.0; };
     s.offMask = [](double t) { return (uint8_t)(t > 7.0 ? 1 : 0); };
     State at6 = {}, at8 = {};
-    run(s, 8.0, [&](double t, const TdaCalc& c) {
+    run(s, 8.0, [&](double t, const TdCalc& c) {
       if (fabs(t - 6.9) < 0.011) at6 = c.state();
       at8 = c.state();
     });
@@ -280,7 +280,7 @@ int main() {
     s.offset = [](double t) { return t > 4 ? 17.0 : 0.0; };
     s.offMask = [](double t) { return (uint8_t)((t > 4.5 && t < 7) ? 2 : 0); };
     State at11 = {}, at15 = {};
-    run(s, 15.0, [&](double t, const TdaCalc& c) {
+    run(s, 15.0, [&](double t, const TdCalc& c) {
       if (fabs(t - 11.5) < 0.011) at11 = c.state();
       at15 = c.state();
     });
@@ -288,6 +288,6 @@ int main() {
   }
 
   if (failures) { printf("%d failure(s)\n", failures); return 1; }
-  printf("TdaCalc: all tests passed\n");
+  printf("TdCalc: all tests passed\n");
   return 0;
 }

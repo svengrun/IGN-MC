@@ -27,6 +27,6 @@ repository or of the firmware:
 | Component | License | Used by |
 |---|---|---|
 | esptool | GPL-2.0-or-later | `flasher/flash_m5.py` (installed from PyPI or PlatformIO) |
-| pyserial | BSD-3-Clause | `flasher/flash_m5.py`, `tools/tda_bench.py` |
+| pyserial | BSD-3-Clause | `flasher/flash_m5.py`, `tools/td_bench.py` |
 | PlatformIO Core | Apache-2.0 | building the firmware |
 | Python | PSF License | all scripts |

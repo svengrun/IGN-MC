@@ -5,7 +5,7 @@
 // One P-Mag tach input (H11L1 optocoupler on the adapter PCBA, inverting).
 // Edges are timestamped by MCPWM hardware capture (unit 0, 80 MHz APB clock),
 // so the timing has no interrupt jitter. Both channels share one timer, so
-// the edge times of the two sides are directly comparable (TDA). No UI code.
+// the edge times of the two sides are directly comparable (TD). No UI code.
 
 #include <stdint.h>
 #include <driver/mcpwm.h>
@@ -32,7 +32,7 @@ public:
   bool     active() const { return _active; }   // a pulse within TIMEOUT_MS
 
   // Edge times (80 MHz ticks, trailing (falling) edge of the tach pulse) since the last
-  // call, oldest first. For one reader only (TdaMonitor). Returns the count;
+  // call, oldest first. For one reader only (TdMonitor). Returns the count;
   // *lost is set if edges were dropped because the buffer was full.
   static constexpr uint16_t EDGE_BUF = 64;
   uint16_t readEdges(uint32_t* out, uint16_t max, bool* lost);

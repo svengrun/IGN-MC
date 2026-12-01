@@ -95,7 +95,7 @@ button.dng{border-color:var(--bad);color:var(--bad)}
 <table class="cf"><tr><td style="width:34%">Coil bars</td><td><select id="dCoil"><option value="0">Hide above 2000 rpm (default)</option><option value="1">Show at all rpm</option></select></td></tr>
 <tr><td>Voltage row</td><td><div class="row"><select id="dVm"><option value="0">Always (default)</option><option value="1">Only below</option><option value="2">Never</option></select><span id="dVrBox" class="row"><input id="dVr" type="number" value="2000" step="100" min="500" max="2800" style="width:90px"><span class="mut">rpm</span></span></div></td></tr>
 <tr><td>RPM shown</td><td><select id="dRs"><option value="0">Tach pulses (default)</option><option value="1">Ignition data</option></select></td></tr></table>
-<div class="mut" style="margin-top:6px">Coil bars at all rpm: the values stay small and the bars keep their colours above 2000 rpm. The coil data is less reliable at high rpm. RPM shown: only the rpm numbers on the E-Mag page; the TDA, the engine lock and the other rules always use the tach.</div>
+<div class="mut" style="margin-top:6px">Coil bars at all rpm: the values stay small and the bars keep their colours above 2000 rpm. The coil data is less reliable at high rpm. RPM shown: only the rpm numbers on the E-Mag page; the TD, the engine lock and the other rules always use the tach.</div>
 <div class="row" style="margin-top:10px"><button id="dSave" class="pri">Save</button><button id="dUndo">Undo</button></div>
 <div id="dMsg" class="msg"></div>
 <div style="border-top:1px solid var(--bd);margin:12px 0 10px"></div>
@@ -256,7 +256,7 @@ $('inst').onclick=()=>{const f=$('file').files[0];if(!f){msg('fwMsg','Choose a .
 // shown through the filter (line-type chips + search). Lines that don't match are kept,
 // so changing the filter shows them again.
 let next=0,paused=false,all='',view=[],logCount={};const log=$('log');
-const LOG_GROUPS=[['Left serial',['LS','LR']],['Right serial',['RS','RR']],['Tach / TDA',['TD']],['Power',['PW']],
+const LOG_GROUPS=[['Left serial',['LS','LR']],['Right serial',['RS','RR']],['Tach / TD',['TD']],['Power',['PW']],
  ['Vibration',['VB']],['Firmware',['FW']],['System',[]]];   // System: SYS and anything else
 const logGroup=l=>{const t=l.slice(0,l.indexOf(':'));for(const g of LOG_GROUPS)if(g[1].includes(t))return g[0];return 'System'};
 let logOff=new Set();try{logOff=new Set(JSON.parse(localStorage.getItem('logOff')||'[]'))}catch(e){}

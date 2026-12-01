@@ -29,7 +29,7 @@
 //                      Reset on the device within RESET_MS: confirmReset() / cancelReset()
 //   GET  /api/logs     JSON: the SD card's LOGnnnn.TXT files (name, size, last time stamp)
 //   GET  /api/logfile?n=LOG0001.TXT   one log file. Sent a few KB per loop pass without
-//                      waiting on the network, so the display and the TDA keep running;
+//                      waiting on the network, so the display and the TD keep running;
 //                      one download at a time. Both refused (423) while the engine turns,
 //                      and a running download is stopped when it starts.
 // Every POST needs the header X-IGN-MC: 1, else 403 (cross-site request protection),

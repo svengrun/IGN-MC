@@ -65,10 +65,10 @@ jobs:
       - name: Build firmware
         run: pio run -e m5stack-core2 -e m5stack-cores3
 
-      - name: Host test, TDA
+      - name: Host test, TD
         run: |
-          c++ -std=c++17 -Wall -Ilib/Tach/src lib/Tach/test/host_test.cpp lib/Tach/src/TdaCalc.cpp -o tda_test
-          ./tda_test
+          c++ -std=c++17 -Wall -Ilib/Tach/src lib/Tach/test/host_test.cpp lib/Tach/src/TdCalc.cpp -o td_test
+          ./td_test
 
       - name: Host test, protocol
         run: |
@@ -91,7 +91,7 @@ jobs:
           ./vibration_test
 
       - name: Python scripts compile
-        run: python -m py_compile flasher/flash_m5.py tools/pmag_sim.py tools/tda_bench.py tools/screenshot.py tools/asm_drawings.py mech/*.py
+        run: python -m py_compile flasher/flash_m5.py tools/pmag_sim.py tools/td_bench.py tools/screenshot.py tools/asm_drawings.py mech/*.py
 
       - name: Flasher zips
         # One per board: IGN-MC-flasher-<version>.zip (Core2) and IGN-MC-flasher-cores3-<version>.zip,
