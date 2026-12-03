@@ -1,0 +1,41 @@
+FW: 0.900 Running 2026-12-01-1056 on Core2 (slot app1)
+PW: 0.901 Start: reset power-on (ROM 1)
+LS: 1.000 /*
+LR: 1.010 /*
+LS: 1.100 /I0
+LR: 1.110 /I0
+LS: 1.200 /c
+LR: 1.270 cFC
+LS: 1.400 /n
+LR: 1.470 n14
+LS: 1.600 /m
+LR: 1.670 m0B
+LS: 1.800 /l
+LR: 1.870 l03
+LS: 2.000 /p
+LR: 2.070 pBD00
+RS: 2.100 /c
+RR: 2.170 cFF
+RR: 2.300 EMAG System - 4cyl / FW:41.A / Series:114
+LS: 3.000 /N21
+LS: 3.200 /W
+LR: 3.260 /W
+TD: 4.000 L0 R0 TDA -- NoSignal
+LR: 5.000 =05281000008603151C
+RR: 5.100 <FE>=052A10000086F5161E
+TD: 5.200 L1320 R1322 TD -- Settling G0/2
+LR: 6.000 =052B1000008603
+LR: 6.200 161D
+RR: 6.100 =052C10000086F516/I0
+TD: 6.200 L1321 R1323 TD -0.4 Ok G0/2
+LR: 7.000 =052C1000008603
+RR: 7.000 =052C10000186F5161E
+TD: 7.200 L1330 R1270 TD +11.0 Alarm G1/2 off R
+VB: 7.300 rpm 1325 rms 0.267 1x 0.010 2x 0.032 g
+VB: 7.400 rpm 0 rms 0.004 1x -- 2x -- g lost 3
+PW: 10.000 5V 4.96 (4.96..4.98) 0.15 A USB 0.01 V chip 18.0 C bus 13.2 V
+PW: 20.000 5V 4.92 (4.91..4.93) chip 25.5 C bus 13.8 V (13.6..13.9)
+LR: 20.500 ZZZ
+CF: 21.000 Left settings as stored by IGN-MC write 3 (same)
+this is not a log line
+TD: 30.000 L0 R0 TD -- Low G1/2

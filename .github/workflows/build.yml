@@ -5,7 +5,8 @@
 # install over USB), and the firmware then reports that version (IGN_MC_FW_VERSION,
 # tools/m5fw.py).
 # The user manual (docs/manual.md) and the assembly guide (docs/assembly.md) are built
-# as PDFs and attached to the release too.
+# as PDFs and attached to the release too, and so is the log analyzer
+# (IGN-MC-log-analyzer-<version>.zip, from log-analyzer/build.py).
 name: Build
 
 # Changes only to docs, licenses or hardware files don't start a build. Tags
@@ -91,7 +92,10 @@ jobs:
           ./vibration_test
 
       - name: Python scripts compile
-        run: python -m py_compile flasher/flash_m5.py tools/pmag_sim.py tools/td_bench.py tools/screenshot.py tools/asm_drawings.py mech/*.py
+        run: python -m py_compile flasher/flash_m5.py tools/pmag_sim.py tools/td_bench.py tools/screenshot.py tools/asm_drawings.py mech/*.py log-analyzer/*.py
+
+      - name: Log analyzer tests
+        run: python -m unittest discover -s log-analyzer/test -v
 
       - name: Flasher zips
         # One per board: IGN-MC-flasher-<version>.zip (Core2) and IGN-MC-flasher-cores3-<version>.zip,
@@ -115,6 +119,15 @@ jobs:
           done
           ls -l dist
           test "$(ls dist/*.m5fw | wc -l)" -eq 2 && test "$(ls dist/*.zip | wc -l)" -eq 2
+
+      - name: Log analyzer zip
+        # IGN-MC-log-analyzer-<version>.zip: the one-file script (chart page inside), Mac and
+        # Windows launchers, README.txt. build.py reruns the tests on the built script.
+        run: |
+          python log-analyzer/build.py
+          cp log-analyzer/dist/IGN-MC-log-analyzer-*.zip dist/
+          ls -l dist
+          test "$(ls dist/IGN-MC-log-analyzer-*.zip | wc -l)" -eq 1
 
       - uses: actions/upload-artifact@v7
         with:

@@ -765,6 +765,34 @@ FW: 0.792 Firmware 2026-11-21-0900: first start, confirmed after 30 s
 FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
 ```
 
+## 7.1 Log analyzer
+
+Each release has `IGN-MC-log-analyzer-<version>.zip`, a script that turns log
+files into charts and spreadsheets on a computer. It needs Python 3.8 or newer
+(the same as the flasher), nothing else, and works offline.
+
+1. Unzip it and put your `LOGnnnn.TXT` files, or the zip from **Download all**,
+   in the same folder.
+2. Double-click **Analyze logs (Mac).command** or **Analyze logs (Windows).bat**
+   (on a Mac, the first time: right-click, Open, Open), or run
+   `python3 log_analyzer.py` in that folder.
+
+For each log it writes:
+
+- `LOGnnnn.html`: charts in the browser. Ready-made views (mag check, timing,
+  ignition supply, coils, tach check, aircraft power, vibration) or any values
+  ticked by hand; drag across a chart to zoom in, hover for the values, save a
+  picture. Mag checks are shaded, TD alarms marked.
+- `LOGnnnn.csv`: every value with its time stamp (seconds since power-on), the
+  ignitions' data decoded (advance in degrees, volts, coil bars as on the screen,
+  switched off), tach rpm, TD, power and vibration, for any spreadsheet.
+- `LOGnnnn_settings.csv`: the settings read from both ignitions.
+- A short summary: each mag check with its rpm drop and TD swing, TD alarms,
+  whether the tach rpm matches the ignitions' own rpm, ignition and bus volts.
+
+`python3 log_analyzer.py --help` lists the options (a time window, one file),
+`--list` what each CSV column means. The zip's `README.txt` has the details.
+
 # 8. Messages and what to do
 
 <div class="longtable">

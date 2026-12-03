@@ -156,6 +156,7 @@ tools/                build script, P-Mag simulator, TD bench test,
                       screenshots over USB, manual PDF build, assembly drawings
 docs/                 user manual and assembly guide (Markdown, drawings, screenshots)
 flasher/              USB flasher
+log-analyzer/         log files -> charts (HTML), CSV and a summary on a computer
 adapter-board/        adapter board release files
 mech/                 enclosure (STEP files and the scripts that generate them)
 ```
@@ -177,12 +178,18 @@ mech/                 enclosure (STEP files and the scripts that generate them)
   generator as left and right tach and checks the device's readings: accuracy,
   alarm, missed pulses, jitter, dropouts, sweeps, rough idle, soak and a mag
   check. Manual: [`tools/td_bench.md`](tools/td_bench.md).
+- **Log analyzer** (`log-analyzer/`): turns SD card or web log files into an
+  interactive chart page, a CSV of all decoded values and a summary (mag checks,
+  TD alarms, tach check, volts). Python standard library only; each release has
+  it as `IGN-MC-log-analyzer-<version>.zip` with Mac and Windows launchers.
+  Manual: section 7.1 of the user manual and
+  [`log-analyzer/README.txt`](log-analyzer/README.txt).
 - **Screenshots** (`tools/screenshot.py`): saves the unit's screen as a PNG
   over USB; the pictures in the user manual are made with it. Manual, with how
   each picture is set up: [`tools/screenshot.md`](tools/screenshot.md).
 - **GitHub Actions** builds the firmware and runs the host tests on every
   push. Pushing a tag `fw-YYYY-MM-DD-HHMM` publishes a release with that
-  firmware.
+  firmware, the flasher and log analyzer zips and the manual PDFs.
 
 ## License
 

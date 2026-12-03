@@ -1,0 +1,422 @@
+<!doctype html>
+<!-- IGN-MC log analyzer chart page. SPDX-FileCopyrightText: 2026 Sven Gruenitz. SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__ · IGN-MC log</title>
+<style>
+:root {
+  --bg: #ffffff; --panel: #ffffff; --ink: #1c1d20; --ink2: #55585f; --ink3: #8a8e96;
+  --grid: #ebecef; --axis: #c9ccd2; --side: #f5f6f8; --line: #dfe1e5; --hover: rgba(0,0,0,.05);
+  --left: #2563c9; --right: #d9661c; --neutral: #3f4147; --purple: #7c4dcc; --teal: #0f8f8a;
+  --offL: rgba(37,99,201,.16); --offR: rgba(217,102,28,.18); --alarm: #c81e1e; --accent: #2563c9;
+  --tip: #ffffff; --tipb: #c9ccd2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15161a; --panel: #15161a; --ink: #e8e9ec; --ink2: #a9adb5; --ink3: #7c8089;
+    --grid: #25272d; --axis: #3a3d45; --side: #1c1d22; --line: #2c2f36; --hover: rgba(255,255,255,.06);
+    --left: #5b93ef; --right: #f08a45; --neutral: #d0d2d7; --purple: #a98be8; --teal: #3cc2bc;
+    --offL: rgba(91,147,239,.20); --offR: rgba(240,138,69,.20); --alarm: #ff5a5a; --accent: #5b93ef;
+    --tip: #22242a; --tipb: #3a3d45;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+header { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap;
+  gap: 6px 16px; align-items: baseline; }
+header h1 { font-size: 18px; margin: 0; font-weight: 650; }
+header .meta { color: var(--ink2); font-size: 13px; }
+.wrap { display: flex; min-height: calc(100vh - 52px); }
+aside { width: 250px; flex: none; background: var(--side); border-right: 1px solid var(--line);
+  padding: 12px 12px 24px; overflow-y: auto; max-height: calc(100vh - 52px); position: sticky; top: 0; }
+main { flex: 1; min-width: 0; padding: 8px 16px 32px; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); margin: 14px 0 6px; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: inherit; font-size: 13px; color: var(--ink); background: var(--panel); border: 1px solid var(--axis);
+  border-radius: 6px; padding: 4px 9px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+label.ser { display: flex; align-items: center; gap: 7px; padding: 2px 0; cursor: pointer; font-size: 13px; }
+label.ser input { margin: 0; }
+.sw { width: 18px; height: 0; border-top: 2.5px solid; flex: none; }
+.sw.dash { border-top-style: dashed; }
+.sw.dot { border-top-style: dotted; }
+.unit { color: var(--ink3); font-size: 12px; margin-left: auto; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 8px; }
+.toolbar .hint { color: var(--ink3); font-size: 12px; }
+.range { color: var(--ink2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.panel { position: relative; margin-bottom: 6px; }
+.ptitle { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: 12px; color: var(--ink2);
+  margin: 6px 0 2px 52px; }
+.ptitle b { color: var(--ink); font-weight: 600; font-size: 13px; }
+.leg { display: inline-flex; align-items: center; gap: 5px; }
+canvas { display: block; width: 100%; touch-action: pan-y; }
+#tip { position: fixed; pointer-events: none; background: var(--tip); border: 1px solid var(--tipb);
+  border-radius: 8px; padding: 7px 9px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.15);
+  display: none; z-index: 10; min-width: 160px; font-variant-numeric: tabular-nums; }
+#tip .t { font-weight: 600; margin-bottom: 3px; }
+#tip .r { display: flex; gap: 8px; align-items: center; }
+#tip .r span:last-child { margin-left: auto; padding-left: 10px; }
+#tip .ev { color: var(--ink2); margin-top: 4px; max-width: 320px; white-space: normal; }
+details { margin: 10px 0 4px; }
+summary { cursor: pointer; color: var(--ink2); font-weight: 600; }
+pre.sum { white-space: pre-wrap; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--side); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 6px 0; }
+table.ev { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+table.ev td { padding: 3px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.ev td:first-child { color: var(--accent); cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.empty { color: var(--ink3); padding: 30px 0; text-align: center; }
+.foot { color: var(--ink3); font-size: 12px; margin-top: 16px; }
+@media (max-width: 760px) {
+  .wrap { display: block; }
+  aside { width: auto; max-height: none; position: static; border-right: 0; border-bottom: 1px solid var(--line); }
+  #serlist { columns: 2; column-gap: 14px; }
+  main { padding: 8px 12px 28px; }
+  .ptitle { margin-left: 40px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <span class="meta" id="meta"></span>
+</header>
+<div class="wrap">
+<aside>
+  <h2>Views</h2>
+  <div class="presets" id="presets"></div>
+  <h2>Values</h2>
+  <div id="serlist"></div>
+  <h2>Marks</h2>
+  <label class="ser"><input type="checkbox" id="showOff" checked><span class="sw" style="border-top:8px solid var(--offL)"></span>Ignition off (mag check)</label>
+  <label class="ser"><input type="checkbox" id="showAlarm" checked><span class="sw" style="border-color:var(--alarm)"></span>TD alarm</label>
+  <label class="ser"><input type="checkbox" id="showEv" checked><span class="sw dot" style="border-color:var(--ink3)"></span>Events</label>
+</aside>
+<main>
+  <div class="toolbar">
+    <button id="zoomOut">Zoom out</button>
+    <button id="reset">Whole log</button>
+    <button id="png">Save picture</button>
+    <span class="range" id="range"></span>
+    <span class="hint">Drag across a chart to zoom in. Double-click to see the whole log.</span>
+  </div>
+  <div id="panels"></div>
+  <details open><summary>Summary</summary><pre class="sum" id="summary"></pre></details>
+  <details><summary id="evhead">Events</summary><table class="ev" id="evtable"></table></details>
+  <div class="foot" id="foot"></div>
+</main>
+</div>
+<div id="tip"></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const S = D.series;
+for (const k in S) S[k].t = D.times[S[k].ti];
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// Series look: color token, dash, label. Panels: one unit each, never two scales on one chart.
+const LOOK = {
+  L_rpm_tach: ["--left", "", "Left tach"], R_rpm_tach: ["--right", "", "Right tach"],
+  L_rpm_stream: ["--left", "dash", "Left ignition data"], R_rpm_stream: ["--right", "dash", "Right ignition data"],
+  vib_rpm: ["--neutral", "dot", "Vibration window"],
+  td_deg: ["--neutral", "", "TD (+ = left first)"],
+  L_adv_deg: ["--left", "", "Left"], R_adv_deg: ["--right", "", "Right"],
+  L_volts_V: ["--left", "", "Left ignition"], R_volts_V: ["--right", "", "Right ignition"],
+  bus_V: ["--neutral", "", "Aircraft bus"], bus_V_min: ["--neutral", "dot", "Bus lowest (10 s)"],
+  bus_V_max: ["--neutral", "dot", "Bus highest (10 s)"],
+  supply_5V: ["--teal", "", "Unit 5 V"], supply_5V_min: ["--teal", "dot", "5 V lowest (10 s)"],
+  supply_5V_max: ["--teal", "dot", "5 V highest (10 s)"], usb_V: ["--purple", "dash", "USB-C"],
+  supply_A: ["--teal", "", "5 V current"],
+  L_coil12: ["--left", "", "Left 1/2"], L_coil34: ["--left", "dash", "Left 3/4"],
+  R_coil12: ["--right", "", "Right 1/2"], R_coil34: ["--right", "dash", "Right 3/4"],
+  L_temp_C: ["--left", "", "Left ignition"], R_temp_C: ["--right", "", "Right ignition"],
+  chip_C: ["--neutral", "dash", "Unit power chip"],
+  L_byte3: ["--left", "", "Left"], R_byte3: ["--right", "", "Right"],
+  vib_rms_g: ["--neutral", "", "Total RMS"], vib_1x_g: ["--purple", "", "1x crank"], vib_2x_g: ["--teal", "", "2x crank"],
+  glitches_L: ["--left", "", "Left"], glitches_R: ["--right", "", "Right"], vib_lost: ["--neutral", "", "Vibration lost"],
+  L_off: ["--left", "", "Left off"], R_off: ["--right", "", "Right off"],
+};
+const PANELS = [
+  ["rpm", "Rpm", "rpm", ["L_rpm_tach", "R_rpm_tach", "L_rpm_stream", "R_rpm_stream", "vib_rpm"]],
+  ["td", "Timing divergence", "deg", ["td_deg"]],
+  ["adv", "Target advance", "deg", ["L_adv_deg", "R_adv_deg"]],
+  ["volt", "Ignition supply and bus", "V", ["L_volts_V", "R_volts_V", "bus_V", "bus_V_min", "bus_V_max"]],
+  ["coil", "Coil bars", "0-100", ["L_coil12", "L_coil34", "R_coil12", "R_coil34"]],
+  ["temp", "Temperatures", "°C", ["L_temp_C", "R_temp_C", "chip_C"]],
+  ["b3", "Stream byte 3 (meaning unknown)", "raw", ["L_byte3", "R_byte3"]],
+  ["unit", "Unit 5 V input", "V", ["supply_5V", "supply_5V_min", "supply_5V_max", "usb_V"]],
+  ["amp", "Unit current", "A", ["supply_A"]],
+  ["vib", "Vibration", "g", ["vib_rms_g", "vib_1x_g", "vib_2x_g"]],
+  ["glitch", "Tach glitches since power-on", "count", ["glitches_L", "glitches_R", "vib_lost"]],
+  ["off", "Ignition switched off", "0/1", ["L_off", "R_off"]],
+];
+const GAP = { vib_rpm: 15, vib_rms_g: 15, vib_1x_g: 15, vib_2x_g: 15, vib_lost: 15 };
+for (const k of Object.keys(S)) if (/^(supply|usb|chip|bus)/.test(k)) GAP[k] = 15;
+const PRESETS = [
+  ["Mag check", ["L_rpm_tach", "R_rpm_tach", "td_deg", "L_adv_deg", "R_adv_deg"]],
+  ["Timing", ["td_deg", "L_rpm_tach", "R_rpm_tach"]],
+  ["Ignition supply", ["L_volts_V", "R_volts_V", "bus_V", "L_rpm_tach", "R_rpm_tach"]],
+  ["Coils", ["L_coil12", "L_coil34", "R_coil12", "R_coil34", "L_rpm_tach", "R_rpm_tach"]],
+  ["Tach check", ["L_rpm_tach", "L_rpm_stream", "R_rpm_tach", "R_rpm_stream", "glitches_L", "glitches_R"]],
+  ["Aircraft power", ["bus_V", "bus_V_min", "bus_V_max", "supply_5V", "supply_5V_min", "chip_C"]],
+  ["Vibration", ["vib_rms_g", "vib_1x_g", "vib_2x_g", "vib_rpm"]],
+];
+
+// ---- state
+const have = k => S[k] && S[k].t.length;
+let sel = new Set();
+const KEY = "ignmc-log-sel";
+try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); if (Array.isArray(v)) v.filter(have).forEach(k => sel.add(k)); } catch (e) {}
+if (!sel.size) PRESETS[0][1].filter(have).forEach(k => sel.add(k));
+if (!sel.size) Object.keys(S).slice(0, 3).forEach(k => sel.add(k));
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...sel])); } catch (e) {} };
+
+let tMin = Infinity, tMax = -Infinity;
+for (const k in S) { const t = S[k].t; if (t.length) { tMin = Math.min(tMin, t[0]); tMax = Math.max(tMax, t[t.length - 1]); } }
+for (const e of D.events) { tMin = Math.min(tMin, e[0]); tMax = Math.max(tMax, e[0]); }
+if (!isFinite(tMin)) { tMin = 0; tMax = 1; }
+if (tMax - tMin < 1) tMax = tMin + 1;
+let x0 = tMin, x1 = tMax;
+
+// ---- header, summary, events
+document.getElementById("title").textContent = D.name;
+document.getElementById("meta").textContent = [D.firmware && "Firmware " + D.firmware, D.board,
+  `${Math.round(tMax - tMin)} s of data`, "times are seconds after power-on"].filter(Boolean).join(" · ");
+document.getElementById("summary").textContent = D.summary.join("\n");
+document.getElementById("foot").textContent = `IGN-MC log analyzer ${D.tool}. Everything on this page is in this one file; nothing is sent anywhere.`;
+const evt = document.getElementById("evtable");
+document.getElementById("evhead").textContent = `Events (${D.events.length})`;
+for (const [t, txt] of D.events) {
+  const tr = evt.insertRow(); const a = tr.insertCell(); a.textContent = t.toFixed(1) + " s";
+  a.title = "Zoom to this time"; a.onclick = () => { setRange(t - 30, t + 30); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  tr.insertCell().textContent = txt;
+}
+
+// ---- side list
+function swatch(k) {
+  const [c, d] = LOOK[k] || ["--neutral", ""];
+  const s = document.createElement("span"); s.className = "sw " + d; s.style.borderColor = `var(${c})`; return s;
+}
+function buildList() {
+  const box = document.getElementById("serlist"); box.innerHTML = "";
+  for (const [id, title, unit, keys] of PANELS) {
+    const ks = keys.filter(have); if (!ks.length) continue;
+    const h = document.createElement("div"); h.style.cssText = "font-size:12px;color:var(--ink2);margin:8px 0 2px;font-weight:600";
+    h.textContent = title; box.appendChild(h);
+    for (const k of ks) {
+      const l = document.createElement("label"); l.className = "ser"; l.title = (S[k].desc || "") + "  [" + k + "]";
+      const c = document.createElement("input"); c.type = "checkbox"; c.checked = sel.has(k);
+      c.onchange = () => { c.checked ? sel.add(k) : sel.delete(k); save(); markPresets(); layout(); };
+      l.append(c, swatch(k), document.createTextNode((LOOK[k] || [0, 0, k])[2]));
+      const u = document.createElement("span"); u.className = "unit"; u.textContent = unit; l.appendChild(u);
+      box.appendChild(l);
+    }
+  }
+}
+const pbox = document.getElementById("presets");
+const pbtn = [];
+for (const [name, keys] of PRESETS) {
+  const ks = keys.filter(have); if (!ks.length) continue;
+  const b = document.createElement("button"); b.textContent = name;
+  b.onclick = () => { sel = new Set(ks); save(); buildList(); markPresets(); layout(); };
+  pbox.appendChild(b); pbtn.push([b, ks]);
+}
+function markPresets() { for (const [b, ks] of pbtn) b.classList.toggle("on", ks.length === sel.size && ks.every(k => sel.has(k))); }
+
+// ---- panels
+const panelsEl = document.getElementById("panels");
+let views = [];
+const PAD = { l: 52, r: 10, t: 6, b: 20 };
+function layout() {
+  panelsEl.innerHTML = ""; views = [];
+  for (const [id, title, unit, keys] of PANELS) {
+    const ks = keys.filter(k => sel.has(k) && have(k)); if (!ks.length) continue;
+    const div = document.createElement("div"); div.className = "panel";
+    const pt = document.createElement("div"); pt.className = "ptitle";
+    const b = document.createElement("b"); b.textContent = `${title} (${unit})`; pt.appendChild(b);
+    if (ks.length > 1 || id !== "td") for (const k of ks) {
+      const s = document.createElement("span"); s.className = "leg"; s.append(swatch(k), document.createTextNode(LOOK[k][2])); pt.appendChild(s);
+    }
+    const cv = document.createElement("canvas");
+    const h = id === "off" ? 70 : (window.innerWidth < 760 ? 150 : 175);
+    cv.style.height = h + "px"; div.append(pt, cv); panelsEl.appendChild(div);
+    views.push({ id, unit, keys: ks, cv, h }); attach(cv);
+  }
+  if (!views.length) panelsEl.innerHTML = '<div class="empty">Pick values on the left, or a view.</div>';
+  draw();
+}
+
+function niceTicks(lo, hi, n) {
+  const span = hi - lo || 1, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => span / s <= n) || mag * 10;
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(+v.toFixed(10));
+  return { ticks: out, step };
+}
+function lohi(k) {   // visible range of a series
+  const { t, v } = S[k]; let lo = Infinity, hi = -Infinity;
+  let i = lowerBound(t, x0); if (i > 0) i--;
+  for (; i < t.length && t[i] <= x1 + (GAP[k] || 3); i++) { const y = v[i]; if (y < lo) lo = y; if (y > hi) hi = y; }
+  return [lo, hi];
+}
+function lowerBound(a, x) { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < x) lo = m + 1; else hi = m; } return lo; }
+
+function draw() {
+  const dpr = window.devicePixelRatio || 1;
+  const grid = css("--grid"), axis = css("--axis"), ink2 = css("--ink2"), ink3 = css("--ink3");
+  document.getElementById("range").textContent = `${x0.toFixed(1)} – ${x1.toFixed(1)} s`;
+  for (const v of views) {
+    const cv = v.cv, W = cv.clientWidth, H = v.h;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const pw = W - PAD.l - PAD.r, ph = H - PAD.t - PAD.b;
+    let lo = Infinity, hi = -Infinity;
+    for (const k of v.keys) { const [a, b] = lohi(k); lo = Math.min(lo, a); hi = Math.max(hi, b); }
+    if (v.id === "td") { const m = Math.max(8, Math.abs(lo), Math.abs(hi)); lo = -m; hi = m; }
+    else if (v.id === "off") { lo = 0; hi = 1; }
+    else if (v.id === "coil") { lo = 0; hi = Math.max(100, hi); }
+    else if (!isFinite(lo)) { lo = 0; hi = 1; }
+    else { const pad = (hi - lo) * 0.08 || Math.max(1, Math.abs(hi) * 0.05); lo -= pad; hi += pad;
+      if (["rpm", "glitch", "vib", "amp", "b3"].includes(v.id) && lo < 0) lo = 0; }
+    v.lo = lo; v.hi = hi; v.pw = pw; v.ph = ph;
+    const X = t => PAD.l + (t - x0) / (x1 - x0) * pw, Y = y => PAD.t + (1 - (y - lo) / (hi - lo)) * ph;
+    v.X = X; v.Y = Y;
+    // marks
+    if (document.getElementById("showOff").checked) for (const [side, tok] of [["L", "--offL"], ["R", "--offR"]]) {
+      g.fillStyle = css(tok);
+      for (const [a, b] of (D.off[side] || [])) if (b >= x0 && a <= x1) {
+        const xa = Math.max(PAD.l, X(a)), xb = Math.min(PAD.l + pw, X(b)); g.fillRect(xa, PAD.t, Math.max(1, xb - xa), ph);
+      }
+    }
+    // grid + y axis
+    g.font = "11px -apple-system, Segoe UI, Helvetica, Arial, sans-serif"; g.textBaseline = "middle"; g.textAlign = "right";
+    const yt = niceTicks(lo, hi, v.id === "off" ? 1 : 4);
+    for (const y of yt.ticks) {
+      const py = Math.round(Y(y)) + 0.5; g.strokeStyle = grid; g.lineWidth = 1; g.beginPath(); g.moveTo(PAD.l, py); g.lineTo(PAD.l + pw, py); g.stroke();
+      g.fillStyle = ink3; g.fillText(fmtNum(y, yt.step), PAD.l - 6, py);
+    }
+    if (v.id === "td") {   // alarm limits +-6
+      g.strokeStyle = css("--alarm"); g.globalAlpha = .45; g.setLineDash([4, 4]);
+      for (const y of [6, -6]) { const py = Math.round(Y(y)) + .5; g.beginPath(); g.moveTo(PAD.l, py); g.lineTo(PAD.l + pw, py); g.stroke(); }
+      g.setLineDash([]); g.globalAlpha = 1;
+      g.strokeStyle = axis; const p0 = Math.round(Y(0)) + .5; g.beginPath(); g.moveTo(PAD.l, p0); g.lineTo(PAD.l + pw, p0); g.stroke();
+    }
+    // x axis
+    const xt = niceTicks(x0, x1, Math.max(3, Math.floor(pw / 90)));
+    g.textAlign = "center"; g.textBaseline = "top"; g.fillStyle = ink3;
+    for (const t of xt.ticks) { const px = Math.round(X(t)) + .5; g.strokeStyle = grid; g.beginPath(); g.moveTo(px, PAD.t); g.lineTo(px, PAD.t + ph); g.stroke(); g.fillText(fmtNum(t, xt.step), px, PAD.t + ph + 4); }
+    g.strokeStyle = axis; g.beginPath(); g.moveTo(PAD.l, PAD.t + ph + .5); g.lineTo(PAD.l + pw, PAD.t + ph + .5); g.stroke();
+    // events + alarms
+    if (document.getElementById("showEv").checked) { g.strokeStyle = ink3; g.setLineDash([1, 3]);
+      for (const [t] of D.events) if (t >= x0 && t <= x1) { const px = Math.round(X(t)) + .5; g.beginPath(); g.moveTo(px, PAD.t); g.lineTo(px, PAD.t + ph); g.stroke(); }
+      g.setLineDash([]); }
+    if (document.getElementById("showAlarm").checked) { g.strokeStyle = css("--alarm"); g.lineWidth = 1.5;
+      for (const t of D.alarms) if (t >= x0 && t <= x1) { const px = X(t); g.beginPath(); g.moveTo(px, PAD.t); g.lineTo(px, PAD.t + ph); g.stroke(); } }
+    // series
+    g.save(); g.beginPath(); g.rect(PAD.l, PAD.t - 2, pw, ph + 4); g.clip();
+    for (const k of v.keys) {
+      const [c, d] = LOOK[k]; g.strokeStyle = css(c); g.lineWidth = 2; g.lineJoin = "round";
+      g.setLineDash(d === "dash" ? [6, 4] : d === "dot" ? [1.5, 3] : []);
+      const { t, v: y } = S[k], gap = GAP[k] || 3;
+      let i = lowerBound(t, x0); if (i > 0) i--;
+      g.beginPath(); let pen = false, lastT = -Infinity, lastPx = -1, cnt = 0;
+      const solo = [];
+      for (; i < t.length; i++) {
+        const tt = t[i]; if (tt > x1 + gap) break;
+        const px = X(tt), py = Y(y[i]);
+        if (!pen || tt - lastT > gap) { if (pen && cnt === 1) solo.push([lastPx, Y(y[i - 1])]); g.moveTo(px, py); pen = true; cnt = 1; }
+        else { g.lineTo(px, py); cnt++; }
+        lastT = tt; lastPx = px;
+      }
+      if (pen && cnt === 1 && i > 0) solo.push([lastPx, Y(y[i - 1])]);
+      g.stroke(); g.setLineDash([]); g.fillStyle = css(c);
+      for (const [px, py] of solo) { g.beginPath(); g.arc(px, py, 2.5, 0, 7); g.fill(); }
+    }
+    g.restore();
+    // hover line
+    if (hoverT != null && hoverT >= x0 && hoverT <= x1) { const px = Math.round(X(hoverT)) + .5; g.strokeStyle = ink2; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(px, PAD.t); g.lineTo(px, PAD.t + ph); g.stroke(); }
+    if (dragA != null && dragB != null) { g.fillStyle = css("--hover"); const a = Math.min(dragA, dragB), b = Math.max(dragA, dragB);
+      g.fillRect(X(a), PAD.t, X(b) - X(a), ph); g.strokeStyle = css("--accent"); g.strokeRect(X(a) + .5, PAD.t + .5, X(b) - X(a), ph); }
+  }
+}
+function fmtNum(v, step) { const dec = step >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(step))); return v.toFixed(dec); }
+
+// ---- interaction
+let hoverT = null, dragA = null, dragB = null, dragView = null;
+const tip = document.getElementById("tip");
+function tAt(v, ev) { const r = v.cv.getBoundingClientRect(); const x = ev.clientX - r.left; return x0 + (x - PAD.l) / v.pw * (x1 - x0); }
+function nearest(k, t) {
+  const a = S[k].t; let i = lowerBound(a, t); let best = -1;
+  for (const j of [i - 1, i]) if (j >= 0 && j < a.length && (best < 0 || Math.abs(a[j] - t) < Math.abs(a[best] - t))) best = j;
+  return best >= 0 && Math.abs(a[best] - t) <= (GAP[k] || 3) ? best : -1;
+}
+function attach(cv) {
+  const v = () => views.find(w => w.cv === cv);
+  cv.addEventListener("pointermove", ev => {
+    const w = v(); if (!w) return; const t = tAt(w, ev);
+    if (dragView === w) { dragB = Math.max(tMin, Math.min(tMax, t)); hideTip(); draw(); return; }
+    if (t < x0 || t > x1) { hideTip(); return; }
+    hoverT = t; draw(); showTip(ev, t);
+  });
+  cv.addEventListener("pointerleave", () => { hoverT = null; hideTip(); draw(); });
+  cv.addEventListener("pointerdown", ev => { const w = v(); if (!w || ev.button) return; dragView = w; dragA = tAt(w, ev); dragB = null; cv.setPointerCapture(ev.pointerId); });
+  cv.addEventListener("pointerup", ev => {
+    if (dragView && dragA != null && dragB != null) { const w = dragView; const a = Math.min(dragA, dragB), b = Math.max(dragA, dragB);
+      if (Math.abs(w.X(b) - w.X(a)) > 6) setRange(a, b); }
+    dragView = null; dragA = dragB = null; draw();
+  });
+  cv.addEventListener("dblclick", () => setRange(tMin, tMax));
+}
+function hideTip() { tip.style.display = "none"; }
+function showTip(ev, t) {
+  let html = `<div class="t">${t.toFixed(1)} s</div>`;
+  for (const w of views) for (const k of w.keys) {
+    const i = nearest(k, t); if (i < 0) continue;
+    const val = S[k].v[i]; const [c, d, name] = LOOK[k];
+    const st = d === "dash" ? "dashed" : d === "dot" ? "dotted" : "solid";
+    html += `<div class="r"><span class="sw" style="border-top:2.5px ${st} var(${c})"></span><span>${name}</span><span>${w.id === "off" ? (val ? "off" : "on") : (+(+val).toFixed(3)) + " " + w.unit}</span></div>`;
+  }
+  const near = D.events.filter(e => Math.abs(e[0] - t) <= (x1 - x0) / 150 + 0.3).slice(0, 3);
+  for (const e of near) html += `<div class="ev">${e[0].toFixed(1)} s: ${esc(e[1])}</div>`;
+  const offs = ["L", "R"].filter(s => (D.off[s] || []).some(([a, b]) => t >= a && t <= b));
+  if (offs.length) html += `<div class="ev">${offs.map(s => s === "L" ? "Left" : "Right").join(" and ")} ignition off</div>`;
+  tip.innerHTML = html; tip.style.display = "block";
+  const r = tip.getBoundingClientRect(); let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 14; if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 14;
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function setRange(a, b) { if (b - a < 2) { const m = (a + b) / 2; a = m - 1; b = m + 1; } x0 = Math.max(tMin, a); x1 = Math.min(tMax, b); if (x1 <= x0) { x0 = tMin; x1 = tMax; } draw(); }
+document.getElementById("reset").onclick = () => setRange(tMin, tMax);
+document.getElementById("zoomOut").onclick = () => { const w = x1 - x0; setRange(x0 - w / 2, x1 + w / 2); };
+for (const id of ["showOff", "showAlarm", "showEv"]) document.getElementById(id).onchange = draw;
+document.getElementById("png").onclick = () => {
+  if (!views.length) return;
+  const dpr = window.devicePixelRatio || 1, W = views[0].cv.width, gap = Math.round(26 * dpr);
+  const H = views.reduce((s, v) => s + v.cv.height + gap, gap);
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+  g.fillStyle = css("--bg"); g.fillRect(0, 0, W, H); let y = 0;
+  g.font = `${Math.round(12 * dpr)}px -apple-system, Segoe UI, Helvetica, Arial, sans-serif`; g.textBaseline = "middle";
+  g.fillStyle = css("--ink"); g.fillText(`${D.name}  ${x0.toFixed(1)} – ${x1.toFixed(1)} s`, PAD.l * dpr, gap / 2); y = gap;
+  for (const v of views) {
+    let x = PAD.l * dpr; const title = PANELS.find(p => p[0] === v.id);
+    g.fillStyle = css("--ink"); g.fillText(`${title[1]} (${v.unit})`, x, y + gap / 2); x += g.measureText(`${title[1]} (${v.unit})`).width + 16 * dpr;
+    for (const k of v.keys) { const [cc, d, name] = LOOK[k]; g.strokeStyle = css(cc); g.lineWidth = 2.5 * dpr;
+      g.setLineDash(d === "dash" ? [6 * dpr, 4 * dpr] : d === "dot" ? [1.5 * dpr, 3 * dpr] : []);
+      g.beginPath(); g.moveTo(x, y + gap / 2); g.lineTo(x + 18 * dpr, y + gap / 2); g.stroke(); g.setLineDash([]);
+      g.fillStyle = css("--ink2"); g.fillText(name, x + 23 * dpr, y + gap / 2); x += g.measureText(name).width + 38 * dpr; }
+    g.drawImage(v.cv, 0, y + gap); y += v.cv.height + gap;
+  }
+  const a = document.createElement("a"); a.download = `${D.name.replace(/\.[^.]+$/, "")}_${Math.round(x0)}-${Math.round(x1)}s.png`;
+  a.href = c.toDataURL("image/png"); a.click();
+};
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(layout, 80); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+buildList(); markPresets(); layout();
+</script>
+</body>
+</html>
