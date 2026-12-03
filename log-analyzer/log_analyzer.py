@@ -67,7 +67,7 @@ SIDE_COLS = [
     ("adv_deg", "deg", "target advance (steps x 1.4)"),
     ("off", "0/1", "1 = ignition reports itself switched off (P-lead grounded, mag check)"),
     ("volts_V", "V", "ignition supply: its generator, or the bus while that is higher (raw/10 + 0.5)"),
-    ("temp_C", "C", "ignition temperature byte (signed)"),
+    ("temp_C", "C", "P-Mag temperature, NOT CALIBRATED: the signed byte as reported, accuracy unknown"),
     ("coil12", "0-100", "coil bar cylinders 1/2, as on the screen (raw x 2)"),
     ("coil34", "0-100", "coil bar cylinders 3/4, as on the screen (raw x 2)"),
     ("byte3", "raw", "stream byte 3, meaning not known (looks like load / MAP)"),
@@ -105,7 +105,7 @@ SETTING_NAMES = {
     "c": ("ADV shift", "deg"), "n": ("Max ADV", "deg"), "m": ("Max RPM", "rpm"),
     "d": ("Start delay", ""), "t": ("Tach ppr", ""), "l": ("LED mode", ""),
     "u": ("P-Mag firmware", ""), "w": ("Ignition volts", "V"), "p": ("Prop angle", "deg"),
-    "z": ("Max temperature ever", "C"), "e": ("Temperature", "C"),
+    "z": ("Max temperature ever (not calibrated)", "C"), "e": ("Temperature (not calibrated)", "C"),
 }
 
 # ----------------------------------------------------------------------------------------------

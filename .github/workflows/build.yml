@@ -122,7 +122,7 @@ jobs:
 
       - name: Log analyzer zip
         # IGN-MC-log-analyzer-<version>.zip: the one-file script (chart page inside), Mac and
-        # Windows launchers, README.txt. build.py reruns the tests on the built script.
+        # Windows launchers, README.md. build.py reruns the tests on the built script.
         run: |
           python log-analyzer/build.py
           cp log-analyzer/dist/IGN-MC-log-analyzer-*.zip dist/

@@ -790,8 +790,11 @@ For each log it writes:
 - A short summary: each mag check with its rpm drop and TD swing, TD alarms,
   whether the tach rpm matches the ignitions' own rpm, ignition and bus volts.
 
+The P-Mag temperature is shown as the P-Mag reports it and is not calibrated:
+its accuracy is unknown, so use it for trends only, not as a real temperature.
+
 `python3 log_analyzer.py --help` lists the options (a time window, one file),
-`--list` what each CSV column means. The zip's `README.txt` has the details.
+`--list` what each CSV column means. The zip's `README.md` has the details.
 
 # 8. Messages and what to do
 

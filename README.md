@@ -183,7 +183,7 @@ mech/                 enclosure (STEP files and the scripts that generate them)
   TD alarms, tach check, volts). Python standard library only; each release has
   it as `IGN-MC-log-analyzer-<version>.zip` with Mac and Windows launchers.
   Manual: section 7.1 of the user manual and
-  [`log-analyzer/README.txt`](log-analyzer/README.txt).
+  [`log-analyzer/README.md`](log-analyzer/README.md).
 - **Screenshots** (`tools/screenshot.py`): saves the unit's screen as a PNG
   over USB; the pictures in the user manual are made with it. Manual, with how
   each picture is set up: [`tools/screenshot.md`](tools/screenshot.md).
