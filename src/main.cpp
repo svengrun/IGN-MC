@@ -3,7 +3,8 @@
 
 // IGN-MC (Ignition Monitor & Configurator): M5Stack Core2 / CoreS3 display for E-Mag /
 // P-Mag ignitions over RS-232, swipeable touch UI. Board = PlatformIO environment:
-// m5stack-core2 (ESP32) or m5stack-cores3 (ESP32-S3: CoreS3; the CoreS3 SE is not supported).
+// m5stack-core2 (ESP32) or m5stack-cores3 (ESP32-S3: CoreS3 and CoreS3 SE; the SE has no light / proximity sensor and no IMU,
+// so it has manual brightness only and no vibration logging).
 //
 // Libraries (lib/):
 //   Rs232       - Rs232Port: wrapper around a HardwareSerial UART
@@ -72,7 +73,6 @@
 // -1 = port not opened.
 // ---------------------------------------------------------------------------
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
-constexpr char BOARD_NAME[] = "CoreS3";
 constexpr int PORT_A_RX = 18;
 constexpr int PORT_A_TX = 17;
 constexpr int PORT_B_RX = 7;
@@ -82,7 +82,6 @@ constexpr int BUS_SENSE_PIN = 10;
 constexpr int TACH_LEFT_PIN  = 2;    // also the red Grove port (Port A) I2C: never start Ex_I2C
 constexpr int TACH_RIGHT_PIN = 1;
 #else
-constexpr char BOARD_NAME[] = "Core2";
 constexpr int PORT_A_RX = 13;
 constexpr int PORT_A_TX = 14;
 constexpr int PORT_B_RX = 19;
@@ -92,6 +91,24 @@ constexpr int BUS_SENSE_PIN = 35;
 constexpr int TACH_LEFT_PIN  = 32;
 constexpr int TACH_RIGHT_PIN = 33;
 #endif
+
+// Board name for the log: the CoreS3 SE (no camera, light / proximity sensor or IMU) runs the CoreS3
+// build; M5GFX tells it apart by the missing camera. Valid after M5.begin().
+bool isCoreS3SE() {
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+  return M5.getBoard() == m5::board_t::board_M5StackCoreS3SE;
+#else
+  return false;
+#endif
+}
+
+const char* boardName() {
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+  return isCoreS3SE() ? "CoreS3-SE" : "CoreS3";
+#else
+  return "Core2";
+#endif
+}
 
 constexpr uint32_t BAUD_A = 9600;
 constexpr uint32_t BAUD_B = 9600;
@@ -731,8 +748,8 @@ void setup() {
   pinMode(RS232_TX_EN_PIN, OUTPUT);
   digitalWrite(RS232_TX_EN_PIN, LOW);   // drivers off until the boot check is done
   serialLog.begin(portA, portB);   // opens LOGnnnn.TXT if SD logging is on
-  serialLog.console("Firmware %s (%s)", FW_VERSION, BOARD_NAME);
-  serialLog.record("FW", "Running %s on %s (slot %s)", FW_VERSION, BOARD_NAME, FwTrial::slot());
+  serialLog.console("Firmware %s (%s)", FW_VERSION, boardName());
+  serialLog.record("FW", "Running %s on %s (slot %s)", FW_VERSION, boardName(), FwTrial::slot());
   serialLog.record("PW", "%s", startInfo);
   if (fwMsg[0]) serialLog.record("FW", "%s", fwMsg);
   storedCheck.begin(configPoller, FW_VERSION,
@@ -747,8 +764,8 @@ void setup() {
   else
     serialLog.console("Power: PMIC type %d, charging off", (int)M5.Power.getType());
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
-  if (M5.getBoard() == m5::board_t::board_M5StackCoreS3SE)   // runs, but untested and unsupported
-    serialLog.console("Board: CoreS3 SE, not supported (no light / proximity sensor)");
+  if (isCoreS3SE())
+    serialLog.console("Board: CoreS3 SE (no light sensor or IMU: brightness manual only, no vibration logging)");
   else if (!brightness.hasSensor())
     serialLog.console("Light sensor: no answer, brightness manual only");
 #endif
@@ -764,7 +781,7 @@ void setup() {
       vibration.begin(accel.sampleHz(), min(VibrationCalc::MAX_SAMPLES, (int)lroundf(accel.sampleHz()))))
     serialLog.console("Vibration: BMI270, %.0f samples/s", accel.sampleHz());
   else
-    serialLog.console("Vibration: off (%s)", accel.why());
+    serialLog.console("Vibration: off (%s)", isCoreS3SE() ? "the CoreS3 SE has no IMU" : accel.why());
 #endif
   wifi.begin();
   serialLog.console("Wi-Fi: %s", wifi.mode() == WifiManager::Mode::Off ? "off"

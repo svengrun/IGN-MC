@@ -50,14 +50,27 @@ Safety rules built into the unit:
 
 ## 2.1 The unit
 
-IGN-MC is an M5Stack Core2 or CoreS3 (a small computer with a 320 × 240 touch
-screen) with an adapter board on its back. The battery is removed (the
-Core2's from inside, the CoreS3's with its base plate), so the unit runs only
-while it has aircraft or USB power. The adapter board has the DA-15
-connector, two RS-232 ports, two tach inputs and a power supply that runs the
-unit from the aircraft bus. Both boards work the same; the CoreS3 also has a
-light sensor for automatic screen brightness (4.1) and a vibration sensor
-(5. Web page), and no touch buttons below the screen.
+IGN-MC is an M5Stack unit (a small computer with a 320 × 240 touch screen) with
+an adapter board on its back. The battery is removed (if the unit has one), so
+the unit runs only while it has aircraft or USB power. The adapter board has the
+DA-15 connector, two RS-232 ports, two tach inputs and a power supply that runs
+the unit from the aircraft bus.
+
+Four M5Stack units are supported. They work the same apart from these
+differences:
+
+| | [Core2 v1.3](https://docs.m5stack.com/en/core/Core2_v1.3) | [CoreS3](https://docs.m5stack.com/en/core/CoreS3) | [CoreS3 Lite](https://docs.m5stack.com/en/core/CoreS3-Lite) | [CoreS3 SE](https://docs.m5stack.com/en/core/CoreS3-SE) |
+|---|---|---|---|---|
+| Chip | ESP32 | ESP32-S3 | ESP32-S3 | ESP32-S3 |
+| Firmware file | `ign-mc-<version>.m5fw` | `ign-mc-cores3-<version>.m5fw` | same as CoreS3 | same as CoreS3 |
+| Battery (removed in assembly) | Inside, unplugged | Comes off with the base plate | Inside, unplugged | None |
+| Touch buttons below the screen | Yes (Brightness / E-Mag / Config) | No, swipes only | No, swipes only | No, swipes only |
+| Screen brightness (4.1) | Manual | Manual or Auto, set as screen light | Manual or Auto, set as screen light | Manual only, set as screen light |
+| Hand hold (Auto paused while a hand is near) | – | Yes | Yes | – |
+| Vibration logging (5. Web page) | – | Yes | Yes | – |
+| All other IGN-MC features | Yes | Yes | Yes | Yes |
+
+The older Core2 (v1.0) and Core2 v1.1 are not supported.
 
 ## 2.2 Buttons and ports
 
@@ -143,7 +156,7 @@ easy drop-in replacement.
 | Input | 7–18 V, made for 12 V aircraft systems. **Not for 24/28 V systems.** |
 | Aircraft fuse | **1 A fuse or circuit breaker** in the +12 V supply (pin 5). |
 | Protection | Reverse polarity up to −40 V. Above about 20 V a protection diode conducts and a 1.1 A self-resetting fuse trips. |
-| Battery | None: the battery is removed for safety (Core2: from inside; CoreS3: it is in the base plate, which comes off) and the firmware does not support it. Back-up power can be provided via the USB-C port. |
+| Battery | None: the battery is removed for safety (Core2 and CoreS3 Lite: from inside; CoreS3: it is in the base plate, which comes off; CoreS3 SE: has none) and the firmware does not support it. Back-up power can be provided via the USB-C port. |
 | USB and aircraft together | Fine: the unit keeps running when either is connected or removed (tested on the CoreS3). |
 
 **Automatic power-on:** when external power (aircraft bus or USB) is applied,
@@ -223,14 +236,14 @@ Only a touch on or next to the knob moves it; a swipe that starts elsewhere on t
 bar changes the page.
 The setting is kept after power-off.
 
-On the Core2 the percent sets the backlight directly. On the CoreS3 it means the
-screen's light, see below.
+On the Core2 the percent sets the backlight directly. On the CoreS3 and CoreS3 SE it
+means the screen's light, see below.
 
 ### CoreS3: brightness as light, and Auto
 
 ![Brightness page on the CoreS3, Auto](img/screen_brightness_auto.png)
 
-**Brightness is light.** On the CoreS3 the brightness percent is the light the screen
+**Brightness is light.** On the CoreS3 and CoreS3 SE the brightness percent is the light the screen
 gives (white), in cd/m², on an even scale: 5 % is about 1.3 cd/m², 100 % about
 1000 cd/m², and each percent is about 7 % more light than the one below. So the
 setting changes the screen evenly over the whole range, in Manual and in Auto.
@@ -252,6 +265,9 @@ unit also draws all colours darker to get the levels in between. When that chang
 the page is drawn again in the new colours, which you may see as a quick change of
 shade. In Auto this happens only for a clear change in light (about 25 %), at most
 every 5 seconds.
+
+The CoreS3 SE has no light sensor, so it has Manual only (the page shows no Manual /
+Auto buttons).
 
 The Brightness page has two buttons at the top:
 
@@ -530,7 +546,7 @@ settings can only change while the Config page is open on the unit.
   lowest value of the last 10 to 20 s), the current drawn from it and the
   temperature of the unit's power chip, updated live. With USB-C connected the
   unit runs from USB, so the current reads about 0. The CoreS3 shows no current.
-- **Vibration** (CoreS3 only, shown when its vibration sensor works): the
+- **Vibration** (CoreS3 only, not the CoreS3 SE; shown when its vibration sensor works): the
   vibration of the last second in g RMS: the total, the part at crank speed
   (1x: prop and crank balance) and at twice crank speed (2x: firing), with a
   line of the total over the last 60 s. 1x and 2x need the engine above
@@ -739,7 +755,7 @@ Each log line starts with a type and the seconds since power-on:
 | `RS:` / `RR:` | Sent to / received from the right ignition |
 | `TD:` | Tach and TD, once a second while the engine turns, e.g. `TD: 123.456 L1800 R1805 TD +1.2 Ok G0/0` (+ = left leads; G = tach pulses dropped as glitches since power-on, left / right; ` off R`, ` off L` or ` off LR` at the end while an ignition reports itself switched off, and until the TD is back under 4°) |
 | `PW:` | Power, every 10 s: the unit's 5 V input as average (lowest..highest), the current (Core2 only), the USB-C voltage (Core2 only), the power chip's temperature and the aircraft bus (latest, then lowest..highest), e.g. `PW: 10.006 5V 4.94 (4.93..4.95) chip 39.3 C bus 12.4 V (12.3..12.5)`. At startup one line says why the unit started, e.g. `PW: 1.950 Start: reset power-on (ROM 1), AXP2101 on by VBUS (04), last off by none (00), batt no, VSYS off 2600 mV` |
-| `VB:` | Vibration (CoreS3 only), g RMS: every second while the engine turns, every 10 s with it stopped, e.g. `VB: 123.456 rpm 1800 rms 0.123 1x 0.045 2x 0.067 g` (`1x -- 2x --` below 300 rpm; `lost N` = seconds dropped because the unit was busy) |
+| `VB:` | Vibration (CoreS3 only, not the SE), g RMS: every second while the engine turns, every 10 s with it stopped, e.g. `VB: 123.456 rpm 1800 rms 0.123 1x 0.045 2x 0.067 g` (`1x -- 2x --` below 300 rpm; `lost N` = seconds dropped because the unit was busy) |
 | `FW:` | Firmware: the version running at each start, every update step (from the SD card or the web page, with the uploader's address), cancels, refusals, the first-start check and rollbacks |
 | `CF:` | Settings check: the values stored by each write (with its date in UTC), and after each power-up whether they are still there, e.g. `CF: 5.580 Left settings differ from IGN-MC write 2 on 2026-11-26 01:10 UTC: max ADV`, followed by the values read and written; also Accept and Forget |
 | `SYS:` | Unit messages, web log only (Wi-Fi events, startup) |
@@ -832,13 +848,13 @@ its accuracy is unknown, so use it for trends only, not as a real temperature.
 
 | | |
 |---|---|
-| Unit | M5Stack Core2 or CoreS3, with the adapter board |
+| Unit | M5Stack Core2 v1.3, CoreS3, CoreS3 Lite or CoreS3 SE (2.1), with the adapter board |
 | Display | 2.0" 320 × 240 colour touch screen |
 | Power input | 7–18 V (12 V aircraft systems) |
 | Battery | None (removed) |
-| Light sensor | CoreS3: automatic screen brightness |
-| Screen light | CoreS3: about 1.3 to 1000 cd/m² (white), measured on one unit |
-| Vibration sensor | CoreS3: total, 1x and 2x crank order, g RMS |
+| Light sensor | CoreS3 and CoreS3 Lite: automatic screen brightness |
+| Screen light | CoreS3, CoreS3 Lite and CoreS3 SE: about 1.3 to 1000 cd/m² (white), measured on one unit |
+| Vibration sensor | CoreS3 and CoreS3 Lite: total, 1x and 2x crank order, g RMS |
 | Ignition ports | 2 × RS-232, 9600 baud, not isolated |
 | Tach inputs | 2, optocoupled |
 | TD | ±10° display, alarm above 6° for 2 s, armed from 450 rpm |

@@ -1,6 +1,6 @@
 # IGN-MC flasher
 
-Flashes IGN-MC (Ignition Monitor & Configurator) firmware to M5Stack Core2 and
+Flashes IGN-MC (Ignition Monitor & Configurator) firmware to M5Stack Core2 v1.3 and
 CoreS3 units over USB and checks the version they run afterwards.
 
 ```
@@ -42,7 +42,7 @@ only USB ports of that board are used, so the RS-232 adapters are never touched 
 file for the other board can't be written:
 - Core2: CH9102 1A86:55D4 or CP2104 10C4:EA60 (`/dev/cu.usbserial-*`),
   `firmware/ign-mc-<version>.m5fw`.
-- CoreS3 (not the CoreS3 SE): the ESP32-S3's own USB serial / JTAG 303A:1001
+- CoreS3, CoreS3 Lite and CoreS3 SE: the ESP32-S3's own USB serial / JTAG 303A:1001
   (`/dev/cu.usbmodem*`), no driver needed, `firmware/ign-mc-cores3-<version>.m5fw`
   (built with `pio run -e m5stack-cores3`).
 
@@ -71,6 +71,5 @@ Not covered by the script:
   first time `python3` is run; on Windows get it from python.org and run the
   script with `py flash_m5.py ...`.
 - The USB driver. macOS 11 and newer and Linux have it built in. Windows (and
-  older macOS) need the WCH CH9102 driver (Core2 v1.1 and most v1.0) or the
-  Silicon Labs CP210x driver (early v1.0) for a Core2; the CoreS3 needs none.
+  older macOS) need the WCH CH9102 driver for a Core2; the CoreS3 needs none.
   The script says so when it finds no unit.

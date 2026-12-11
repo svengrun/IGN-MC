@@ -19,8 +19,9 @@ struct BrightnessPage::Layout1 {
 
 namespace {
 using Layout1 = BrightnessPage::Layout1;
-// Without a light sensor (Core2, or a CoreS3 whose sensor doesn't answer): slider + -/+ only.
-constexpr Layout1 PLAIN = {80, 0, 120, {0, 95, 320, 55}, {30, 165, 80, 44}, {210, 165, 80, 44},
+// Without a light sensor (Core2, CoreS3 SE, or a CoreS3 whose sensor doesn't answer): slider + -/+
+// only. infoY: the CoreS3 SE's "Screen light" line, between the value and the slider (the Core2 has none).
+constexpr Layout1 PLAIN = {80, 102, 120, {0, 95, 320, 55}, {30, 165, 80, 44}, {210, 165, 80, 44},
                            {0, 50, 320, 110}};
 // With one (CoreS3): Manual / Auto buttons on top; in Auto the slider sets the offset.
 constexpr Layout1 MODES = {98, 122, 140, {0, 126, 320, 40}, {30, 172, 80, 44}, {210, 172, 80, 44},

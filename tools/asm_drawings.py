@@ -443,22 +443,24 @@ def step5():
     d.save('asm_5_board_screws.svg')
 
 
-# ---------------------------------------------------------------- step 6: Core2 prep (schematic)
+# ---------------------------------------------------------------- step 6: open the unit (schematic)
 def step6():
-    d = D(720, 400, 'Step 6: Open the Core2 and take out the battery',
-          'Schematic: the inside of your Core2 may look different.')
+    """Core2 and CoreS3 Lite: back plate off, battery out."""
+    d = D(720, 400, 'Step 6: Open the Core2 or CoreS3 Lite, take out the battery',
+          'Schematic: the inside of your unit may look different.')
+    panels = ((130, 'plate'), (360, 'battery'), (590, 'ready'))
     S = 3.0
-    for i, cx in enumerate((130, 360, 590)):
+    for i, (cx, kind) in enumerate(panels):
         cy = 205
         d.rect(cx - 27 * S, cy - 27 * S, 54 * S, 54 * S, C['core'], '#111', 2, rx=6 * S)
-        if i == 0:
+        if kind == 'plate':
             d.rect(cx - 24 * S, cy - 24 * S, 48 * S, 48 * S, '#4a4a4a', '#222', 1.5, rx=4 * S)
             d.rect(cx - 15 * S, cy - 8 * S, 30 * S, 16 * S, '#f2f2f2', '#999', 1, rx=2)
             d.text(cx, cy + 4, 'back plate', 11, 'middle', fill='#555')
             for sx, sy in ((-1, 1), (1, -1), (-1, -1), (1, 1)):
                 d.circ(cx + sx * 21 * S, cy - sy * 21 * S, 2.2 * S, '#888', '#333', 1, 'stroke-dasharray="2 2"')
             d.text(cx, cy + 27 * S + 22, ['Remove the screws that', 'hold the back plate, lift it off.'], 12, 'middle')
-        if i == 1:
+        if kind == 'battery':
             d.rect(cx - 24 * S, cy - 24 * S, 48 * S, 48 * S, '#1e3d2a', '#0d2416', 1.5, rx=3 * S)
             d.rect(cx - 6 * S, cy - 18 * S, 26 * S, 32 * S, '#a9b9c9', '#55687b', 1.5, rx=2 * S)
             d.text(cx + 7 * S, cy - 2, 'battery', 12, 'middle', 'bold', '#2d3d4d')
@@ -468,10 +470,9 @@ def step6():
                    stroke='#111', sw=2.2)
             d.rect(cx - 21 * S, cy + 17 * S, 9 * S, 4 * S, '#f1f1f1', '#777', 1)
             d.line(cx - 16.5 * S, cy + 21.5 * S, cx - 16.5 * S, cy + 30 * S, C['red'], 2.2, 'end')
-            d.text(cx - 14 * S, cy + 31 * S + 4, '', 11)
             d.line(cx + 22 * S, cy - 4 * S, cx + 34 * S, cy - 12 * S, C['red'], 2.2, 'end')
             d.text(cx, cy + 27 * S + 22, ['Unplug the battery (pull the', 'plug, not the wires), lift it out.'], 12, 'middle')
-        if i == 2:
+        if kind == 'ready':
             d.rect(cx - 24 * S, cy - 24 * S, 48 * S, 48 * S, '#1e3d2a', '#0d2416', 1.5, rx=3 * S)
             hx = cx - HDR_X * S                                    # back view: the M-Bus socket is on the left
             d.rect(hx - 2.54 * S, cy - 19.05 * S, 5.08 * S, 38.1 * S, '#111', '#000', 1)
@@ -480,7 +481,8 @@ def step6():
                     d.rect(hx + xo * S - 1.5, cy + (-17.78 + k * 2.54) * S - 1.5, 3, 3, '#555', 'none', 0)
             d.rect(hx - 4 * S, cy - 21 * S, 8 * S, 42 * S, 'none', C['green'], 2, rx=3)
             d.text(hx + 7 * S, cy - 4, ['M-Bus socket:', 'the header from', 'step 2 goes in here'], 11, 'start', fill='#d6f5e3')
-            d.text(cx, cy + 27 * S + 22, ['Ready: back open, no battery.', 'Keep the plate and screws aside.'], 12, 'middle')
+            d.text(cx, cy + 27 * S + 22, ['Ready: back open, no battery.',
+                                          'Keep the plate and screws aside.'], 12, 'middle')
         d.num(cx - 27 * S - 4, cy - 27 * S - 6, i + 1)
     d.rect(20, 360, 680, 30, '#fbeaea', C['red'], 1, rx=4)
     d.text(360, 380, 'LiPo battery: don\'t bend, puncture or short it. Recycle it. IGN-MC runs without it.', 12,

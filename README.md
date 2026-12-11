@@ -6,7 +6,7 @@
 ![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-555)
 
 A cockpit display and setup tool for two Emagair P-Mag electronic
-ignitions, built on an M5Stack Core2 or CoreS3 (ESP32 / ESP32-S3, 320x240 touch screen) and a small
+ignitions, built on an M5Stack Core2 v1.3 or CoreS3 / CoreS3 Lite / CoreS3 SE (ESP32 / ESP32-S3, 320x240 touch screen) and a small
 adapter board that connects it to both ignitions over RS-232 & tach signals.
 
 <table>
@@ -59,7 +59,7 @@ And also:
 
 | Part | |
 |---|---|
-| M5Stack Core2 or CoreS3 | The CoreS3 has no touch buttons below the screen (swipes only), but it has a light sensor, a proximity sensor and an accelerometer, which the IGN-MC firmware uses for automatic screen brightness (held while a hand is near) and vibration logging |
+| M5Stack Core2 v1.3, CoreS3, CoreS3 Lite or CoreS3 SE | All four run IGN-MC. They differ in touch buttons, automatic brightness and vibration logging: see the [comparison table](docs/manual.md#21-the-unit) in the manual. The older Core2 (v1.0) and Core2 v1.1 are not supported. |
 | Core2 / CoreS3 adapter board | Plugs into the M-Bus of either board. Two RS-232 transceivers, two optocoupled tach inputs, a 5 V buck converter from the aircraft bus, bus-voltage sense. One DA-15 connector to the aircraft. |
 | Enclosure | 3D-printable panel adapter that holds the Core2 (or CoreS3) and the adapter board |
 
@@ -80,7 +80,7 @@ Each release also has it as a PDF.
 - the adapter board, ordered with its SMT parts fitted (J1 and J2 are
   soldered by hand);
 - the printed frame (`mech/`);
-- an M5Stack Core2 or CoreS3;
+- an M5Stack Core2 v1.3, CoreS3, CoreS3 Lite or CoreS3 SE;
 - the DA-15 connector, the pin header, inserts, screws and rods;
 - a soldering iron with a heat-set insert tip.
 

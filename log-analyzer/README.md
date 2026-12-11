@@ -105,7 +105,7 @@ The **left side** holds the controls:
   | Coils | all four coil bars, tach rpm |
   | Tach check | tach rpm and the ignitions' own rpm, both sides, tach glitches |
   | Aircraft power | bus voltage (with lowest / highest), unit 5 V input, power chip temperature |
-  | Vibration | total RMS, 1x and 2x crank, vibration rpm (CoreS3 only) |
+  | Vibration | total RMS, 1x and 2x crank, vibration rpm (CoreS3 only, not the SE) |
 
 - **Values:** tick any value to add it, and untick it to remove it. Values with the same unit share
   one chart, and each chart has only one scale. Left ignition values are blue and right ones are
@@ -191,7 +191,7 @@ Columns starting `L_` are the left ignition and `R_` the right. Each side has th
 | `bus_V` | V | aircraft bus voltage |
 | `bus_V_min`, `bus_V_max` | V | lowest and highest bus voltage in those 10 s (firmware from 2026-11-27 on) |
 
-**Vibration** (`VB` lines, CoreS3 only):
+**Vibration** (`VB` lines, CoreS3 only, not the SE):
 
 | Column | Unit | Meaning |
 |---|---|---|

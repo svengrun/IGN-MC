@@ -1,6 +1,6 @@
 ---
 title: "IGN-MC Assembly and Installation"
-subtitle: "Building the unit from the frame, the adapter board (PCBA rev A) and an M5Stack Core2 or CoreS3"
+subtitle: "Building the unit from the frame, the adapter board (PCBA rev A) and an M5Stack Core2 v1.3 or CoreS3"
 ---
 
 <!--
@@ -17,8 +17,8 @@ Drawings: docs/img/asm_*.svg, made by tools/asm_drawings.py from the rev 21 fram
 
 - Work on an anti-static mat or at least touch a grounded metal part before
   you handle the board or the Core2 / CoreS3.
-- The lithium battery comes out in step 6 (Core2: from inside; CoreS3: with
-  its base plate). Don't bend, puncture or short it.
+- The lithium battery (if the unit has one) comes out in step 6. Don't bend,
+  puncture or short it.
 - The steps are written for the Core2; a CoreS3 goes together the same way,
   except step 6. The frame was made and checked with a Core2: the CoreS3 has
   the same outline, but check that it seats and the screws reach before you
@@ -35,7 +35,7 @@ Drawings: docs/img/asm_*.svg, made by tools/asm_drawings.py from the rev 21 fram
 | J1: DA-15 female, vertical PCB mount | 1 | NorComp 172-015-213R011 |
 | 4-40 jackposts | 2 | Hold the DA-15 in the frame; the harness plug screws into them |
 | J2: 2 × 15 pin header, 2.54 mm | 1 | Sullins PRPC015DAAN-RC |
-| M5Stack Core2 or CoreS3 | 1 | Core2: the back plate and the battery are removed; CoreS3: the base plate, which holds the battery, is removed (step 6) |
+| M5Stack Core2 v1.3, CoreS3, CoreS3 Lite or CoreS3 SE | 1 | Back plate or cover and battery (if any) removed (step 6) |
 | Heat-set insert #6-32, L 1/4", D 5.4 mm | 2 | |
 | Screw M1.7 × 5 | 4 | Board to frame (H1 to H4) |
 | Screw M3 × 18 | 1 | Core2 / CoreS3, top-left corner (seen from the front) |
@@ -60,7 +60,7 @@ Drawings: docs/img/asm_*.svg, made by tools/asm_drawings.py from the rev 21 fram
 3. Fit and solder the DA-15 (J1), with the frame as the jig
 4. Trim the DA-15 pins, clean the board
 5. Screw the board into the frame
-6. Open the Core2, take out the battery (CoreS3: take off the base plate)
+6. Open the unit and take out the battery, if it has one
 7. Put the Core2 / CoreS3 on the header
 8. Screw the Core2 / CoreS3 to the frame, then install the firmware and check the unit (8a)
 9. Threaded rods into the inserts, then into the panel
@@ -167,22 +167,39 @@ connector may not line up with the frame and the board won't sit right.
 
 # 4. Core2 or CoreS3
 
-## Step 6: Open the Core2, take out the battery (CoreS3: base plate)
+## Step 6: Open the unit, take out the battery
+
+How the back comes off depends on the board. Do only the part for yours.
+
+### Core2 and CoreS3 Lite
 
 ![](img/asm_6_core2_prep.svg)
 
-1. Switch the Core2 off and unplug USB.
+1. Switch the unit off and unplug USB.
 2. Remove the screws that hold the back plate and lift the back plate off.
 3. Unplug the battery: pull the plug, not the wires. Take the battery out.
 4. Put the back plate, its screws and the battery aside; they aren't used.
    Recycle the battery properly.
 
-**CoreS3:** its battery sits in the base plate. Switch it off, unplug USB,
-remove the screws of the base plate and take the base plate off; the battery
-comes off with it, nothing to unplug inside. Put the base plate and its
-screws aside; they aren't used.
+### CoreS3
 
-IGN-MC is built to run without the battery: the unit runs only while it has
+Its battery sits in the base plate, so it comes off with it.
+
+1. Switch the CoreS3 off and unplug USB.
+2. Remove the screws of the base plate and take the base plate off. There is
+   nothing to unplug inside.
+3. Put the base plate and its screws aside; they aren't used.
+
+### CoreS3 SE
+
+<!-- TODO: check on a real CoreS3 SE (cover, screws, fit in the frame) -->
+The CoreS3 SE has no battery: only the back plate comes off.
+
+1. Unplug USB.
+2. Remove the screws that hold the back plate and lift the back plate off.
+3. Put the back plate and its screws aside; they aren't used.
+
+IGN-MC is built to run without a battery: the unit runs only while it has
 aircraft or USB power, and the firmware does not support a battery.
 
 ## Step 7: Put the Core2 / CoreS3 on the header

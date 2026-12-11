@@ -14,7 +14,9 @@ BrightnessControl::BrightnessControl(const char* nvsNamespace) : _ns(nvsNamespac
 
 void BrightnessControl::begin() {
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
-  _direct = M5.getBoard() == m5::board_t::board_M5StackCoreS3;
+  // CoreS3 and CoreS3 SE: same AXP2101 DLDO1 backlight (M5GFX uses one light class for both).
+  _direct = M5.getBoard() == m5::board_t::board_M5StackCoreS3
+         || M5.getBoard() == m5::board_t::board_M5StackCoreS3SE;
 #endif
   _started = _prefs.begin(_ns, false);
   int saved = _started ? (int)_prefs.getUChar("pct", MAX_PCT) : MAX_PCT;
