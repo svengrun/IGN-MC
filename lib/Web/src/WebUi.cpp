@@ -580,6 +580,8 @@ void WebUi::handleLogFile() {
 // the network (a full socket buffer = try again next pass).
 void WebUi::pumpDownload() {
   if (!_dlActive) return;
+  // Done before the connection check: a client that got every byte may close at once.
+  if (_dlLeft == 0 && _dlOff == _dlLen) return endDownload(nullptr);
   if (_lock.locked()) return endDownload("engine turning");
   if (!_dlClient.connected()) return endDownload("connection closed");
   const uint32_t t0 = micros();
