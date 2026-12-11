@@ -30,9 +30,12 @@ private:
   void drawHold();
   void setFromX(int x);
   int  knobX() const;   // the knob's centre on the track
+  int  xForPercent(int pct) const;
 
   BrightnessControl& _b;
   int      _shownPct = -1, _shownLux = -1;
+  bool     _refusedLow = false;  // this drag already gave the low tone at the lowest brightness
+  int      _shownLowest = -1;   // the lowest-brightness mark as drawn (changes on the web page)
   bool     _shownHeld = false;
   uint32_t _infoAt = 0;
   int      _grabDx = 0;   // knob x minus finger x at the touch

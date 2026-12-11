@@ -141,7 +141,7 @@ void WebUi::handleState() {
   j += ",\"lockRpm\":";
   j += (int)_lock.rpm();
   if (_hooks.statusExtra) _hooks.statusExtra(j);
-  // Configuration card: "disp":{coil,vm,vr,rs}, "rst":{wait,msg}
+  // Configuration card: "disp":{coil,vm,vr,rs,bmin}, "rst":{wait,msg}
   const DisplaySettings::Values& d = DisplaySettings::get();
   j += ",\"disp\":{\"coil\":";
   j += d.coilAllRpm ? 1 : 0;
@@ -151,6 +151,10 @@ void WebUi::handleState() {
   j += (int)d.voltRpm;
   j += ",\"rs\":";
   j += (int)d.rpmSrc;
+  if (_hooks.lowestBrightness) {
+    j += ",\"bmin\":";
+    j += _hooks.lowestBrightness();
+  }
   j += "},\"rst\":{\"wait\":";
   j += _rstWait ? "true" : "false";
   j += ",\"msg\":";
@@ -320,14 +324,21 @@ void WebUi::handleDisplay() {
   // rs missing (a page loaded before this option existed): keep the current source
   v.rpmSrc = _server.hasArg("rs") ? (DisplaySettings::RpmSrc)_server.arg("rs").toInt()
                                   : DisplaySettings::get().rpmSrc;
-  if (!_server.hasArg("vm") || !_server.hasArg("vr") || !DisplaySettings::set(v))
+  // bmin missing (a page loaded before this option existed): keep the lowest brightness
+  const bool hasLowest = _server.hasArg("bmin") && _hooks.setLowestBrightness;
+  const int lowest = hasLowest ? _server.arg("bmin").toInt() : -1;
+  if (!_server.hasArg("vm") || !_server.hasArg("vr") || !DisplaySettings::check(v)
+      || (hasLowest && !_hooks.setLowestBrightness(lowest)))
     return sendError(400, "Values out of range");
+  DisplaySettings::set(v);
   char volt[24];
   if (v.volt == DisplaySettings::Volt::Below) snprintf(volt, sizeof(volt), "below %u rpm", v.voltRpm);
   else snprintf(volt, sizeof(volt), "%s", v.volt == DisplaySettings::Volt::Always ? "always" : "never");
-  _log.console("Display options set on the web page: coil bars %s, voltage row %s, rpm from %s",
+  char low[32] = "";
+  if (hasLowest) snprintf(low, sizeof(low), ", lowest brightness %d %%", lowest);
+  _log.console("Display options set on the web page: coil bars %s, voltage row %s, rpm from %s%s",
                v.coilAllRpm ? "at all rpm" : "hidden above 2000 rpm", volt,
-               v.rpmSrc == DisplaySettings::RpmSrc::Stream ? "ignition data" : "tach pulses");
+               v.rpmSrc == DisplaySettings::RpmSrc::Stream ? "ignition data" : "tach pulses", low);
   _server.send(204);
 }
 

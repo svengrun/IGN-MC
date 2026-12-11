@@ -29,6 +29,8 @@ void begin() {
   ver++;
 }
 
+bool check(const Values& v) { return valid(v); }
+
 const Values& get() { return cur; }
 uint32_t version() { return ver; }
 

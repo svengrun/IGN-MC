@@ -7,7 +7,8 @@
 // follows the ambient light, with an offset and the hand hold (switchable, on by
 // default); the logic is in BrightnessCalc (host-tested), this class adds the sensor,
 // the backlight and NVS.
-// NVS namespace "brightness": pct (manual), auto (0/1), off (offset), hold (0/1).
+// NVS namespace "brightness": pct (manual), auto (0/1), off (offset), hold (0/1), min (lowest
+// percent, set on the web page: Manual and Auto never go below it, so the screen stays readable).
 // CoreS3: the percent is light on a log scale (BacklightMap: 1.3..1000 cd/m²), shown as a
 // backlight step (DLDO1, written here, not through M5GFX) plus a content level that the UI
 // applies to every colour (setContentHook). Going up a backlight step waits for the UI to
@@ -24,6 +25,8 @@ public:
   static constexpr int MIN_PCT = BrightnessCalc::MIN_PCT;     // never allow a fully dark screen
   static constexpr int MAX_PCT = BrightnessCalc::MAX_PCT;
   static constexpr int MIN_OFFSET = BrightnessCalc::MIN_OFFSET, MAX_OFFSET = BrightnessCalc::MAX_OFFSET;
+  // Lowest brightness (web Configuration card): MIN_PCT..LOWEST_MAX in steps of LOWEST_STEP.
+  static constexpr int LOWEST_DEFAULT = 15, LOWEST_MAX = 50, LOWEST_STEP = 5;
 
   explicit BrightnessControl(const char* nvsNamespace = "brightness");
 
@@ -39,6 +42,10 @@ public:
   int  percent() const { return _pct; } // brightness now (manual or auto)
   bool set(int pct);                    // manual value: clamps, applies; true if changed
   bool adjust(int delta) { return set(_manual + delta); }
+
+  int  lowest() const { return _lowest; }   // Manual and Auto stay at or above this percent
+  // Checks the range (false = refused), saves, applies; a manual value below it is raised to it.
+  bool setLowest(int pct);
 
   int  offset() const { return _calc.offset(); }
   bool setOffset(int points);           // auto offset: clamps, applies; true if changed
@@ -59,6 +66,9 @@ public:
 
 private:
   void apply(int pct);
+  static bool validLowest(int pct) {
+    return pct >= MIN_PCT && pct <= LOWEST_MAX && pct % LOWEST_STEP == 0;
+  }
 
   const char*    _ns;
   Preferences    _prefs;
@@ -66,6 +76,7 @@ private:
   BrightnessCalc _calc;
   int            _pct = MAX_PCT;        // shown now
   int            _manual = MAX_PCT;
+  int            _lowest = LOWEST_DEFAULT;
   bool           _auto = false;
   bool           _started = false;
   uint32_t       _lastRead = 0;

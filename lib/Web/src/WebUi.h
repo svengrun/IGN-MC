@@ -59,6 +59,8 @@ public:
     std::function<void(bool wifi)> resetAsk;           // factory reset: ask on the device
     std::function<void(const char* msg)> resetEnd;     // not done (cancelled, timed out, engine)
     std::function<void()> tick;   // during an upload (loop() is held): keep the tach / engine lock fresh
+    std::function<int()> lowestBrightness;              // screen's lowest brightness, percent
+    std::function<bool(int pct)> setLowestBrightness;   // false = out of range
   };
 
   WebUi(WifiManager& wifi, ConfigPoller& poller, StoredCheck& stored, const EngineLock& lock,

@@ -84,6 +84,7 @@ void BrightnessPage::drawModes() {
 
 void BrightnessPage::drawSlider() {
   const Layout1& L = layout();
+  _shownLowest = _b.lowest();
   // Clear only the label + slider area to avoid flicker while dragging.
   M5.Display.fillRect(L.clear.x, L.clear.y, L.clear.w, L.clear.h, TFT_BLACK);
 
@@ -98,6 +99,13 @@ void BrightnessPage::drawSlider() {
     M5.Display.fillRoundRect(TRACK_X, L.trackY, TRACK_W, TRACK_H, 5, TFT_DARKGREY);
     if (knobX > TRACK_X)
       M5.Display.fillRoundRect(TRACK_X, L.trackY, knobX - TRACK_X, TRACK_H, 5, TFT_BLUE);
+    if (_b.lowest() > BrightnessControl::MIN_PCT) {   // lowest brightness (web page): the knob stops here
+      const int mx = xForPercent(_b.lowest());
+      // Below it the bar is dark blue (can't be chosen); bright blue only from the mark to the knob.
+      M5.Display.fillRoundRect(TRACK_X, L.trackY, mx - TRACK_X, TRACK_H, 5, TFT_NAVY);
+      M5.Display.fillRect(mx - 5, L.trackY, 5, TRACK_H, TFT_NAVY);   // square end at the mark
+      M5.Display.fillRect(mx - 1, L.trackY - 4, 2, TRACK_H + 8, TFT_LIGHTGREY);
+    }
     M5.Display.fillCircle(knobX, ty, 14, TFT_WHITE);
     if (_b.lightCd() > 0) drawInfo();   // CoreS3 Manual: the screen's light (no sensor reading)
   } else {
@@ -144,6 +152,11 @@ void BrightnessPage::drawInfo() {
 }
 
 void BrightnessPage::update() {
+  if (_b.lowest() != _shownLowest) {   // changed on the web page (a manual value below it went up)
+    if (!_b.autoMode()) drawSlider();
+    _shownLowest = _b.lowest();
+    return;
+  }
   if (!_b.autoMode()) return;
   if (_b.held() != _shownHeld) { drawInfo(); return; }   // at once: shows the hold works
   if (millis() - _infoAt < 500) return;
@@ -155,8 +168,12 @@ int BrightnessPage::knobX() const {
     const int minO = BrightnessControl::MIN_OFFSET, maxO = BrightnessControl::MAX_OFFSET;
     return TRACK_X + (_b.offset() - minO) * TRACK_W / (maxO - minO);
   }
+  return xForPercent(_b.percent());
+}
+
+int BrightnessPage::xForPercent(int pct) const {
   const int minP = BrightnessControl::MIN_PCT, maxP = BrightnessControl::MAX_PCT;
-  return TRACK_X + (_b.percent() - minP) * TRACK_W / (maxP - minP);
+  return TRACK_X + (pct - minP) * TRACK_W / (maxP - minP);
 }
 
 void BrightnessPage::setFromX(int x) {
@@ -171,6 +188,13 @@ void BrightnessPage::setFromX(int x) {
   // Rounded, so the knob's own x (knobX) gives back the same percent: a touch on the knob
   // without moving doesn't change it.
   int pct = minP + ((x - TRACK_X) * (maxP - minP) + TRACK_W / 2) / TRACK_W;
+  // Dragged below the lowest brightness: the low tone once, until it comes back above.
+  if (pct < _b.lowest()) {
+    if (!_refusedLow) Feedback::refuse();
+    _refusedLow = true;
+  } else {
+    _refusedLow = false;
+  }
   if (_b.set(pct)) drawSlider();
 }
 
@@ -178,6 +202,7 @@ bool BrightnessPage::onTouchDown(int x, int y) {
   const int k = knobX();
   if (!layout().band.contains(x, y) || abs(x - k) > KNOB_GRAB) return false;   // swipe / tap
   Feedback::click();
+  _refusedLow = false;
   _grabDx = k - x;    // the knob keeps its place under the finger: no jump on touch
   return true;        // claim: drag the slider, no page swipe
 }

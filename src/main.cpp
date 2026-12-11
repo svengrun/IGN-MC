@@ -431,6 +431,8 @@ bool updateTach() {
 WebUi::Hooks webHooks() {
   WebUi::Hooks h;
   h.tick = [] { updateTach(); };
+  h.lowestBrightness = [] { return brightness.lowest(); };
+  h.setLowestBrightness = [](int pct) { return brightness.setLowest(pct); };
   h.installBegin = [] {   // WebUi logs the steps ("FW:" lines)
     serialLog.flushSd();
     WifiPage::drawInstall(-1);

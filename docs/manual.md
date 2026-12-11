@@ -231,10 +231,17 @@ page.
 
 ![Brightness page](img/screen_brightness.png)
 
-Drag the slider's knob or tap **−** / **+** to set the screen brightness (5–100 %).
+Drag the slider's knob or tap **−** / **+** to set the screen brightness (15–100 %,
+or from the lowest brightness set on the web page).
 Only a touch on or next to the knob moves it; a swipe that starts elsewhere on the
 bar changes the page.
 The setting is kept after power-off.
+
+**Lowest brightness:** the screen never goes darker than the lowest brightness, by
+hand or in Auto, so it can't be set too dark to read. It is 15 % unless changed on
+the web page (Configuration, 5 to 50 %; 5.). A small mark on the slider shows it: the
+bar left of the mark is dark blue, and the knob and **−** stop at the mark with the
+low tone. At 5 % there is no mark.
 
 On the Core2 the percent sets the backlight directly. On the CoreS3 and CoreS3 SE it
 means the screen's light, see below.
@@ -250,7 +257,8 @@ setting changes the screen evenly over the whole range, in Manual and in Auto.
 
 | Brightness | Screen light (white) |
 |---|---|
-| 5 % (darkest) | about 1.3 cd/m² |
+| 5 % (darkest, with the lowest brightness set to 5 %) | about 1.3 cd/m² |
+| 15 % (the default lowest brightness) | about 2.8 cd/m² |
 | 20 % | about 4 cd/m² |
 | 40 % | about 17 cd/m² |
 | 60 % | about 60 cd/m² |
@@ -278,7 +286,7 @@ The Brightness page has two buttons at the top:
 
   | Light around the unit | Screen (offset 0) |
   |---|---|
-  | Dark cockpit, 1 lux or less | about 1.3 cd/m² (5 %, darkest) |
+  | Dark cockpit, 1 lux or less | about 1.3 cd/m² (5 %), or the lowest brightness |
   | Dim, about 5 lux | about 10 cd/m² (32 %) |
   | Lit room, about 20 lux | about 51 cd/m² (56 %) |
   | Bright room, about 200 lux | about 140 cd/m² (71 %) |
@@ -286,6 +294,9 @@ The Brightness page has two buttons at the top:
 
   Changes are smoothed over about 3 seconds, and changes smaller than about 15 %
   in light are left out, so the screen doesn't flicker.
+
+  The lowest brightness (4.1) still applies: at its default of 15 % the screen
+  stays at about 2.8 cd/m² or more, also in a dark cockpit.
 
 In Auto the slider sets an **offset** instead, from −50 to +50. Each step is about
 7 % more (or less) light than the automatic level: +10 is about twice as bright,
@@ -588,6 +599,9 @@ settings can only change while the Config page is open on the unit.
     change (same steps of 10 rpm); the TD, the engine lock, the coil bar and
     voltage row rules and the log always use the tach. With *Ignition data* a
     side shows `--` after 3 s without data from that ignition.
+  - **Lowest brightness:** 5 to 50 % in steps of 5, 15 % by default. The screen
+    never goes darker than this, by hand or in Auto (4.1). A brightness set
+    below it on the unit goes up to it.
   - **Factory reset:** sets brightness, touch sound, log switches, tach pulses
     per revolution, these options and the Config page's "as written"
     references back to how the unit was delivered. With **Also reset Wi-Fi**

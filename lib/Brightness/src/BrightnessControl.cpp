@@ -19,8 +19,10 @@ void BrightnessControl::begin() {
          || M5.getBoard() == m5::board_t::board_M5StackCoreS3SE;
 #endif
   _started = _prefs.begin(_ns, false);
+  const int low = _started ? (int)_prefs.getUChar("min", LOWEST_DEFAULT) : LOWEST_DEFAULT;
+  _lowest = validLowest(low) ? low : LOWEST_DEFAULT;
   int saved = _started ? (int)_prefs.getUChar("pct", MAX_PCT) : MAX_PCT;
-  _manual = constrain(saved, MIN_PCT, MAX_PCT);
+  _manual = constrain(saved, _lowest, MAX_PCT);
   _calc.setOffset(_started ? (int)_prefs.getChar("off", 0) : 0);
   _calc.setHoldEnabled(!_started || _prefs.getUChar("hold", 1));
   if (_sensor) _sensor->begin();
@@ -83,8 +85,17 @@ void BrightnessControl::setHandHold(bool on) {
   if (_started) _prefs.putUChar("hold", on ? 1 : 0);
 }
 
+bool BrightnessControl::setLowest(int pct) {
+  if (!validLowest(pct)) return false;
+  _lowest = pct;
+  if (_started) _prefs.putUChar("min", (uint8_t)pct);
+  if (_manual < pct) { _manual = pct; save(); }
+  apply(_auto ? (_calc.lux() >= 0 ? _calc.target() : _pct) : _manual);
+  return true;
+}
+
 bool BrightnessControl::set(int pct) {
-  pct = constrain(pct, MIN_PCT, MAX_PCT);
+  pct = constrain(pct, _lowest, MAX_PCT);
   if (pct == _manual) return false;
   _manual = pct;
   if (!_auto) apply(pct);
@@ -106,6 +117,7 @@ void BrightnessControl::save() {
 }
 
 void BrightnessControl::apply(int pct) {
+  if (pct < _lowest) pct = _lowest;
   if (!_direct) {
     _pct = pct;
     M5.Display.setBrightness((uint8_t)(_pct * 255 / 100));

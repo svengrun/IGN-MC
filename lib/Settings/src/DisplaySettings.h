@@ -26,4 +26,5 @@ const Values& get();
 uint32_t version();               // changes on every set(): EmagPage relays out
 // Checks the ranges (voltRpm VOLT_RPM_MIN..MAX, a multiple of VOLT_RPM_STEP); false = refused.
 bool set(const Values& v);
+bool check(const Values& v);      // the same range check, nothing stored
 }  // namespace DisplaySettings
