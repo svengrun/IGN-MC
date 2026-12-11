@@ -64,7 +64,7 @@ differences:
 | Chip | ESP32 | ESP32-S3 | ESP32-S3 | ESP32-S3 |
 | Firmware file | `ign-mc-<version>.m5fw` | `ign-mc-cores3-<version>.m5fw` | same as CoreS3 | same as CoreS3 |
 | Battery (removed in assembly) | Inside, unplugged | Comes off with the base plate | Inside, unplugged | None |
-| Touch buttons below the screen | Yes (Brightness / E-Mag / Config) | No, swipes only | No, swipes only | No, swipes only |
+| Touch buttons below the screen | Yes (Brightness / E-Mag / Config) | No, swipes only | No, swipes only | Yes, the < O > marks (Brightness / E-Mag / Config) |
 | Screen brightness (4.1) | Manual | Manual or Auto, set as screen light | Manual or Auto, set as screen light | Manual only, set as screen light |
 | Hand hold (Auto paused while a hand is near) | – | Yes | Yes | – |
 | Vibration logging (5. Web page) | – | Yes | Yes | – |
@@ -82,11 +82,12 @@ The older Core2 (v1.0) and Core2 v1.1 are not supported.
 | USB-C | Left side, below the power button | Power on the bench, firmware install from a computer, USB log. |
 | microSD card slot | Bottom side, left of centre | Log files and firmware files (`.m5fw`). FAT16/32 or exFAT. |
 | Reset (RST) | Bottom side, near the right end | Press to restart. Settings stay as they were. |
-| Touch buttons | The three red dots below the screen (Core2 only) | Left = Brightness, middle = E-Mag (live data), right = Config |
+| Touch buttons | The three red dots below the screen (Core2); the < O > marks (CoreS3 SE) | Left = Brightness, middle = E-Mag (live data), right = Config |
 
 The touch buttons are part of the touch screen, not mechanical buttons. The
 CoreS3 has its power button, reset button, USB-C and SD slot in the same
-places, but no touch buttons: swipe to change pages.
+places, but no touch buttons: swipe to change pages. The CoreS3 SE has them:
+the < O > marks below the screen work like the Core2's red dots.
 
 **microSD card:** insert the card with its contacts on the screen side: with the
 screen facing you, you see the card's gold contacts as you push it in.
@@ -215,7 +216,7 @@ side shows `--`.
 Swipe left or right to go to the next or previous page, or use the touch
 buttons below the screen. The dots at the bottom show which page is open.
 
-| Page | Touch button (Core2) | Reached |
+| Page | Touch button (Core2, CoreS3 SE) | Reached |
 |---|---|---|
 | Brightness | left | always |
 | E-Mag (live data) | middle | always |
