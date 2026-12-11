@@ -22,7 +22,6 @@
 
 #include <M5Unified.h>
 #include <Preferences.h>
-#include <Wire.h>
 #include "esp_rom_sys.h"
 #include "Rs232Port.h"
 #include "BrightnessControl.h"
@@ -342,14 +341,7 @@ void sendScreenshot() {
   if (w > Layout::SCREEN_W) return;
   Serial.printf("\nIGN-MC-SCREENSHOT %d %d RLE24\n", w, h);
   for (int y = 0; y < h; y++) {
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
-    // On the CoreS3 (3-wire SPI, data in on the D/C pin) M5GFX's read-back spoils 2 pixels in
-    // every 32 bytes of one read, at 16 and at 8 MHz alike (striped grey in the shots; the
-    // screen is fine, 2026-11-24). Pieces of 10 pixels (30 bytes) stay below that.
-    for (int x = 0; x < w; x += 10) M5.Display.readRectRGB(x, y, min(10, w - x), 1, px + x * 3);
-#else
     M5.Display.readRectRGB(0, y, w, 1, px);
-#endif
     size_t n = 0;
     for (int x = 0; x < w;) {
       const uint8_t* c = px + x * 3;
@@ -682,42 +674,7 @@ void powerSetup() {
 #endif
 }
 
-// ILI9342E panels (later Core2s): a reset while the panel is displaying makes it
-// reload its registers for up to 120 ms. M5GFX (0.2.34) resets the panel in
-// M5.begin() and sends the init sequence once the panel answers again (about
-// 6 ms), so on every other ESP32 reset (RST button, USB) the reload wiped the
-// init and the panel stayed asleep: blank screen, firmware running. Found
-// 2026-11-21 on one Core2 with an ILI9342E; the ILI9342C ones are not affected.
-// So, after a reset with the panel set up (AXP192 GPIO4 already the LCD reset
-// output), reset it here and let it finish reloading before M5GFX starts; it is
-// then asleep, and a reset in sleep has no reload. Cold starts skip this.
-// CoreS3: ILI9342C or ILI9342E, reset through its AW9523 I/O expander; neither showed a blank
-// screen in 20 restarts (M5GFX doesn't reset the panel there), so nothing here.
-void lcdSettleBeforeBegin() {
-#if !defined(CONFIG_IDF_TARGET_ESP32S3)
-  constexpr uint8_t AXP = 0x34;
-  auto rd = [](uint8_t reg) -> int {
-    Wire.beginTransmission(AXP); Wire.write(reg);
-    if (Wire.endTransmission(false) != 0 || Wire.requestFrom(AXP, (uint8_t)1) != 1) return -1;
-    return Wire.read();
-  };
-  auto wr = [](uint8_t reg, uint8_t v) {
-    Wire.beginTransmission(AXP); Wire.write(reg); Wire.write(v); Wire.endTransmission();
-  };
-  Wire.begin(21, 22, 100000);                        // Core2 internal I2C (AXP192, touch)
-  const int ic = rd(0x03), gpio4fn = rd(0x95), gpio = rd(0x96);
-  if (ic == 0x03 && gpio4fn >= 0 && (gpio4fn & 0x0C) == 0x04 && gpio >= 0) {   // AXP192, GPIO4 = output
-    wr(0x96, gpio & ~0x02);                          // LCD reset low
-    delay(1);
-    wr(0x96, gpio | 0x02);                           // release
-    delay(130);                                      // reload done (datasheet: up to 120 ms)
-  }
-  Wire.end();
-#endif
-}
-
 void setup() {
-  lcdSettleBeforeBegin();          // before M5GFX resets the panel (ILI9342E blank screen)
   auto cfg = M5.config();
   cfg.output_power = false;        // the PCBA feeds the M-Bus 5 V; keep the board's boost off
   M5.begin(cfg);
@@ -726,7 +683,7 @@ void setup() {
   char fwMsg[96];
   FwTrial::begin(FW_VERSION, fwMsg, sizeof(fwMsg));   // first start after an install?
 
-  M5.Display.setRotation(1);       // landscape, 320x240
+  M5.Display.setRotation(0);       // landscape, 320x240 (M5GFX 0.3: 0 = upright)
   M5.Display.fillScreen(TFT_BLACK);
 
 #if defined(CONFIG_IDF_TARGET_ESP32S3)

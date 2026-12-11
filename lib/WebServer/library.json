@@ -1,0 +1,7 @@
+{
+  "name": "WebServer",
+  "version": "2.0.17-ignmc1",
+  "description": "Arduino-ESP32 2.0.17 WebServer with the multipart boundary capped at 70 chars (CVE-2026-42854). Drop when moving to espressif32 8.0+.",
+  "frameworks": "arduino",
+  "platforms": "espressif32"
+}
