@@ -152,7 +152,7 @@ void ConfigPage::drawBanner() {
 
 // Red tag next to the title: differing fields this page doesn't show.
 void ConfigPage::drawTag() {
-  char tag[24] = "";
+  char tag[28] = "";
   if (_title == 0) {
     uint8_t hidden = 0;
     const char* sides = "";

@@ -21,8 +21,7 @@ void when(char* out, size_t n, uint32_t t) {
   time_t tt = t;
   struct tm tm;
   gmtime_r(&tt, &tm);
-  snprintf(out, n, " on %04d-%02d-%02d %02d:%02d UTC", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
-           tm.tm_hour, tm.tm_min);
+  if (!strftime(out, n, " on %Y-%m-%d %H:%M UTC", &tm)) out[0] = 0;
 }
 
 void describe(char* out, size_t n, int8_t shift, uint8_t adv, uint8_t rpm, uint8_t delay,

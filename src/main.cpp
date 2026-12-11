@@ -261,7 +261,7 @@ void logVibration() {
       char orders[40] = "1x -- 2x --";
       if (lastVibration.orders)
         snprintf(orders, sizeof(orders), "1x %.3f 2x %.3f", lastVibration.x1, lastVibration.x2);
-      char lost[16] = "";
+      char lost[20] = "";
       if (lostSinceLine) snprintf(lost, sizeof(lost), " lost %lu", (unsigned long)lostSinceLine);
       serialLog.record("VB", "rpm %d rms %.3f %s g%s", (int)rpm, lastVibration.rms, orders, lost);
       lostSinceLine = 0;

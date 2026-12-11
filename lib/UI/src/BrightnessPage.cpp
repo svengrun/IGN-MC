@@ -126,7 +126,7 @@ void BrightnessPage::drawSlider() {
 // The screen's light now; in Auto also the percent and the light it follows (CoreS3 Manual: light only).
 void BrightnessPage::drawInfo() {
   const Layout1& L = layout();
-  char s[48], scr[24];
+  char s[96], scr[24];
   if (!_b.autoMode()) {   // Manual (CoreS3): only the screen's light
     snprintf(s, sizeof(s), "Screen light %.*f cd/m2", _b.lightCd() < 10 ? 1 : 0, _b.lightCd());
   } else {

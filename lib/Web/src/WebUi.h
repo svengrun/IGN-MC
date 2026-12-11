@@ -142,7 +142,7 @@ private:
   SdStorage::LogInfo* _logList = nullptr;
   bool       _dlActive = false;
   NetworkClient _dlClient;
-  char       _dlName[13] = "";
+  char       _dlName[16] = "";
   uint32_t   _dlLeft = 0, _dlSize = 0, _dlAt = 0, _dlStart = 0;
   uint8_t    _dlBuf[DL_CHUNK];
   size_t     _dlLen = 0, _dlOff = 0;
