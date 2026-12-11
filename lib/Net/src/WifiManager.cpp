@@ -185,7 +185,9 @@ void WifiManager::apply() {
       }
       break;
     case Mode::Client:
-      WiFi.softAPdisconnect(true);
+      // Only if the AP runs: core 4.0's softAPdisconnect() switches the AP on first to clear
+      // its config, so it briefly started an AP at every client-mode boot.
+      if (WiFi.getMode() & WIFI_MODE_AP) WiFi.softAPdisconnect(true);
       WiFi.mode(WIFI_STA);
       WiFi.setHostname(hostName());
       WiFi.setAutoReconnect(true);
