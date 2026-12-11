@@ -6,6 +6,7 @@
 #include <ESPmDNS.h>
 #include <esp_random.h>
 #include <esp_wifi.h>
+#include <esp_mac.h>
 #include <bootloader_random.h>
 #include <freertos/FreeRTOS.h>
 #include <stdarg.h>
@@ -91,8 +92,10 @@ void WifiManager::note(const char* fmt, ...) {
 }
 
 void WifiManager::begin() {
-  uint8_t mac[6];
-  WiFi.macAddress(mac);
+  // From the eFuses: Arduino core 4.0's WiFi.macAddress() gives nothing before Wi-Fi
+  // has started (every unit was IGN-MC-0000); the old core fell back to this itself.
+  uint8_t mac[6] = {0};
+  esp_read_mac(mac, ESP_MAC_WIFI_STA);
   snprintf(_apSsid, sizeof(_apSsid), "IGN-MC-%02X%02X", mac[4], mac[5]);
 
   _prefsOk = _prefs.begin("wifi", false);
