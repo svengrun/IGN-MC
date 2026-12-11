@@ -31,6 +31,7 @@
 #if defined(CONFIG_IDF_TARGET_ESP32S3)   // vibration logging: CoreS3 only (user's choice)
 #include "Accelerometer.h"
 #include "VibrationCalc.h"
+#include <hal/usb_serial_jtag_ll.h>
 #endif
 #include "PageManager.h"
 #include "Geometry.h"
@@ -682,6 +683,16 @@ void setup() {
   M5.begin(cfg);
   powerSetup();                    // before anything draws much current
   Serial.begin(115200);            // USB debug
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+  // Arduino core 4.0's HWCDC::begin() clears every pending USB interrupt. Bytes the host sent
+  // before it (the flasher asks "version" while the unit boots) stay in the 64-byte receive
+  // FIFO with their interrupt gone, and the hardware takes no more until it is read: USB
+  // commands were dead until the next flash. Reading those bytes out (they're lost) re-arms it.
+  if (usb_serial_jtag_ll_rxfifo_data_available()) {
+    uint8_t stale[64];
+    usb_serial_jtag_ll_read_rxfifo(stale, sizeof(stale));
+  }
+#endif
   char fwMsg[96];
   FwTrial::begin(FW_VERSION, fwMsg, sizeof(fwMsg));   // first start after an install?
 
