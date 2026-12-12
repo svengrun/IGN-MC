@@ -56,7 +56,7 @@ jobs:
           key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
 
       - name: Install PlatformIO
-        # Pinned: platform espressif32@7.1.3 needs PlatformIO Core 6.x.
+        # Pinned: platform espressif32@9.0.0 builds with PlatformIO Core 6.2.0.
         run: pip install platformio==6.2.0
 
       - name: Release version from the tag

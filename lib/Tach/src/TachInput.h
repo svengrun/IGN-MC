@@ -8,7 +8,7 @@
 // the edge times of the two sides are directly comparable (TD). No UI code.
 
 #include <stdint.h>
-#include <driver/mcpwm.h>
+#include <driver/mcpwm_cap.h>
 #include <freertos/FreeRTOS.h>
 
 class TachInput {
@@ -38,8 +38,12 @@ public:
   uint16_t readEdges(uint32_t* out, uint16_t max, bool* lost);
 
 private:
-  static bool IRAM_ATTR onCapture(mcpwm_unit_t unit, mcpwm_capture_channel_id_t ch,
-                                  const cap_event_data_t* e, void* self);
+  static bool IRAM_ATTR onCapture(mcpwm_cap_channel_handle_t ch,
+                                  const mcpwm_capture_event_data_t* e, void* self);
+
+  // One capture timer for both channels (MCPWM group 0), so their edge times compare.
+  static mcpwm_cap_timer_handle_t s_timer;
+  mcpwm_cap_channel_handle_t _chan = nullptr;
 
   int     _pin;
   int     _channel;

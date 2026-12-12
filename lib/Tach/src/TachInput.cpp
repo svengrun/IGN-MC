@@ -13,43 +13,68 @@ constexpr uint32_t MIN_TICKS   = TICKS_PER_S / 500;
 constexpr uint32_t MAX_TICKS   = TICKS_PER_S / 1000 * TachInput::TIMEOUT_MS;
 }  // namespace
 
+mcpwm_cap_timer_handle_t TachInput::s_timer = nullptr;
+
 bool TachInput::begin() {
-  if (_channel < 0 || _channel > 1) return false;
-  mcpwm_io_signals_t sig = _channel == 0 ? MCPWM_CAP_0 : MCPWM_CAP_1;
-  if (mcpwm_gpio_init(MCPWM_UNIT_0, sig, _pin) != ESP_OK) return false;
+  if (_channel < 0 || _channel > 1 || _chan) return false;
+  if (!s_timer) {
+    mcpwm_capture_timer_config_t tc = {};
+    tc.group_id      = 0;
+    tc.clk_src       = MCPWM_CAPTURE_CLK_SRC_DEFAULT;   // APB, 80 MHz
+    tc.resolution_hz = TICKS_PER_S;
+    if (mcpwm_new_capture_timer(&tc, &s_timer) != ESP_OK) { s_timer = nullptr; return false; }
+    uint32_t res = 0;
+    // TdCalc and the rpm math count in 80 MHz ticks.
+    if (mcpwm_capture_timer_get_resolution(s_timer, &res) != ESP_OK || res != TICKS_PER_S ||
+        mcpwm_capture_timer_enable(s_timer) != ESP_OK ||
+        mcpwm_capture_timer_start(s_timer) != ESP_OK) {
+      mcpwm_del_capture_timer(s_timer);
+      s_timer = nullptr;
+      return false;
+    }
+  }
+
+  mcpwm_capture_channel_config_t cc = {};
+  cc.gpio_num       = _pin;
+  cc.prescale       = 1;
+  cc.flags.pos_edge = 1;   // H11L1 inverts: tach trailing (falling) edge
+  cc.flags.neg_edge = 0;
+  if (mcpwm_new_capture_channel(s_timer, &cc, &_chan) != ESP_OK) { _chan = nullptr; return false; }
   // The PCBA has 4.7k pull-ups; the internal one only keeps an open pin quiet.
   gpio_pullup_en((gpio_num_t)_pin);
 
-  mcpwm_capture_config_t conf = {};
-  conf.cap_edge     = MCPWM_POS_EDGE;   // H11L1 inverts: tach trailing (falling) edge
-  conf.cap_prescale = 1;
-  conf.capture_cb   = onCapture;
-  conf.user_data    = this;
-  mcpwm_capture_channel_id_t ch = _channel == 0 ? MCPWM_SELECT_CAP0 : MCPWM_SELECT_CAP1;
-  return mcpwm_capture_enable_channel(MCPWM_UNIT_0, ch, &conf) == ESP_OK;
+  mcpwm_capture_event_callbacks_t cbs = {};
+  cbs.on_cap = onCapture;
+  if (mcpwm_capture_channel_register_event_callbacks(_chan, &cbs, this) != ESP_OK ||
+      mcpwm_capture_channel_enable(_chan) != ESP_OK) {
+    mcpwm_del_capture_channel(_chan);
+    _chan = nullptr;
+    return false;
+  }
+  return true;
 }
 
-bool IRAM_ATTR TachInput::onCapture(mcpwm_unit_t, mcpwm_capture_channel_id_t,
-                                    const cap_event_data_t* e, void* self) {
+bool IRAM_ATTR TachInput::onCapture(mcpwm_cap_channel_handle_t,
+                                    const mcpwm_capture_event_data_t* e, void* self) {
   TachInput* t = static_cast<TachInput*>(self);
   uint32_t tick = e->cap_value;
   portENTER_CRITICAL_ISR(&t->_mux);
   if (t->_haveLast) {
     uint32_t d = tick - t->_lastTick;   // wraps correctly
     if (d < MIN_TICKS) {                // glitch: drop this edge entirely
-      t->_glitches++;
+      t->_glitches = t->_glitches + 1;
       portEXIT_CRITICAL_ISR(&t->_mux);
       return false;
     }
     if (d <= MAX_TICKS) {
       t->_sumTicks += d;
-      t->_periods++;
+      t->_periods = t->_periods + 1;
     }
   }
   t->_lastTick = tick;
   t->_haveLast = true;
   t->_edges[t->_edgeHead % EDGE_BUF] = tick;
-  t->_edgeHead++;
+  t->_edgeHead = t->_edgeHead + 1;
   portEXIT_CRITICAL_ISR(&t->_mux);
   return false;
 }

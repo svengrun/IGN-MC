@@ -141,7 +141,7 @@ private:
   static constexpr uint32_t DL_IDLE_MS = 20000;    // no progress this long: stopped
   SdStorage::LogInfo* _logList = nullptr;
   bool       _dlActive = false;
-  WiFiClient _dlClient;
+  NetworkClient _dlClient;
   char       _dlName[13] = "";
   uint32_t   _dlLeft = 0, _dlSize = 0, _dlAt = 0, _dlStart = 0;
   uint8_t    _dlBuf[DL_CHUNK];
