@@ -44,21 +44,103 @@ constexpr int BOX_OUT = 4;                          // red box: 2 px wide, 2 px 
 constexpr int TAG_X = 66, TAG_MAX_W = 74;
 constexpr uint8_t HIDDEN = (1 << ConfigPoller::DELAY) | (1 << ConfigPoller::PPR) | (1 << ConfigPoller::LED);
 
+// Waiting for ignition data (RPM source Hybrid / no tach wires, engine not known stopped).
+constexpr uint32_t WAIT_BUTTON_MS = 10000;          // "Engine is stopped" shown after this
+constexpr uint32_t OPENING_MS     = 1200;           // "Opening Config..." before the settings
+constexpr Rect BTN_STOPPED = {60, 166, 200, 40};
+constexpr Rect HIT_STOPPED = {40, 156, 240, 64};    // larger than drawn (touches land low)
+const uint16_t UNLOCK_BG   = TFT_YELLOW;
+
 using Widgets::text;
 }  // namespace
 
 void ConfigPage::onEnter() {
-  for (auto& row : _cells)
-    for (Cell& c : row) c = Cell();
-  _title = -1;
-  _tagShown = false;
   _banner = false;                 // shown again by update() if still unseen
-  drawStatic();
+  _stopArmedAt = 0;
+  if (_lock.waiting()) {
+    _wait = 1;
+    _waitSince = millis();
+    drawWaiting(true);
+  } else {
+    showSettings();
+  }
+  _poller.setSweep(_wait == 0);
+  _poller.setStreamCheck(_lock.needStream() && !_lock.tachTurning());
   _poller.start();
   _lastDraw = 0;
 }
 
+void ConfigPage::showSettings() {
+  _wait = 0;
+  for (auto& row : _cells)
+    for (Cell& c : row) c = Cell();
+  _title = -1;
+  _tagShown = false;
+  drawStatic();
+}
+
+void ConfigPage::background() {
+  _poller.setStreamCheck(_lock.needStream() && !_lock.tachTurning());
+  _poller.setSweep(_wait == 0);
+  _poller.update();
+}
+
+void ConfigPage::drawWaiting(bool full) {
+  const uint16_t grey = M5.Display.color565(170, 170, 170);
+  if (full) {
+    M5.Display.fillRect(0, 0, Layout::SCREEN_W, Layout::CONTENT_H, TFT_BLACK);
+    text(&fonts::FreeSansBold9pt7b, "Config", LABEL_X, HEADER_Y, middle_left, TFT_WHITE);
+    text(&fonts::FreeSans12pt7b, "Waiting for ignition data", 160, 66, middle_center, TFT_WHITE);
+    _waitSecs = -1;
+    _waitBtn = false;
+  }
+  if (_wait == 2) {
+    M5.Display.fillRect(0, 84, Layout::SCREEN_W, Layout::CONTENT_H - 84, TFT_BLACK);
+    text(&fonts::Font2, "P-Mag answered: engine stopped.", 160, 104, middle_center, grey);
+    text(&fonts::FreeSans9pt7b, "Opening Config...", 160, 136, middle_center, TFT_GREEN);
+    return;
+  }
+  const bool armed = _stopArmedAt != 0;
+  const bool armChange = armed != _armShown;
+  _armShown = armed;
+  if (full || armChange) {
+    M5.Display.fillRect(0, 84, Layout::SCREEN_W, 40, TFT_BLACK);
+    if (armed) {
+      text(&fonts::Font2, "Only if the engine is stopped. Settings", 160, 96, middle_center, TFT_YELLOW);
+      text(&fonts::Font2, "can then be read and written.", 160, 114, middle_center, TFT_YELLOW);
+    } else {
+      text(&fonts::Font2, "No tach signal, no data from either P-Mag.", 160, 96, middle_center, grey);
+      text(&fonts::Font2, "After power-on they can take up to 45 s.", 160, 114, middle_center, grey);
+    }
+  }
+  const int secs = (int)((millis() - _waitSince) / 1000);
+  if (secs != _waitSecs) {
+    _waitSecs = secs;
+    char buf[24];
+    snprintf(buf, sizeof(buf), "Waiting %d s", secs);
+    text(&fonts::Font2, buf, 160, 140, middle_center, M5.Display.color565(136, 136, 136), TFT_BLACK, 140);
+  }
+  const bool btn = millis() - _waitSince >= WAIT_BUTTON_MS;
+  if (btn != _waitBtn || armChange || full) {
+    _waitBtn = btn;
+    const Rect& r = BTN_STOPPED;
+    M5.Display.fillRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4, TFT_BLACK);
+    if (btn) {
+      if (armed) {
+        M5.Display.fillRoundRect(r.x, r.y, r.w, r.h, 6, TFT_YELLOW);
+        text(&fonts::FreeSans9pt7b, "Sure? Tap again", r.x + r.w / 2, r.y + r.h / 2, middle_center, TFT_BLACK, TFT_YELLOW);
+      } else {
+        M5.Display.drawRoundRect(r.x, r.y, r.w, r.h, 6, M5.Display.color565(136, 136, 136));
+        M5.Display.drawRoundRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, 5, M5.Display.color565(136, 136, 136));
+        text(&fonts::FreeSans9pt7b, "Engine is stopped", r.x + r.w / 2, r.y + r.h / 2, middle_center,
+             M5.Display.color565(221, 221, 221));
+      }
+    }
+  }
+}
+
 void ConfigPage::repaint() {
+  if (_wait) { drawWaiting(true); _lastDraw = 0; return; }
   for (auto& row : _cells)
     for (Cell& c : row) {
       const bool frame = c.frame;    // a recolor draws over the old screen: a box on it
@@ -75,6 +157,36 @@ void ConfigPage::repaint() {
 void ConfigPage::update() {
   if (millis() - _lastDraw < DRAW_EVERY_MS) return;
   _lastDraw = millis();
+  if (_wait == 0 && _lock.waiting()) {     // e.g. the RPM source changed on the web page
+    _wait = 1;
+    _waitSince = millis();
+    _banner = false;
+    _stopArmedAt = 0;
+    drawWaiting(true);
+    return;
+  }
+  if (_wait) {
+    if (_stopArmedAt && millis() - _stopArmedAt >= ARM_MS) {   // second tap didn't come
+      _stopArmedAt = 0;
+      drawWaiting(false);
+    }
+    if (_wait == 1 && !_lock.waiting()) {
+      if (_lock.overridden()) { showSettings(); return; }
+      _wait = 2;                           // a P-Mag said stopped: say so, then the settings
+      _openAt = millis();
+      drawWaiting(false);
+      return;
+    }
+    if (_wait == 2) {
+      if (millis() - _openAt >= OPENING_MS) {
+        M5.Display.fillRect(0, 0, Layout::SCREEN_W, Layout::CONTENT_H, TFT_BLACK);
+        showSettings();
+      }
+      return;
+    }
+    drawWaiting(false);
+    return;
+  }
   const uint8_t unseen = (_stored.unseen(0) ? 1 : 0) | (_stored.unseen(1) ? 2 : 0);
   if (_banner) {
     if (!unseen) closeBanner();                    // e.g. written from the web page meanwhile
@@ -96,7 +208,26 @@ void ConfigPage::update() {
 }
 
 void ConfigPage::onTap(int x, int y) {
-  if (!_banner) return;
+  if (_wait == 1) {
+    if (millis() - _waitSince < WAIT_BUTTON_MS || !Feedback::hit(HIT_STOPPED, x, y)) return;
+    if (!_stopArmedAt) {                           // first tap: ask again
+      _stopArmedAt = millis();
+      if (!_stopArmedAt) _stopArmedAt = 1;
+      drawWaiting(false);
+      return;
+    }
+    _stopArmedAt = 0;
+    _lock.override();
+    if (_lock.overridden()) {
+      M5.Display.fillRect(0, 0, Layout::SCREEN_W, Layout::CONTENT_H, TFT_BLACK);
+      showSettings();
+    } else {
+      Feedback::refuse();                          // something says the engine turns
+      drawWaiting(false);
+    }
+    return;
+  }
+  if (_wait || !_banner) return;
   if (x >= HIT_ACCEPT.x && y >= HIT_ACCEPT.y && y < HIT_ACCEPT.y + HIT_ACCEPT.h) {
     if (!_armedAt) {                               // first tap: ask again
       Feedback::click();
@@ -172,6 +303,9 @@ void ConfigPage::drawTag() {
       if (M5.Display.textWidth(tag) + 8 > TAG_MAX_W) snprintf(tag, sizeof(tag), "%s: +%d", sides, count);
     }
   }
+  // "Engine is stopped" was tapped: yellow "Unlocked" unless a red tag needs the place.
+  const bool unlocked = !tag[0] && _title == 0 && _lock.overridden();
+  if (unlocked) strcpy(tag, "Unlocked");
   if (_tagShown && strcmp(tag, _tag) == 0) return;
   _tagShown = true;
   M5.Display.fillRect(TAG_X, HEADER_Y - 10, TAG_MAX_W, 20, TFT_BLACK);
@@ -179,8 +313,9 @@ void ConfigPage::drawTag() {
   if (!tag[0]) return;
   M5.Display.setFont(&fonts::Font2);
   const int w = M5.Display.textWidth(tag) + 8;
-  M5.Display.fillRoundRect(TAG_X, HEADER_Y - 9, w, 18, 3, TAG_BG);
-  text(&fonts::Font2, tag, TAG_X + w / 2, HEADER_Y, middle_center, TFT_WHITE, TAG_BG);
+  const uint16_t bg = unlocked ? UNLOCK_BG : TAG_BG;
+  M5.Display.fillRoundRect(TAG_X, HEADER_Y - 9, w, 18, 3, bg);
+  text(&fonts::Font2, tag, TAG_X + w / 2, HEADER_Y, middle_center, unlocked ? (uint16_t)TFT_BLACK : (uint16_t)TFT_WHITE, bg);
 }
 
 // Red when both sides have a value and they differ. Prop angle: more than

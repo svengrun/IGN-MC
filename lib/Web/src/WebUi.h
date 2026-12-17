@@ -93,6 +93,7 @@ private:
   void handlePage();
   void refuseUpload(const char* why);
   void handleState();
+  bool settingsRefused();           // 423 sent if a settings write must wait (EngineLock)
   void handleConfig();
   void handleStored();
   void handleLog();

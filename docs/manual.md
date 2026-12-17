@@ -34,10 +34,12 @@ outputs, and shows:
 
 Safety rules built into the unit:
 
-- **Engine lock:** while either tach reads more than 50 rpm, the Config, Setup
-  and Wi-Fi pages are blocked and the unit shows the live data. Ignition
-  settings can't be read or written and firmware can't be installed with the
-  engine running.
+- **Engine lock:** while either tach, or either ignition's data, reads more
+  than 50 rpm, the Config, Setup and Wi-Fi pages are blocked and the unit shows
+  the live data. Ignition settings can't be read or written and firmware can't
+  be installed with the engine running. With the RPM source *Hybrid* or
+  *Ignition data* (section 5) the unit also waits until an ignition says the
+  engine is stopped.
 - Settings are only written while the **Config page is open on the unit
   itself**. The web page can't open it.
 - Every setting is read back and checked before it is stored in the ignition.
@@ -131,6 +133,9 @@ easy drop-in replacement.
   the P-Mag's TX (pin 3) to IGN-MC's RX.
 - **Protect the +12 V aircraft power (pin 5) with a 1 A fuse or circuit
   breaker.**
+- **The tach wires (pins 7 and 4) can be left out:** set the RPM source to
+  *Ignition data* (5.) and the unit takes the rpm from the ignitions' data. It
+  then has no TD.
 - **The RS-232 ports are not isolated:** both ignitions and the unit's power
   share one ground (pin 13).
 - **RS-232:** 9600 baud, 8 data bits, no parity, 1 stop bit.
@@ -191,7 +196,10 @@ with the engine running, so there is always time to pause the startup. Then:
 
 - If a tach reads more than 50 rpm, the unit starts on the **E-Mag** page
   (engine running).
-- Otherwise it starts on the **Config** page.
+- Otherwise it starts on the **Config** page. With the RPM source *Hybrid* or
+  *Ignition data* (5.) the Config page first shows **Waiting for ignition
+  data** until an ignition says the engine is stopped (4.3); if it says the
+  engine turns, the unit goes to the E-Mag page.
 
 **Pausing the startup:** touch the screen anywhere while it says "Touch to
 pause startup." The screen then shows **Startup paused** and "Touch to
@@ -331,7 +339,7 @@ Left part, left ignition on the left and right ignition on the right:
 | Value | Meaning |
 |---|---|
 | L ADV / R ADV | Target advance in degrees, from the ignition |
-| RPM | From the tach input, in steps of 10 rpm. 0 without tach pulses. Can be set to the ignition's data instead (web page, Configuration: RPM shown); then `--` without data from that ignition. |
+| RPM | From the tach input, in steps of 10 rpm. 0 without tach pulses. Can come from the ignitions' data instead, fully or below a set rpm (web page, Configuration: RPM source); then `--` without data from that ignition. |
 | V | The ignition's supply voltage as it reports it (see below) |
 
 A side shows `--` if its ignition hasn't sent data for 3 seconds, and a yellow
@@ -345,8 +353,20 @@ is off, but that data means nothing then.
 When all sides with a tach signal are above 2000 rpm, the bars are hidden and
 the values are shown larger. They come back below 1600 rpm. The web page's
 Configuration card (5.) can keep the bars at every rpm instead, hide the
-voltage row always or above an rpm, and show the rpm from the ignition data
-instead of the tach.
+voltage row always or above an rpm, and take the rpm from the ignition data
+instead of the tach (RPM source: *Hybrid* or *Ignition data*).
+
+<table class="pair">
+<tr>
+<td width="50%" valign="top"><img src="img/screen_emag_notach.png" alt="E-Mag page without tach wires" width="320"><br>RPM source Ignition data (no tach wires): no TD row</td>
+<td width="50%" valign="top"></td>
+</tr>
+</table>
+
+**Ignition data while on the Brightness page:** with the engine turning, the
+ignitions keep sending their data while the Brightness page is shown, so the
+log has no gap. It stops once the engine stops (any other page stops it at
+once, as before).
 
 ### Coil data (ignition health)
 
@@ -411,6 +431,7 @@ Examples, as shown with the coil bars (without them the text also says "deg"):
 | ![](img/td_warn.png) | **Yellow:** 4–6° apart. |
 | ![](img/td_alarm.png) | **CHECK IGNITION:** more than 6° for 2 seconds. Clears below 4°. A reading above 6° that hasn't lasted 2 s yet shows in red without the banner. |
 | ![](img/td_low.png) | **Grey**: the TD works from 450 rpm. |
+| ![](img/td_lowrpm.png) | **Grey**, RPM source *Hybrid* only: below the set rpm the TD isn't armed (5.). |
 | ![](img/td_nosignal.png) | **Grey**: no tach pulses on either side (engine stopped). |
 | ![](img/td_lost.png) | **Red**: one tach has no pulses while the other side runs (here the right). Check that tach wire. |
 | ![](img/td_differ.png) | **Red**: the two tachs read more than 10 % apart (here 1200 / 1400 rpm), so no comparison. |
@@ -455,6 +476,28 @@ only on the web page.
 The page is only available with the engine stopped (tach below 50 rpm). While
 it is open, settings can be changed from the web page; the title then shows
 "Writing", followed by "Written" or "Write failed".
+
+<table class="pair">
+<tr>
+<td width="50%" valign="top"><img src="img/screen_config_waiting.png" alt="Config page waiting for ignition data" width="320"><br>RPM source Hybrid / Ignition data: waiting, with the button after 10 s</td>
+<td width="50%" valign="top"></td>
+</tr>
+</table>
+
+**RPM source Hybrid or Ignition data:** the tach alone can't tell that the
+engine is stopped, so while the page is open it asks one ignition for a short
+burst of live data every 3 seconds. Until an ignition has answered, the page
+shows **Waiting for ignition data** and reads no settings; it opens by itself
+once one answers ("P-Mag answered: engine stopped."). If the data says the
+engine turns, the unit goes to the E-Mag page.
+
+If neither ignition answers (after power-on they can take up to 45 seconds;
+longer means a wiring or ignition fault), an **Engine is stopped** button
+appears after 10 seconds. Only if the engine really is stopped: tap it, then
+tap **Sure? Tap again** within 3 seconds. The settings are then shown and can
+be written, and a yellow **Unlocked** sits next to the title until the unit
+restarts or any rpm above 50 shows up (which also brings the lock back). The
+tap goes into the log (`LK:`).
 
 ### Not as written
 
@@ -595,11 +638,34 @@ settings can only change while the Config page is open on the unit.
   - **Voltage row:** *Always* (default), *Only below* an rpm (500 to 2800, in
     steps of 100; hidden above it, back 100 rpm below it) or *Never*. Without
     it the rpm row and the TD move closer to the middle.
-  - **RPM shown:** *Tach pulses* (default) or *Ignition data*: the rpm each
-    ignition reports in its data. Only the rpm numbers on the E-Mag page
-    change (same steps of 10 rpm); the TD, the engine lock, the coil bar and
-    voltage row rules and the log always use the tach. With *Ignition data* a
-    side shows `--` after 3 s without data from that ignition.
+  - **RPM source:** where the rpm comes from.
+    - *Tach pulses* (default): the tach inputs, as before.
+    - *Hybrid*: the rpm the ignitions report in their data below a set rpm
+      (800 to 2500 in steps of 100, 1400 by default), the tach at and above it;
+      back to the ignitions' rpm 150 rpm below it. It switches for the whole
+      engine, so a tach fault on one side still shows above the set rpm. Below
+      it the TD isn't armed (no reading, no alarm) and its line reads a calm grey
+      "TD  low rpm" (tach pulses can drop out at idle); above it the TD settles
+      for a second, then reads as usual. Set it below the rpm of your mag check.
+      For installations whose tach reads unreliably at idle.
+    - *Ignition data*: for units without tach wires. The ignitions' rpm only,
+      no TD row (the other rows spread out).
+
+    The rpm in use also drives the coil bar and voltage row rules, the red OFF
+    (5.2) and the vibration orders (CoreS3). The log keeps the raw tach rpm on
+    its `TD:` lines. A side shows `--` after 3 s without data from that ignition.
+
+    With *Hybrid* or *Ignition data* the tach alone can't say the engine is
+    stopped, so the Config, Setup and Wi-Fi pages and the web page's settings,
+    updates and log downloads wait for an ignition's data to say so. The Config
+    page asks for it every 3 s while it is shown (a short burst of live data
+    from one ignition) and, until then, shows *Waiting for ignition data*; it
+    opens by itself once an ignition answers. If neither ignition answers (a
+    wiring fault), an **Engine is stopped** button appears after 10 s: tap it
+    twice (the second tap within 3 s) only if the engine really is stopped. The
+    Config title then shows a yellow *Unlocked* until the unit restarts or any
+    rpm above 50 shows up. Settings writes from the web page need a check from
+    the last 5 s (or that tap).
   - **Lowest brightness:** 5 to 50 % in steps of 5, 15 % by default. The screen
     never goes darker than this, by hand or in Auto (4.1). A brightness set
     below it on the unit goes up to it.
@@ -772,6 +838,7 @@ Each log line starts with a type and the seconds since power-on:
 | `PW:` | Power, every 10 s: the unit's 5 V input as average (lowest..highest), the current (Core2 only), the USB-C voltage (Core2 only), the power chip's temperature and the aircraft bus (latest, then lowest..highest), e.g. `PW: 10.006 5V 4.94 (4.93..4.95) chip 39.3 C bus 12.4 V (12.3..12.5)`. At startup one line says why the unit started, e.g. `PW: 1.950 Start: reset power-on (ROM 1), AXP2101 on by VBUS (04), last off by none (00), batt no, VSYS off 2600 mV` |
 | `VB:` | Vibration (CoreS3 only, not the SE), g RMS: every second while the engine turns, every 10 s with it stopped, e.g. `VB: 123.456 rpm 1800 rms 0.123 1x 0.045 2x 0.067 g` (`1x -- 2x --` below 300 rpm; `lost N` = seconds dropped because the unit was busy) |
 | `FW:` | Firmware: the version running at each start, every update step (from the SD card or the web page, with the uploader's address), cancels, refusals, the first-start check and rollbacks |
+| `LK:` | Engine lock: **Engine is stopped** tapped on the Config page, and when that ended because the engine turned |
 | `CF:` | Settings check: the values stored by each write (with its date in UTC), and after each power-up whether they are still there, e.g. `CF: 5.580 Left settings differ from IGN-MC write 2 on 2026-11-26 01:10 UTC: max ADV`, followed by the values read and written; also Accept and Forget |
 | `SYS:` | Unit messages, web log only (Wi-Fi events, startup) |
 
@@ -838,7 +905,8 @@ its accuracy is unknown, so use it for trends only, not as a real temperature.
 | Screen dark after an engine start, aircraft power on | A voltage dip during the start switched the unit off (see 2.5) | Press the power button once. |
 | `--` on a side | No data from that ignition for 3 s | Check the wiring. After power-up, wait up to about 45 s. |
 | TD LEFT / RIGHT tach lost | No tach pulses from one side | Check that tach wire. |
-| Config page not available | Engine running (tach above 50 rpm) | Stop the engine. |
+| Config page not available | Engine running (tach or ignition data above 50 rpm) | Stop the engine. |
+| Config page: Waiting for ignition data | RPM source Hybrid / Ignition data, no ignition has answered yet | Wait (up to 45 s after power-on); if neither answers, check the wiring, or tap Engine is stopped twice with the engine stopped. |
 | No SD card / SD error | Card missing or unreadable | Insert the card, or format it (FAT32 or exFAT). |
 | TD left/right rpm differ | The two tachs read more than 10 % apart, so no comparison | Check both tach wires. If it stays, one ignition may be missing pulses. |
 | TD tach ppr L2 R1 differ | The ignitions are set to different tach pulses per revolution | Set both to the same tach PPR on the web page (engine stopped). |
@@ -873,7 +941,7 @@ its accuracy is unknown, so use it for trends only, not as a real temperature.
 | Ignition ports | 2 × RS-232, 9600 baud, not isolated |
 | Tach inputs | 2, optocoupled |
 | TD | ±10° display, alarm above 6° for 2 s, armed from 450 rpm |
-| Engine lock | Config, Setup and Wi-Fi blocked above 50 rpm |
+| Engine lock | Config, Setup and Wi-Fi blocked above 50 rpm (tach or ignition data) |
 | Wi-Fi | Off, own access point (WPA2) or client; web page on port 80 |
 | SD card | microSD, FAT16/32 or exFAT |
 

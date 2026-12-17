@@ -11,8 +11,8 @@
 // Rows below the advance boxes. Without the voltage row (Configuration card)
 // its 44 px go half above the rpm row and half to the TD moving up.
 struct EmagPage::Rows {
-  bool volt;
-  int  rpmY, line1, voltY, line2, tdTextY, tdBarY;
+  bool volt, td;
+  int  rpmY, line1, voltY, line2, tdTextY, tdBarY;   // 0 = not drawn
 };
 
 namespace {
@@ -31,8 +31,11 @@ constexpr uint16_t BARS_OFF_RPM  = 2000;
 constexpr uint16_t BARS_ON_RPM   = 1600;
 
 constexpr int ADV_Y     = 46;
-constexpr EmagPage::Rows WITH_VOLT = {true, 100, 122, 144, 166, 181, 200};
-constexpr EmagPage::Rows NO_VOLT   = {false, 115, 137, 0, 0, 166, 185};
+constexpr EmagPage::Rows WITH_VOLT = {true, true, 100, 122, 144, 166, 181, 200};
+constexpr EmagPage::Rows NO_VOLT   = {false, true, 115, 137, 0, 0, 166, 185};
+// Without tach wires (no TD row): the rows spread over its space.
+constexpr EmagPage::Rows NO_TD_VOLT   = {true, false, 112, 144, 176, 0, 0, 0};
+constexpr EmagPage::Rows NO_TD_NOVOLT = {false, false, 140, 0, 0, 0, 0, 0};
 // "Only below N rpm": hidden above N, back below N - VOLT_HYST (no flip-flop).
 constexpr uint16_t VOLT_HYST = 100;
 
@@ -121,17 +124,23 @@ void label(const char* s, int x, int y) {
 
 void EmagPage::onEnter() {
   _stopRightPending = false;   // back within 500 ms: the right stream just stays on
-  for (Side& s : _sides) {
-    s.ign->port().flushInput();
-    s.live = false;
-    s.f = Emag::StreamFrame();
+  // Stream still running (kept in the background, or never stopped): go on with it,
+  // no restart and no "--" while the next frame comes.
+  const bool running = _bgStream || _leaving;
+  _bgStream = _leaving = false;
+  if (!running) {
+    for (Side& s : _sides) {
+      s.ign->port().flushInput();
+      s.live = false;
+      s.f = Emag::StreamFrame();
+    }
+    _step = 0;
+    _enterMs = millis();
   }
   _bars = true;
   _volt = wantVolt();
   _settingsVer = DisplaySettings::version();
   drawStatic();
-  _step = 0;
-  _enterMs = millis();
   _lastDraw = 0;
   _shown = true;
 }
@@ -144,13 +153,30 @@ void EmagPage::repaint() {
 }
 
 void EmagPage::background() {
-  if (_shown) {
-    runStartup();
+  // Decided here, not in onLeave(): the next page is current only after onLeave().
+  if (_leaving || _bgStream) {
+    const bool keep = _keepStream && _keepStream();
+    if (_leaving) {
+      _leaving = false;
+      _bgStream = keep;
+      if (!keep) stopStreams();
+    } else if (!keep) {
+      _bgStream = false;
+      stopStreams();
+    }
+  }
+  if (_shown || _bgStream) {
+    runStartup();   // a page left during the startup finishes it
     for (Side& s : _sides) readSide(s);
+    pickRpm();
   }
   // The TD holds its alarm back while a side reports switched off (mag check).
   // Only this page has the ignition data; elsewhere nothing is reported off.
-  _td.setSideOff(_shown && isOff(_sides[0]), _shown && isOff(_sides[1]));
+  const bool data = _shown || _bgStream;
+  _td.setSideOff(data && isOff(_sides[0]), data && isOff(_sides[1]));
+  // Hybrid: the TD arms only above the switchover (the same engine-wide choice, with its
+  // 150 rpm band). Without stream data it isn't held: the tach is all there is then.
+  _td.setHold(data && DisplaySettings::get().rpmSrc == DisplaySettings::RpmSrc::Hybrid && !_useTach);
   _td.update();
   if (_stopRightPending && millis() - _leaveMs >= SIDE_GAP_MS) {
     _stopRightPending = false;
@@ -162,10 +188,15 @@ void EmagPage::background() {
   }
 }
 
-// The right side is stopped 500 ms later from background(): waiting here would
-// stall loop() for longer than the TD's 0.5 s restart limit.
+// The streams are stopped (or kept) from the next background(). The right side
+// is stopped 500 ms after the left: waiting would stall loop() for longer than
+// the TD's 0.5 s restart limit.
 void EmagPage::onLeave() {
   _shown = false;
+  _leaving = true;
+}
+
+void EmagPage::stopStreams() {
   _sides[0].ign->setStreamMode(Emag::StreamMode::Off);
   _leaveMs = millis();
   _stopRightPending = true;
@@ -194,14 +225,31 @@ void EmagPage::readSide(Side& s) {
   // Only frames since this page was entered count (onEnter cleared the old one).
   uint32_t last = s.ign->lastFrameMs();
   s.live = last != 0 && (int32_t)(last - _enterMs) >= 0 && millis() - last < NO_DATA_MS;
-  // Rpm numbers per the Configuration card: tach pulses, or the ignition's
-  // stream (-1 = "--" without stream data, like the advance). Same steps and hold.
-  if (DisplaySettings::get().rpmSrc == DisplaySettings::RpmSrc::Stream) {
-    if (!s.live) s.shownRpm = -1;
-    else holdRpm(s.shownRpm, s.f.rpm);
-  } else {
-    if (s.shownRpm < 0) s.shownRpm = 0;
-    holdRpm(s.shownRpm, tachRpm(s.tach));   // per reading, not per redraw
+}
+
+bool EmagPage::tdShown() { return DisplaySettings::get().rpmSrc != DisplaySettings::RpmSrc::Stream; }
+
+// Rpm per the RPM source: tach pulses, the ignitions' stream (-1 = "--" without
+// stream data, like the advance), or Hybrid (one choice for the whole engine, made
+// on the stream rpm: the tach may read half at idle). Same steps and hold.
+void EmagPage::pickRpm() {
+  bool anyLive = false;
+  float streamMax = 0;
+  for (const Side& s : _sides)
+    if (s.live) { anyLive = true; streamMax = fmaxf(streamMax, s.f.rpm); }
+  const bool tach = DisplaySettings::useTach(DisplaySettings::get(), anyLive, streamMax, _useTach);
+  for (Side& s : _sides) {
+    if (tach) {
+      s.rpm = tachRpm(s.tach);
+      s.active = s.tach->active();
+      if (s.shownRpm < 0) s.shownRpm = 0;
+      holdRpm(s.shownRpm, s.rpm);          // per reading, not per redraw
+    } else {
+      s.rpm = s.live ? s.f.rpm : 0.0f;
+      s.active = s.live && s.f.rpm > 0;
+      if (!s.live) s.shownRpm = -1;
+      else holdRpm(s.shownRpm, s.rpm);
+    }
   }
 }
 
@@ -213,9 +261,9 @@ bool EmagPage::wantBars() const {
   // Shown: keep while some side is at or below 2000. Hidden: return below 1600.
   uint16_t limit = _bars ? BARS_OFF_RPM + 1 : BARS_ON_RPM;
   for (const Side& s : _sides) {
-    if (!s.tach->active()) continue;
+    if (!s.active) continue;
     anyLive = true;
-    if (s.tach->rpm() < limit) anyLow = true;
+    if (s.rpm < limit) anyLow = true;
   }
   return anyLive ? anyLow : _bars;
 }
@@ -226,11 +274,14 @@ bool EmagPage::wantVolt() const {
   const DisplaySettings::Values& d = DisplaySettings::get();
   if (d.volt == DisplaySettings::Volt::Always) return true;
   if (d.volt == DisplaySettings::Volt::Never) return false;
-  const float rpm = fmaxf(tachRpm(_sides[0].tach), tachRpm(_sides[1].tach));
+  const float rpm = fmaxf(_sides[0].rpm, _sides[1].rpm);
   return _volt ? rpm <= d.voltRpm : rpm < d.voltRpm - VOLT_HYST;
 }
 
-const EmagPage::Rows& EmagPage::rows() const { return _volt ? WITH_VOLT : NO_VOLT; }
+const EmagPage::Rows& EmagPage::rows() const {
+  if (!tdShown()) return _volt ? NO_TD_VOLT : NO_TD_NOVOLT;
+  return _volt ? WITH_VOLT : NO_VOLT;
+}
 
 void EmagPage::update() {
   if (millis() - _lastDraw < DRAW_EVERY_MS) return;
@@ -247,7 +298,7 @@ void EmagPage::update() {
   }
   drawSide(0);
   drawSide(1);
-  drawTd();
+  if (tdShown()) drawTd();
 }
 
 void EmagPage::drawStatic() {
@@ -259,10 +310,18 @@ void EmagPage::drawStatic() {
   M5.Display.drawRoundRect(L.boxX[1], 18, L.boxW, 56, 6, TFT_DARKGREY);
   const Rows& R = rows();
   label("RPM", mid, R.rpmY);
-  M5.Display.drawFastHLine(4, R.line1, L.width - 8, TFT_DARKGREY);
+  if (R.line1) M5.Display.drawFastHLine(4, R.line1, L.width - 8, TFT_DARKGREY);
   if (R.volt) {
     label("V", mid, R.voltY);
-    M5.Display.drawFastHLine(4, R.line2, L.width - 8, TFT_DARKGREY);
+    if (R.line2) M5.Display.drawFastHLine(4, R.line2, L.width - 8, TFT_DARKGREY);
+  }
+  if (!R.td) {
+    if (_bars) {
+      label("L", (BAR_X[0] + BAR_X[1] + BAR_W) / 2, 216);
+      label("R", (BAR_X[2] + BAR_X[3] + BAR_W) / 2, 216);
+      for (int i = 0; i < 4; i++) drawBar(BAR_X[i], 0, false, false);
+    }
+    return;
   }
 
   // TD bar ticks: centre, and the alarm limit on both sides.
@@ -303,7 +362,7 @@ void EmagPage::drawSide(int i) {
 
   M5.Display.setFont(L.valFont);
   M5.Display.setTextPadding(L.valPad);
-  const float rpm = tachRpm(s.tach);
+  const float rpm = s.rpm;
   snprintf(buf, sizeof(buf), "%d", s.shownRpm);
   const Rows& R = rows();
   M5.Display.drawString(s.shownRpm < 0 ? "--" : buf, x, R.rpmY);
@@ -380,11 +439,15 @@ void EmagPage::drawTd() {
   const uint8_t offMask = t.offMask();
   const bool offShown = offMask && t.state() != State::LeftLost && t.state() != State::RightLost &&
                         t.state() != State::RpmDiffer && t.state() != State::PprMismatch;
-  const float maxRpm = fmaxf(tachRpm(_sides[0].tach), tachRpm(_sides[1].tach));
+  const float maxRpm = fmaxf(_sides[0].rpm, _sides[1].rpm);
   const uint16_t offCol = maxRpm > OFF_RED_RPM ? (uint16_t)TFT_RED : (uint16_t)TFT_YELLOW;
+  // Hybrid below the switchover: the TD is held (not armed), and its line stays calm.
+  const bool lowRpm = !_useTach && !t.armed();
   if (offShown) {
     snprintf(buf, sizeof(buf), "TD  %s OFF", offMask == 3 ? "BOTH" : offMask == 1 ? "LEFT" : "RIGHT");
     fg = offCol;
+  } else if (lowRpm) {
+    snprintf(buf, sizeof(buf), "TD  low rpm");
   } else switch (t.state()) {
     case State::NoSignal:  snprintf(buf, sizeof(buf), "TD  no tach signal"); break;
     case State::Low:       snprintf(buf, sizeof(buf), "TD  off below %d rpm", (int)cfg.armRpm); break;

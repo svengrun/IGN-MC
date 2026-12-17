@@ -140,8 +140,14 @@ void WebUi::handleState() {
   j += _lock.locked() ? "true" : "false";
   j += ",\"lockRpm\":";
   j += (int)_lock.rpm();
+  // Why: "turning" (tach / stream above lockRpm) or "unknown" (Hybrid / no tach wires,
+  // not yet known stopped); "ovr" = "Engine is stopped" tapped on the device.
+  j += ",\"lockWhy\":";
+  j += _lock.turning() ? "\"turning\"" : _lock.locked() ? "\"unknown\"" : "\"\"";
+  j += ",\"ovr\":";
+  j += _lock.overridden() ? "true" : "false";
   if (_hooks.statusExtra) _hooks.statusExtra(j);
-  // Configuration card: "disp":{coil,vm,vr,rs,bmin}, "rst":{wait,msg}
+  // Configuration card: "disp":{coil,vm,vr,rs,rc,bmin}, "rst":{wait,msg}
   const DisplaySettings::Values& d = DisplaySettings::get();
   j += ",\"disp\":{\"coil\":";
   j += d.coilAllRpm ? 1 : 0;
@@ -151,6 +157,8 @@ void WebUi::handleState() {
   j += (int)d.voltRpm;
   j += ",\"rs\":";
   j += (int)d.rpmSrc;
+  j += ",\"rc\":";
+  j += (int)d.cutRpm;
   if (_hooks.lowestBrightness) {
     j += ",\"bmin\":";
     j += _hooks.lowestBrightness();
@@ -251,9 +259,18 @@ bool WebUi::readSide(char prefix, ConfigPoller::Settings& s) {
   return true;
 }
 
+// Settings writes need the engine known stopped right now (Hybrid / no tach wires:
+// a stream check from the last few seconds, or "Engine is stopped" tapped).
+bool WebUi::settingsRefused() {
+  if (!_lock.settingsLocked()) return false;
+  sendError(423, _lock.turning() ? "Engine turning: settings are blocked"
+                                 : "Engine state not known yet: open the Config page on the device");
+  return true;
+}
+
 void WebUi::handleConfig() {
   if (!fromPage()) return sendError(403, "Missing X-IGN-MC header");
-  if (_lock.locked()) return sendError(423, "Engine turning: settings are blocked");
+  if (settingsRefused()) return;
   ConfigPoller::Settings l, r;
   const bool wl = _server.hasArg("l"), wr = _server.hasArg("r");
   if ((wl && !readSide('l', l)) || (wr && !readSide('r', r))) return sendError(400, "Bad values");
@@ -267,7 +284,7 @@ void WebUi::handleConfig() {
 // side's stored-check record, after a deliberate change made with another tool.
 void WebUi::handleStored() {
   if (!fromPage()) return sendError(403, "Missing X-IGN-MC header");
-  if (_lock.locked()) return sendError(423, "Engine turning: settings are blocked");
+  if (settingsRefused()) return;
   const String side = _server.arg("side"), act = _server.arg("act");
   if ((side != "0" && side != "1") || (act != "accept" && act != "forget")) return sendError(400, "Bad request");
   if (!_poller.running()) return sendError(409, "Open the Config page on the device first");
@@ -324,6 +341,8 @@ void WebUi::handleDisplay() {
   // rs missing (a page loaded before this option existed): keep the current source
   v.rpmSrc = _server.hasArg("rs") ? (DisplaySettings::RpmSrc)_server.arg("rs").toInt()
                                   : DisplaySettings::get().rpmSrc;
+  // rc missing (an older page): keep the cutover
+  v.cutRpm = _server.hasArg("rc") ? (uint16_t)_server.arg("rc").toInt() : DisplaySettings::get().cutRpm;
   // bmin missing (a page loaded before this option existed): keep the lowest brightness
   const bool hasLowest = _server.hasArg("bmin") && _hooks.setLowestBrightness;
   const int lowest = hasLowest ? _server.arg("bmin").toInt() : -1;
@@ -336,9 +355,13 @@ void WebUi::handleDisplay() {
   else snprintf(volt, sizeof(volt), "%s", v.volt == DisplaySettings::Volt::Always ? "always" : "never");
   char low[32] = "";
   if (hasLowest) snprintf(low, sizeof(low), ", lowest brightness %d %%", lowest);
+  char src[48];
+  if (v.rpmSrc == DisplaySettings::RpmSrc::Hybrid)
+    snprintf(src, sizeof(src), "hybrid (ignition data below %u rpm)", v.cutRpm);
+  else snprintf(src, sizeof(src), "%s", v.rpmSrc == DisplaySettings::RpmSrc::Stream
+                                          ? "ignition data (no tach wires)" : "tach pulses");
   _log.console("Display options set on the web page: coil bars %s, voltage row %s, rpm from %s%s",
-               v.coilAllRpm ? "at all rpm" : "hidden above 2000 rpm", volt,
-               v.rpmSrc == DisplaySettings::RpmSrc::Stream ? "ignition data" : "tach pulses", low);
+               v.coilAllRpm ? "at all rpm" : "hidden above 2000 rpm", volt, src, low);
   _server.send(204);
 }
 

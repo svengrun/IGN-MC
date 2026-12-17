@@ -94,8 +94,8 @@ button.dng{border-color:var(--bad);color:var(--bad)}
 <div class="sub">E-Mag page</div>
 <table class="cf"><tr><td style="width:34%">Coil bars</td><td><select id="dCoil"><option value="0">Hide above 2000 rpm (default)</option><option value="1">Show at all rpm</option></select></td></tr>
 <tr><td>Voltage row</td><td><div class="row"><select id="dVm"><option value="0">Always (default)</option><option value="1">Only below</option><option value="2">Never</option></select><span id="dVrBox" class="row"><input id="dVr" type="number" value="2000" step="100" min="500" max="2800" style="width:90px"><span class="mut">rpm</span></span></div></td></tr>
-<tr><td>RPM shown</td><td><select id="dRs"><option value="0">Tach pulses (default)</option><option value="1">Ignition data</option></select></td></tr></table>
-<div class="mut" style="margin-top:6px">Coil bars at all rpm: the values stay small and the bars keep their colours above 2000 rpm. The coil data is less reliable at high rpm. RPM shown: only the rpm numbers on the E-Mag page; the TD, the engine lock and the other rules always use the tach.</div>
+<tr><td>RPM source</td><td><div class="row"><select id="dRs"><option value="0">Tach pulses (default)</option><option value="2">Hybrid</option><option value="1">Ignition data (no tach wires)</option></select><span id="dRcBox" class="row"><span class="mut">tach from</span><input id="dRc" type="number" value="1400" step="100" min="800" max="2500" style="width:90px"><span class="mut">rpm</span></span></div></td></tr></table>
+<div class="mut" style="margin-top:6px">Coil bars at all rpm: the values stay small and the bars keep their colours above 2000 rpm. The coil data is less reliable at high rpm. RPM source: Hybrid uses the ignitions' rpm below the set rpm (tach pulses can drop out at idle) and the tach above it, for the whole engine; below it the TD isn't armed (set it below your mag check rpm). Ignition data: for units without tach wires, no TD row. With either, the settings and updates wait until an ignition says the engine is stopped (or "Engine is stopped" is tapped on the device's Config page). The log keeps the raw tach rpm.</div>
 <div class="sub" style="margin-top:10px">Screen</div>
 <table class="cf"><tr><td style="width:34%">Lowest brightness</td><td><select id="dBmin"><option value="5">5 %</option><option value="10">10 %</option><option value="15">15 % (default)</option><option value="20">20 %</option><option value="25">25 %</option><option value="30">30 %</option><option value="35">35 %</option><option value="40">40 %</option><option value="45">45 %</option><option value="50">50 %</option></select></td></tr></table>
 <div class="mut" style="margin-top:6px">The screen never goes darker than this, by hand or in Auto, so it stays readable. The Brightness page marks it on the slider.</div>
@@ -173,7 +173,7 @@ function paint(){if(!st)return;const c=st.cfg,blocked=st.locked||!c.on;
   const d=st&&st.cfg.sides[s],u=d?d.u:null;fw[s].textContent=u===null?'--':u<=32?u+' (not supported)':''+u;fw[s].style.color=u!==null&&u<=32?'var(--bad)':''}
  const any=Object.keys(edit[0]).length+Object.keys(edit[1]).length>0;
  $('write').disabled=blocked||!any||writing;$('copy').disabled=blocked||writing;$('undo').disabled=!any||writing;
- $('lockBan').hidden=!st.locked;const on=$('cfgOn');on.hidden=st.locked;
+ $('lockBan').hidden=!st.locked;$('lockBan').textContent=lockText('ignition settings and firmware updates are blocked.');const on=$('cfgOn');on.hidden=st.locked;
  on.textContent=c.on?'The device shows its Config page: settings can be changed.':'To change settings, open the Config page on the device itself.';
  on.className=c.on?'msg ok':'mut';
  storedPaint(c);
@@ -215,7 +215,7 @@ $('copy').onclick=()=>{for(const f of F){const v=f.k in edit[0]?edit[0][f.k]:cur
 $('undo').onclick=()=>{edit=[{},{}];msg('cfgMsg','');paint()};
 
 async function poll(){try{const r=await fetch('/api/state');st=await r.json();const c=st.cfg;
- $('eng').textContent=st.locked?'Engine turning':'Engine stopped';$('eng').className='badge '+(st.locked?'bad':'ok');
+ const why=st.lockWhy||(st.locked?'turning':'');$('eng').textContent=why==='turning'?'Engine turning':why==='unknown'?'Engine state unknown':st.ovr?'Engine stopped (by hand)':'Engine stopped';$('eng').className='badge '+(why==='turning'?'bad':why==='unknown'?'':'ok');
  $('info').textContent='FW '+st.fw;
  const p=st.pw;$('pwCard').hidden=!p&&st.bus===undefined;
  $('pwBus').textContent=st.bus!==undefined?st.bus.toFixed(1)+' V':'--';
@@ -306,13 +306,14 @@ $('wsave').onclick=()=>wifi(false);$('wcli').onclick=()=>wifi(true);
 // Configuration card: E-Mag page options (filled from /api/state until edited) and the
 // factory reset, which only asks the device: someone has to tap Reset on its screen.
 let dispEdit=false,rstWait=false;
-function dispShowVr(){$('dVrBox').style.display=$('dVm').value==='1'?'':'none'}
-function dispPaint(){const d=st&&st.disp;if(!d||dispEdit)return;$('dCoil').value=String(d.coil);$('dVm').value=String(d.vm);$('dVr').value=d.vr;$('dRs').value=String(d.rs||0);if(d.bmin!=null)$('dBmin').value=String(d.bmin);dispShowVr()}
-for(const id of ['dCoil','dVm','dVr','dRs','dBmin'])$(id).oninput=()=>{dispEdit=true;dispShowVr();msg('dMsg','')};
+function dispShowVr(){$('dVrBox').style.display=$('dVm').value==='1'?'':'none';$('dRcBox').style.display=$('dRs').value==='2'?'':'none'}
+function dispPaint(){const d=st&&st.disp;if(!d||dispEdit)return;$('dCoil').value=String(d.coil);$('dVm').value=String(d.vm);$('dVr').value=d.vr;$('dRs').value=String(d.rs||0);if(d.rc!=null)$('dRc').value=d.rc;if(d.bmin!=null)$('dBmin').value=String(d.bmin);dispShowVr()}
+for(const id of ['dCoil','dVm','dVr','dRs','dRc','dBmin'])$(id).oninput=()=>{dispEdit=true;dispShowVr();msg('dMsg','')};
 $('dUndo').onclick=()=>{dispEdit=false;dispPaint();msg('dMsg','')};
-$('dSave').onclick=async()=>{const vr=+$('dVr').value;
+$('dSave').onclick=async()=>{const vr=+$('dVr').value,rc=+$('dRc').value;
  if(!(vr>=500&&vr<=2800&&vr%100===0)){msg('dMsg','Rpm: 500 to 2800, in steps of 100','bad');return}
- try{await post('/api/display',new URLSearchParams({coil:$('dCoil').value,vm:$('dVm').value,vr,rs:$('dRs').value,bmin:$('dBmin').value}));dispEdit=false;msg('dMsg','Saved','ok')}catch(e){msg('dMsg',e.message,'bad')}};
+ if(!(rc>=800&&rc<=2500&&rc%100===0)){msg('dMsg','Hybrid rpm: 800 to 2500, in steps of 100','bad');return}
+ try{await post('/api/display',new URLSearchParams({coil:$('dCoil').value,vm:$('dVm').value,vr,rs:$('dRs').value,rc,bmin:$('dBmin').value}));dispEdit=false;msg('dMsg','Saved','ok')}catch(e){msg('dMsg',e.message,'bad')}};
 $('rst').onclick=async()=>{const w=$('rWifi').checked;
  if(!confirm('Reset to factory defaults'+(w?', Wi-Fi included':'')+'? Then confirm it on the device\'s screen.'))return;
  try{await post('/api/reset',new URLSearchParams({wifi:w?1:0}));rstWait=true;msg('rMsg','Confirm the reset on the device\'s screen within 2 minutes.','warn')}catch(e){msg('rMsg',e.message,'bad')}};
@@ -344,7 +345,8 @@ function lfPaint(){const t=$('lfTab');t.textContent='';if(!lf)return;
  $('lfAllB').disabled=lfBusy||!files.length;$('lfRef').disabled=lfBusy}
 async function lfLoad(){if(lfBusy||(st&&st.locked))return;try{const r=await fetch('/api/logs');
  if(!r.ok){if(r.status!==423)msg('lfMsg',await r.text(),'bad');return}lf=await r.json();lfPaint()}catch(e){}}
-function lfLocked(l){if(l===lfWasLocked)return;lfWasLocked=l;$('lfLock').hidden=!l;$('lfBody').hidden=l;if(!l)lfLoad()}
+function lockText(what){return st&&st.lockWhy==='unknown'?'Engine state not known yet (no tach signal and no word from the ignitions): '+what+' Opening the Config page on the device checks it.':'Engine turning above 50 rpm: '+what}
+function lfLocked(l){$('lfLock').textContent=lockText('log file downloads are blocked, so they can\'t slow the display or the logging.');if(l===lfWasLocked)return;lfWasLocked=l;$('lfLock').hidden=!l;$('lfBody').hidden=l;if(!l)lfLoad()}
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(u){let c=~0;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return ~c>>>0}
 function zipOf(files){const d=new Date(),tm=d.getHours()<<11|d.getMinutes()<<5|d.getSeconds()>>1,

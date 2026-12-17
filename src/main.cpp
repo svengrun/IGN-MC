@@ -231,6 +231,21 @@ float tachRpm() {
   return l > 0 && r > 0 ? (l + r) / 2 : l > 0 ? l : r;
 }
 
+// Engine rpm for the vibration orders: the tach, or (RPM source Hybrid / no tach
+// wires) the ignitions' stream while it has fresh frames (it is right at every rpm).
+float engineRpm() {
+  if (DisplaySettings::get().rpmSrc == DisplaySettings::RpmSrc::Tach) return tachRpm();
+  float sum = 0;
+  int n = 0;
+  for (EmagIgnition* ign : {&emagLeft, &emagRight}) {
+    const uint32_t ms = ign->lastFrameMs();
+    if (ms == 0 || millis() - ms > EngineLock::FRESH_MS || ign->frame().rpm == 0) continue;
+    sum += ign->frame().rpm;
+    n++;
+  }
+  return n ? sum / n : tachRpm();
+}
+
 void logVibration() {
   static uint32_t lostSinceLine = 0;
   static uint32_t lastIdleLine = 0;
@@ -247,7 +262,7 @@ void logVibration() {
     for (int i = 0; i < n; i++) {
       vibration.add(buf[3 * i], buf[3 * i + 1], buf[3 * i + 2]);
       if (!vibration.full()) continue;
-      const float rpm = tachRpm();
+      const float rpm = engineRpm();
       lastVibration = vibration.compute(rpm);
       lastVibrationRpm = rpm;
       vibration.clear();
@@ -426,7 +441,21 @@ bool updateTach() {
   lastTach = millis();
   tachLeft.update();
   tachRight.update();
+  engineLock.update();
   return true;
+}
+
+// Engine lock: needs the stream in Hybrid / no-tach mode (RPM source); the stream's
+// rpm comes from the two ignitions. "Engine is stopped" tapped / cleared goes to the log.
+void updateEngineLock() {
+  engineLock.setNeedStream(DisplaySettings::get().rpmSrc != DisplaySettings::RpmSrc::Tach);
+  engineLock.update();
+  static bool overridden = false;
+  if (engineLock.overridden() != overridden) {
+    overridden = engineLock.overridden();
+    serialLog.record("LK", "%s", overridden ? "Engine is stopped: tapped on the device (no rpm source)"
+                                      : "Engine is stopped override ended: engine turning");
+  }
 }
 
 WebUi::Hooks webHooks() {
@@ -765,6 +794,15 @@ void setup() {
   pages.setButtonPages(&brightnessPage, &emagPage, &configPage);   // Core2 touch buttons L / M / R
                                    // (the CoreS3 has none: swipes only)
   pages.setFallbackPage(&emagPage);   // shown while the Config page is blocked
+  engineLock.setStream([](int side, uint32_t& ms, float& rpm) {
+    const EmagIgnition& ign = side ? emagRight : emagLeft;
+    ms = ign.lastFrameMs();
+    rpm = ign.frame().rpm;
+  });
+  updateEngineLock();
+  // Engine turning and the Brightness page shown (the only other page then): the
+  // P-Mag stream keeps running, so the log has no gap. Stopped once the engine stops.
+  emagPage.setKeepStream([] { return pages.currentPage() == &brightnessPage && engineLock.turning(); });
 
   // Boot: Config page, unless a tach reads above CONFIG_BLOCK_RPM (then E-Mag,
   // via the fallback). Always BOOT_TACH_MS, even with the engine turning.
@@ -783,6 +821,7 @@ void loop() {
     trackBus();                    // its range for the PW: line
     supply.update();               // power chip readings for the PW: line
   }
+  updateEngineLock();
   brightness.update();             // auto brightness (CoreS3 light sensor)
   storedCheck.update();            // compares the first settings read after power-up
   serialLog.update();

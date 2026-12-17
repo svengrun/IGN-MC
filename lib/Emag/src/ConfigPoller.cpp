@@ -57,11 +57,17 @@ void ConfigPoller::start() {
   _pending = false;
   _sentMs = 0;
   _retryI0 = -1;
+  _checking = false;
+  _checkMs = millis() - CHECK_EVERY_MS;    // first check as soon as the startup is done
   if (_wState == WriteState::Writing || _wState == WriteState::Verifying) _wState = WriteState::Idle;
   _changes++;
 }
 
 void ConfigPoller::stop() {
+  if (_checking) {                         // don't leave a stream running
+    _sides[_checkSide].ign->setStreamMode(Emag::StreamMode::Off);
+    _checking = false;
+  }
   if (_wState == WriteState::Writing)
     finishWrite(WriteState::Failed, "Stopped: Config page left (engine turning?)");
   else if (_wState == WriteState::Verifying)   // every /W was echoed: stored, just not read back
@@ -370,6 +376,7 @@ void ConfigPoller::update() {
     stepWrite();
     return;
   }
+  if (stepCheck()) return;
   if (_wState == WriteState::Verifying && _cfgIndex > SWEEP_LEN) {
     if ((int32_t)(millis() - _wAt) < 0) return;
     _cfgIndex = 0;                         // read-back sweep
@@ -380,7 +387,31 @@ void ConfigPoller::update() {
   const uint32_t gap = (_cfgIndex <= SWEEP_LEN || _fastProps > 0) ? GAP_MS : PROP_GAP_MS;
   if (_pending || millis() - _sentMs < GAP_MS) return;
   if (retrySilent()) return;
-  if (millis() - _sentMs >= gap) sendNext();
+  if (_sweepOn && millis() - _sentMs >= gap) sendNext();
+}
+
+// Stream check: "/I1" to one side, its first frame (EmagIgnition records the time
+// and rpm, which EngineLock reads), "/I0". Started only between requests.
+bool ConfigPoller::stepCheck() {
+  if (_checking) {
+    Side& s = _sides[_checkSide];
+    const bool got = (int32_t)(s.ign->lastFrameMs() - _checkMs) > 0;
+    if (!got && millis() - _checkMs < CHECK_WAIT_MS) return true;
+    s.ign->setStreamMode(Emag::StreamMode::Off);
+    if (got) s.lastReply = millis();       // it talks: no "/*" retry needed
+    else     _checkSide ^= 1;              // no frame: try the other side next time
+    _checking = false;
+    _sentMs = millis();
+    _pending = false;
+    return true;
+  }
+  if (!_checkOn || _wState == WriteState::Writing || _wState == WriteState::Verifying) return false;
+  if (_pending || millis() - _sentMs < GAP_MS || millis() - _checkMs < CHECK_EVERY_MS) return false;
+  _sides[_checkSide].ign->setStreamMode(Emag::StreamMode::Hex);
+  _checking = true;
+  _checkMs = millis();
+  _sentMs = millis();
+  return true;
 }
 
 // A P-Mag that isn't talking yet ignores requests until it gets "/*". A side

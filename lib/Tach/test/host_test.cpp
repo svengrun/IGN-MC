@@ -287,6 +287,29 @@ int main() {
     CHECK(at11 == State::Ok && at15 == State::Alarm, "fault after off: %d then %d", (int)at11, (int)at15);
   }
 
+  // Hold (Hybrid below the switchover): not armed while held, settles and arms after release.
+  {
+    TdCalc calc;
+    calc.setPpr(2, 2);
+    const double period = 60.0 / (1800.0 * 2);
+    double next = 0.1;
+    State held = {}, after = {}, at = {};
+    for (double now = 0; now < 8.0; now += 0.02) {
+      for (; next <= now; next += period) {
+        const uint32_t tick = 12345 + (uint32_t)(uint64_t)llround(next * 80e6);
+        calc.addLeft(tick, (uint32_t)(now * 1000));
+        calc.addRight(tick, (uint32_t)(now * 1000));
+      }
+      calc.setHold(now > 2.0 && now < 5.0);
+      calc.update((uint32_t)(now * 1000));
+      if (fabs(now - 1.9) < 0.011) at = calc.state();
+      if (fabs(now - 4.9) < 0.011) held = calc.state();
+      if (fabs(now - 5.5) < 0.011) after = calc.state();
+    }
+    CHECK(at == State::Ok && held == State::Low && after == State::Settling && calc.state() == State::Ok,
+          "hold: %d %d %d %d", (int)at, (int)held, (int)after, (int)calc.state());
+  }
+
   if (failures) { printf("%d failure(s)\n", failures); return 1; }
   printf("TdCalc: all tests passed\n");
   return 0;

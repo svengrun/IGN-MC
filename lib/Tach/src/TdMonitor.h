@@ -16,6 +16,7 @@ public:
 
   void update();   // also picks up a ppr change of either TachInput
   void setSideOff(bool left, bool right);   // TdCalc::setSideOff, now
+  void setHold(bool hold) { _calc.setHold(hold); }
   const TdCalc& calc() const { return _calc; }
 
 private:

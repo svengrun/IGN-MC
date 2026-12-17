@@ -27,6 +27,14 @@
 //    /L is not editable: it sends the LED mode read from
 //    that side, which must be fresh and valid (0..3) like the other settings,
 //    or the write is refused. Then a sweep reads everything back and compares.
+//  - Stream check (setStreamCheck(true): RPM source Hybrid or no tach wires,
+//    tach not turning): every CHECK_EVERY_MS one side's stream is switched on
+//    ("/I1") until its first frame (at most CHECK_WAIT_MS), then off ("/I0"),
+//    so EngineLock gets a fresh rpm while this page is shown. The side that
+//    answered last is asked again; one that didn't answer hands over to the
+//    other. Not during a write.
+//  - setSweep(false): no settings requests (the Config page waits for the
+//    engine to be known stopped); startup, retries and stream checks go on.
 // No UI code in here.
 
 #include <stdint.h>
@@ -62,6 +70,8 @@ public:
   static constexpr uint32_t SIDE_GAP_MS  = 1000;   // after /W, before the other side
   static constexpr uint32_t FRESH_MS     = 15000;  // a write needs all settings read this recently
   static constexpr uint32_t RETRY_MS     = 3000;   // silent side: "/*" + "/I0" again at most this often
+  static constexpr uint32_t CHECK_EVERY_MS = 3000; // stream check: one side this often
+  static constexpr uint32_t CHECK_WAIT_MS  = 800;  // stream check: wait this long for a frame
 
   enum class WriteState : uint8_t { Idle, Writing, Verifying, Done, Failed };
 
@@ -97,6 +107,9 @@ public:
   const char* writeMessage() const { return _wMsg; }
   uint32_t    writeEndMs() const { return _wEndMs; }   // when Done / Failed was set
 
+  void setStreamCheck(bool on) { _checkOn = on; }
+  void setSweep(bool on) { _sweepOn = on; }
+
   void setPprListener(PprListener f, void* ctx) { _pprCb = f; _pprCtx = ctx; }
   void setFlashListener(FlashListener f, void* ctx) { _flashCb = f; _flashCtx = ctx; }
 
@@ -119,6 +132,7 @@ private:
   void afterFlash();                   // /W confirmed: other side, or read back
   void verify();
   bool retrySilent();                  // true if it sent something
+  bool stepCheck();                    // stream check; true while it holds the ports
   Emag::Command writeCommand(int f) const;
   bool matches(int side, int f) const;   // read value equals the one being written
 
@@ -137,6 +151,13 @@ private:
   uint32_t _sentMs = 0;
   int      _retrySide = 0;             // side checked first for a "/*" retry
   int      _retryI0 = -1;              // side due its "/I0" after a retry "/*"
+
+  // Stream check
+  bool     _checkOn = false;
+  bool     _sweepOn = true;
+  bool     _checking = false;          // "/I1" sent, waiting for a frame
+  int      _checkSide = 0;
+  uint32_t _checkMs = 0;               // last check started
 
   // Write
   WriteState _wState = WriteState::Idle;

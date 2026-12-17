@@ -160,6 +160,11 @@ void TdCalc::update(uint32_t nowMs) {
     disarm(State::NoSignal);
     return;
   }
+  if (_hold) {          // below the Hybrid switchover: tach lost, rpm differ etc. don't count either
+    _haveAvg = false;
+    disarm(State::Low);
+    return;
+  }
   if (lAct != rAct) {   // one side silent: tach lost if the other is running
     _haveAvg = false;
     const float rpm = lAct ? rpmLeft() : rpmRight();
