@@ -71,7 +71,7 @@ public:
   static constexpr uint32_t FRESH_MS     = 15000;  // a write needs all settings read this recently
   static constexpr uint32_t RETRY_MS     = 3000;   // silent side: "/*" + "/I0" again at most this often
   static constexpr uint32_t CHECK_EVERY_MS = 3000; // stream check: one side this often
-  static constexpr uint32_t CHECK_WAIT_MS  = 800;  // stream check: wait this long for a frame
+  static constexpr uint32_t CHECK_WAIT_MS  = 1200; // stream check: wait this long for a frame (P-Mags send one a second)
 
   enum class WriteState : uint8_t { Idle, Writing, Verifying, Done, Failed };
 
