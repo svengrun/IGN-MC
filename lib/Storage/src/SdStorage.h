@@ -45,15 +45,20 @@ public:
 
   // Log files for the web page: LOGnnnn.TXT in the root folder, newest (highest number)
   // first, at most max. seconds = the time stamp of the file's last line (seconds since
-  // that power-on, so about how long the unit ran), < 0 if none was found; it's read from
-  // the file's end once per file and size, then cached.
+  // that power-on, so about how long the unit ran), -1 if none was found. listLogs() only
+  // reads the directory and what is cached: STAMP_UNREAD = not read yet. readStamp()
+  // reads it from the file's end, one file per call (with hundreds of logs, reading all
+  // of them at once held loop() for over 8 s).
   struct LogInfo {
     char     name[13];
     uint32_t size;
     float    seconds;
+    uint32_t index;     // place in the directory: opening by name searches all of it
   };
+  static constexpr float STAMP_UNREAD = -2;
   static constexpr int LOG_LIST_MAX = 200;   // listLogs() returns at most this many (all cached)
   int listLogs(LogInfo* out, int max);
+  bool readStamp(LogInfo& e);   // false = was cached already, the card wasn't read
   static bool isLogName(const char* name);   // LOGnnnn.TXT (any case), nothing else
 
   // A second reader for web downloads, so it never disturbs the firmware reader above.

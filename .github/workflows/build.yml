@@ -86,6 +86,11 @@ jobs:
           c++ -std=c++17 -Wall -Ilib/Brightness/src lib/Brightness/test/host_test.cpp lib/Brightness/src/BrightnessCalc.cpp lib/Brightness/src/BacklightMap.cpp -o brightness_test
           ./brightness_test
 
+      - name: Host test, web requests
+        run: |
+          c++ -std=c++17 -Wall -Ilib/Web/src lib/Web/test/host_test.cpp lib/Web/src/RequestCheck.cpp -o web_test
+          ./web_test
+
       - name: Host test, vibration
         run: |
           c++ -std=c++17 -Wall -Ilib/Vibration/src lib/Vibration/test/host_test.cpp lib/Vibration/src/VibrationCalc.cpp -o vibration_test

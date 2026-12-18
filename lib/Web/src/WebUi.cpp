@@ -72,7 +72,9 @@ void WebUi::update() {
     begin();
   }
   _server.handleClient();
+  _server.pumpReplies();
   pumpDownload();
+  stepStamps();
   if (_staged) {
     if (_lock.locked())                          cancelInstall("Engine turning: update cancelled");
     else if (millis() - _stagedAt >= STAGE_MS)   cancelInstall("Not confirmed on the device in time");
@@ -559,6 +561,8 @@ void WebUi::handleLogs() {
   char info[32];
   _sd.info(info, sizeof(info));
   const int n = _sd.listLogs(_logList, LOGS_MAX);
+  _logCount = n;
+  _stampAt = 0;
   String j;
   j.reserve(120 + n * 48);
   j += "{\"sd\":";
@@ -577,6 +581,14 @@ void WebUi::handleLogs() {
   j += "]}";
   _server.sendHeader("Cache-Control", "no-cache");
   _server.send(200, "application/json", j);
+}
+
+// After a list: one file from the card per call, newest first. Stops while the engine
+// turns; the next list starts over with what is still missing.
+void WebUi::stepStamps() {
+  if (_stampAt >= _logCount || _lock.locked()) return;
+  while (_stampAt < _logCount)
+    if (_sd.readStamp(_logList[_stampAt++])) return;
 }
 
 void WebUi::handleLogFile() {
@@ -607,6 +619,7 @@ void WebUi::pumpDownload() {
   if (_dlLeft == 0 && _dlOff == _dlLen) return endDownload(nullptr);
   if (_lock.locked()) return endDownload("engine turning");
   if (!_dlClient.connected()) return endDownload("connection closed");
+  if (_server.sending(_dlClient)) return;   // its headers aren't out yet
   const uint32_t t0 = micros();
   while (micros() - t0 < DL_SLICE_US) {
     if (_dlOff == _dlLen) {

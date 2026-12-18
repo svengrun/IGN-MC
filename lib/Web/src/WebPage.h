@@ -322,9 +322,9 @@ $('rst').onclick=async()=>{const w=$('rWifi').checked;
 // one after the other and pack them into a zip here in the browser (stored, not compressed),
 // so the device only ever sends single files. "New" = numbers above the highest one saved
 // before (remembered in this browser; a card with lower numbers counts as a new card).
-let lf=null,lfShowAll=false,lfBusy=false,lfWasLocked=null;
+let lf=null,lfShowAll=false,lfBusy=false,lfWasLocked=null,lfTimer;
 const fmtSize=b=>b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
-const fmtLen=t=>t<0?'--':Math.floor(t/3600)+' h '+String(Math.floor(t%3600/60)).padStart(2,'0')+' min';
+const fmtLen=t=>t===-2?'...':t<0?'--':Math.floor(t/3600)+' h '+String(Math.floor(t%3600/60)).padStart(2,'0')+' min';
 const lfNum=n=>+n.slice(3,7);
 function lfLast(){let l=0;try{l=+localStorage.getItem('lfLast')||0}catch(e){}
  if(lf&&lf.files.length&&l>lfNum(lf.files[0].n))l=0;return l}
@@ -344,7 +344,8 @@ function lfPaint(){const t=$('lfTab');t.textContent='';if(!lf)return;
  const k=lfNewList().length;$('lfNew').textContent='Download new ('+k+')';$('lfNew').disabled=lfBusy||!k;
  $('lfAllB').disabled=lfBusy||!files.length;$('lfRef').disabled=lfBusy}
 async function lfLoad(){if(lfBusy||(st&&st.locked))return;try{const r=await fetch('/api/logs');
- if(!r.ok){if(r.status!==423)msg('lfMsg',await r.text(),'bad');return}lf=await r.json();lfPaint()}catch(e){}}
+ if(!r.ok){if(r.status!==423)msg('lfMsg',await r.text(),'bad');return}lf=await r.json();lfPaint();
+ clearTimeout(lfTimer);if(lf.files.some(f=>f.t===-2))lfTimer=setTimeout(()=>{if(!document.hidden)lfLoad()},2000)}catch(e){}}
 function lockText(what){return st&&st.lockWhy==='unknown'?'Engine state not known yet (no tach signal and no word from the ignitions): '+what+' Opening the Config page on the device checks it.':'Engine turning above 50 rpm: '+what}
 function lfLocked(l){$('lfLock').textContent=lockText('log file downloads are blocked, so they can\'t slow the display or the logging.');if(l===lfWasLocked)return;lfWasLocked=l;$('lfLock').hidden=!l;$('lfBody').hidden=l;if(!l)lfLoad()}
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();

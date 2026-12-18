@@ -9,7 +9,8 @@
 // it), and the AP itself is WPA2.
 // Settings writes and installs are refused while the engine lock is set.
 // Every upload and install step is logged as an "FW:" line (SD, USB, web log).
-// Runs in loop() like everything else (Arduino WebServer, no extra task).
+// Runs in loop() like everything else (no extra task), without waiting on the network
+// (GatedWebServer); only the file in a firmware upload holds loop().
 //
 //   GET  /             the page
 //   GET  /api/state    JSON: engine, power, settings of both sides, write state
@@ -27,7 +28,8 @@
 //                      vr=500..2800 (steps of 100): the E-Mag page options (DisplaySettings)
 //   POST /api/reset    wifi=0|1: factory reset (FactoryReset), done only once someone taps
 //                      Reset on the device within RESET_MS: confirmReset() / cancelReset()
-//   GET  /api/logs     JSON: the SD card's LOGnnnn.TXT files (name, size, last time stamp)
+//   GET  /api/logs     JSON: the SD card's LOGnnnn.TXT files (name, size, last time stamp;
+//                      -2 = not read yet, they are read one per loop() after the answer)
 //   GET  /api/logfile?n=LOG0001.TXT   one log file. Sent a few KB per loop pass without
 //                      waiting on the network, so the display and the TD keep running;
 //                      one download at a time. Both refused (423) while the engine turns,
@@ -37,11 +39,11 @@
 // rebinding). A refused upload is answered at once and its connection dropped.
 
 #include <Arduino.h>
-#include <WebServer.h>
 #include <functional>
 #include "ConfigPoller.h"
 #include "StoredCheck.h"
 #include "FwImage.h"
+#include "GatedWebServer.h"
 #include "EngineLock.h"
 #include "SdStorage.h"
 #include "SerialLogger.h"
@@ -103,6 +105,7 @@ private:
   void handleLogs();
   void handleLogFile();
   void pumpDownload();
+  void stepStamps();   // reads one log file's length
   void endDownload(const char* why);   // nullptr = complete
   void handleUpload();
   void finishUpload();
@@ -116,7 +119,7 @@ private:
   SdStorage&          _sd;
   const char*         _version;
   Hooks               _hooks;
-  WebServer           _server{80};
+  GatedWebServer      _server{80, "/api/update"};
   bool                _started = false;
   char*               _logBuf = nullptr;
 
@@ -141,6 +144,7 @@ private:
   static constexpr uint32_t DL_SLICE_US = 4000;    // at most this long per loop pass
   static constexpr uint32_t DL_IDLE_MS = 20000;    // no progress this long: stopped
   SdStorage::LogInfo* _logList = nullptr;
+  int                 _logCount = 0, _stampAt = 0;   // log lengths still to read: stepStamps()
   bool       _dlActive = false;
   NetworkClient _dlClient;
   char       _dlName[16] = "";

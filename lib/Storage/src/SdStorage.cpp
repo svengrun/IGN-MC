@@ -212,6 +212,12 @@ float lastStamp(FsFile& f) {
 constexpr int STAMP_CACHE = SdStorage::LOG_LIST_MAX;   // a whole list stays cached
 SdStorage::LogInfo stampCache[STAMP_CACHE];
 int stampNext = 0;
+
+int stampOf(const char* name) {   // its place in the cache, -1 = not there
+  for (int c = 0; c < STAMP_CACHE; c++)
+    if (strcasecmp(stampCache[c].name, name) == 0) return c;
+  return -1;
+}
 }  // namespace
 
 int SdStorage::listLogs(LogInfo* out, int max) {
@@ -235,7 +241,8 @@ int SdStorage::listLogs(LogInfo* out, int max) {
         strncpy(e.name, name, sizeof(e.name) - 1);
         e.name[sizeof(e.name) - 1] = 0;
         e.size = (uint32_t)f.fileSize();
-        e.seconds = -2;   // looked up below
+        e.seconds = STAMP_UNREAD;
+        e.index = f.dirIndex();
       }
     }
     f.close();
@@ -245,19 +252,31 @@ int SdStorage::listLogs(LogInfo* out, int max) {
     for (int j = i; j > 0 && strcasecmp(out[j - 1].name, out[j].name) < 0; j--) {
       LogInfo t = out[j]; out[j] = out[j - 1]; out[j - 1] = t;
     }
-  for (int i = 0; i < n; i++) {   // last time stamps: cached per name and size
-    LogInfo& e = out[i];
-    int same = -1;                 // this name's entry (the open log grows: a new size each time)
-    for (int c = 0; c < STAMP_CACHE; c++)
-      if (strcasecmp(stampCache[c].name, e.name) == 0) { same = c; break; }
-    if (same >= 0 && stampCache[same].size == e.size) { e.seconds = stampCache[same].seconds; continue; }
-    FsFile r;
-    e.seconds = r.open(e.name, O_RDONLY) ? lastStamp(r) : -1;
-    r.close();
-    if (same >= 0) stampCache[same] = e;   // updated in place, so it never pushes others out
-    else { stampCache[stampNext] = e; stampNext = (stampNext + 1) % STAMP_CACHE; }
+  for (int i = 0; i < n; i++) {
+    // The open log has a new size every time: its last known stamp will do until it's read
+    // again. A smaller file is another one (other card).
+    const int c = stampOf(out[i].name);
+    if (c >= 0 && stampCache[c].size <= out[i].size) out[i].seconds = stampCache[c].seconds;
   }
   return n;
+}
+
+bool SdStorage::readStamp(LogInfo& e) {
+  const int c = stampOf(e.name);
+  if (c >= 0 && stampCache[c].size == e.size) { e.seconds = stampCache[c].seconds; return false; }
+  if (!_mounted) return false;
+  FsFile root, f;
+  char name[NAME_LEN];
+  // By its place in the directory; by name if that holds another file by now.
+  bool ok = root.open("/") && f.open(&root, e.index, O_RDONLY) && f.getName(name, sizeof(name)) && strcasecmp(name, e.name) == 0;
+  if (!ok) { f.close(); ok = f.open(e.name, O_RDONLY); }
+  if (!ok && !checkPresent()) return true;   // card pulled: nothing to remember
+  e.seconds = ok ? lastStamp(f) : -1;
+  f.close();
+  root.close();
+  if (c >= 0) stampCache[c] = e;   // updated in place, so it never pushes others out
+  else { stampCache[stampNext] = e; stampNext = (stampNext + 1) % STAMP_CACHE; }
+  return true;
 }
 
 bool SdStorage::openDownload(const char* name, uint32_t* size) {
