@@ -766,7 +766,7 @@ def find_port():
 
 def main():
     ap = argparse.ArgumentParser(description="Automated TD bench test")
-    ap.add_argument("--ip", default="192.168.20.35")
+    ap.add_argument("--ip", default="192.168.20.37")
     ap.add_argument("--scpi-port", type=int, default=5025)
     ap.add_argument("--port", help="the unit's USB serial port (default: the one Core2 found; a CoreS3 needs it)")
     ap.add_argument("--left-ch", type=int, choices=(1, 2), default=1, help="generator channel on the left tach")

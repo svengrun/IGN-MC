@@ -7,7 +7,7 @@ phase and waveform on the generator and reads the unit's `TD:` log lines over US
 ## Setup
 
 **Generator:** Rigol DG902 Pro, firmware 00.02.02.00.03, on the network. SCPI is on
-port 5025, and the default address is `192.168.20.35` (`--ip`).
+port 5025, and the default address is `192.168.20.37` (`--ip`).
 
 **Wiring:**
 
