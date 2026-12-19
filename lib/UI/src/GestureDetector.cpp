@@ -43,3 +43,9 @@ void GestureDetector::update() {
     _l.onTap(_sx, _sy);
   }
 }
+
+void GestureDetector::cancel() {
+  if (_down && _drag) _l.onDragEnd(_lx, _ly);
+  _down = _drag = false;
+  _ignore = true;
+}

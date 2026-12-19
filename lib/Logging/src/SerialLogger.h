@@ -8,7 +8,8 @@
 // are seen when the firmware sends or reads them). A line ends at CR or LF;
 // empty lines are skipped; other non-printable bytes are written as <1B>.
 // Targets, each switchable and remembered in NVS (namespace "log"):
-//   SD card: one LOGnnnn.TXT per power-on session, written once a second.
+//   SD card: one LOGnnnn.TXT per power-on session, written once a second (a new one after
+//   a card error: tried every 10 s, up to 5 times, then when the Setup page is opened).
 //   USB serial (the unit's USB-C port, 115200).
 // Always: a 64 KB RAM ring (PSRAM) of the same lines for the web page's log,
 // plus console messages (console(), "SYS: 1.234 text").
@@ -33,7 +34,7 @@ public:
   bool usbEnabled() const { return _usbOn; }
   void setSd(bool on);
   void setUsb(bool on);
-  void retrySd();          // after a card change: try to open the log again
+  void retrySd();          // Setup page: try a new log file again, with all its tries
   void flushSd();          // write the buffer now (before a firmware update)
 
   // Console message: printed on USB serial as before, and added to the ring.
@@ -71,6 +72,7 @@ private:
   void toSd(const char* s, size_t n);
   void openSd();
   void writeSd();
+  void logLost();          // the open log was closed by a card error
 
   SdStorage&     _sd;
   Print&      _usb;
@@ -84,6 +86,9 @@ private:
   uint8_t     _sdBuf[SD_BUF];
   size_t      _sdLen = 0;
   uint32_t    _lastSdWrite = 0;
+  bool        _sdLost = false;    // the open log was lost to a card error
+  uint32_t    _sdLostMs = 0, _sdTryMs = 0;   // lost, last try
+  uint8_t     _sdTries = 0;       // since the start or the last retrySd(), see SD_TRIES
   char*       _ring = nullptr;
   uint32_t    _ringHead = 0;      // bytes written in total
 };

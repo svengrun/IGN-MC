@@ -37,14 +37,20 @@ Safety rules built into the unit:
 - **Engine lock:** while either tach, or either ignition's data, reads more
   than 50 rpm, the Config, Setup and Wi-Fi pages are blocked and the unit shows
   the live data. Ignition settings can't be read or written and firmware can't
-  be installed with the engine running. With the RPM source *Hybrid* or
-  *Ignition data* (section 5) the unit also waits until an ignition says the
-  engine is stopped.
+  be installed with the engine running. A unit without
+  tach wires only has the ignitions' data to go by, and that arrives on the
+  E-Mag page: an engine started while another page is shown isn't noticed
+  there. Set such a unit to the RPM source *Ignition data* (section 5), also
+  after a factory reset.
+- Writing settings, updating the firmware and resetting the unit are for the
+  ground, with the engine stopped.
 - Settings are only written while the **Config page is open on the unit
   itself**. The web page can't open it.
 - Every setting is read back and checked before it is stored in the ignition.
 - After each power-up the unit checks that the ignitions still hold what it
-  last wrote (see "Not as written" in 4.3).
+  last wrote (see "Not as written" in 4.3). It does so when the Config page is
+  first shown: at startup, except with the RPM source *Ignition data*. Open the
+  Config page once before the engine start there.
 - The two RS-232 transmitters are switched off in hardware by default; only
   the firmware turns them on, after the startup check.
 
@@ -196,10 +202,8 @@ with the engine running, so there is always time to pause the startup. Then:
 
 - If a tach reads more than 50 rpm, the unit starts on the **E-Mag** page
   (engine running).
-- Otherwise it starts on the **Config** page. With the RPM source *Hybrid* or
-  *Ignition data* (5.) the Config page first shows **Waiting for ignition
-  data** until an ignition says the engine is stopped (4.3); if it says the
-  engine turns, the unit goes to the E-Mag page.
+- Otherwise it starts on the **Config** page. With the RPM source
+  *Ignition data* (no tach wires, 5.) it starts on the E-Mag page instead.
 
 **Pausing the startup:** touch the screen anywhere while it says "Touch to
 pause startup." The screen then shows **Startup paused** and "Touch to
@@ -473,38 +477,17 @@ more than 2° apart. `--` means that side hasn't answered for 3 seconds.
 Start delay, tach PPR, LED mode and the ignitions' firmware version are shown
 only on the web page.
 
-The page is only available with the engine stopped (tach below 50 rpm). While
+The page is only available with the engine stopped (tach and ignition data below 50 rpm). While
 it is open, settings can be changed from the web page; the title then shows
 "Writing", followed by "Written" or "Write failed".
-
-<table class="pair">
-<tr>
-<td width="50%" valign="top"><img src="img/screen_config_waiting.png" alt="Config page waiting for ignition data" width="320"><br>RPM source Hybrid / Ignition data: waiting, with the button after 10 s</td>
-<td width="50%" valign="top"></td>
-</tr>
-</table>
-
-**RPM source Hybrid or Ignition data:** the tach alone can't tell that the
-engine is stopped, so while the page is open it asks one ignition for a short
-burst of live data every 3 seconds. Until an ignition has answered, the page
-shows **Waiting for ignition data** and reads no settings; it opens by itself
-once one answers ("P-Mag answered: engine stopped."). If the data says the
-engine turns, the unit goes to the E-Mag page.
-
-If neither ignition answers (after power-on they can take up to 45 seconds;
-longer means a wiring or ignition fault), an **Engine is stopped** button
-appears after 10 seconds. Only if the engine really is stopped: tap it, then
-tap **Sure? Tap again** within 3 seconds. The settings are then shown and can
-be written, and a yellow **Unlocked** sits next to the title until the unit
-restarts or any rpm above 50 shows up (which also brings the lock back). The
-tap goes into the log (`LK:`).
 
 ### Not as written
 
 The read-back after a write (5.3) reads what the ignition holds in memory. It
 can't show whether the values were stored permanently. So the unit keeps the
 values of its last write for each side and compares them with the first
-reading after each power-up:
+reading after each power-up. With the RPM source *Ignition data* the unit starts
+on the E-Mag page, so the check waits until the Config page is opened:
 
 ![A red banner at power-up](img/screen_config_banner.png)
 
@@ -535,7 +518,7 @@ IGN-MC writes it again.
 ![Setup page](img/screen_setup.png)
 
 - **Firmware (\*.m5fw):** the `.m5fw` files in the SD card's root folder,
-  newest first. Card size and format are shown at the top right; "No SD card"
+  newest first, shown without the `.m5fw` ending. Card size and format are shown at the top right; "No SD card"
   in red if there is none. Pick a file with the arrows, then **Install
   selected** (see 6. Firmware update).
 - **Running:** the firmware version installed.
@@ -605,7 +588,9 @@ settings can only change while the Config page is open on the unit.
   vibration of the last second in g RMS: the total, the part at crank speed
   (1x: prop and crank balance) and at twice crank speed (2x: firing), with a
   line of the total over the last 60 s. 1x and 2x need the engine above
-  300 rpm. The numbers depend on how the unit is mounted: compare them with
+  300 rpm and steady (within 40 rpm over that second). They are also left out in
+  the first seconds after power-on, and while the two tachs differ by more than
+  5 % with no ignition data to decide. The numbers depend on how the unit is mounted: compare them with
   your own earlier readings, for example before and after balancing the prop.
 - **Log:** the live log. **Pause**, **Clear view** and **Download**. The buttons
   below them pick which lines are shown: Left serial, Right serial, Tach / TD,
@@ -652,20 +637,13 @@ settings can only change while the Config page is open on the unit.
       no TD row (the other rows spread out).
 
     The rpm in use also drives the coil bar and voltage row rules, the red OFF
-    (5.2) and the vibration orders (CoreS3). The log keeps the raw tach rpm on
+    (4.2) and the vibration orders (CoreS3). The log keeps the raw tach rpm on
     its `TD:` lines. A side shows `--` after 3 s without data from that ignition.
+    With *Hybrid* and no data from either ignition the tach is used at every rpm.
 
-    With *Hybrid* or *Ignition data* the tach alone can't say the engine is
-    stopped, so the Config, Setup and Wi-Fi pages and the web page's settings,
-    updates and log downloads wait for an ignition's data to say so. The Config
-    page asks for it every 3 s while it is shown (a short burst of live data
-    from one ignition) and, until then, shows *Waiting for ignition data*; it
-    opens by itself once an ignition answers. If neither ignition answers (a
-    wiring fault), an **Engine is stopped** button appears after 10 s: tap it
-    twice (the second tap within 3 s) only if the engine really is stopped. The
-    Config title then shows a yellow *Unlocked* until the unit restarts or any
-    rpm above 50 shows up. Settings writes from the web page need a check from
-    the last 5 s (or that tap).
+    With *Ignition data* the unit starts on the E-Mag page, and the engine lock
+    has only the ignitions' data to go by (see Engine lock in section 1). Open the
+    Config page once before the engine start: the "as written" check runs there.
   - **Lowest brightness:** 5 to 50 % in steps of 5, 15 % by default. The screen
     never goes darker than this, by hand or in Auto (4.1). A brightness set
     below it on the unit goes up to it.
@@ -751,23 +729,27 @@ BTDC.
 
 ## 5.3 How a settings write works
 
-1. Both ignitions must have answered recently and all values must have been
-   read in the last 15 seconds. The engine must be stopped.
+1. Each ignition being written must have answered recently, and all its values
+   must have been read in the last 15 seconds. The engine must be stopped; the
+   browser asks before it writes.
 2. For each ignition, every value is sent and read back. A value that doesn't
-   read back correctly is sent again, up to three times.
+   read back correctly is sent again, up to three times. Then all values are
+   read once more, in case the ignition restarted meanwhile.
 3. Only when all values of a side match are they stored permanently in the
    ignition (command `/W`). If one doesn't match, nothing is stored for that
    side and the page says which value failed, for example "Left max ADV not
-   confirmed: nothing stored".
+   confirmed: left not stored, right not written".
 4. The store counts only once the ignition answers it (it echoes every
    command). Without that answer `/W` is sent again, up to three times, and
-   then the write stops with "Left /W not confirmed: may not be stored". The
-   read-back can't tell: it reads the values the ignition holds in memory,
-   stored or not.
-5. The second ignition is written 1 second after the first.
-6. Everything is read back once more: "Written and read back", or which value
-   differs. Leaving the Config page during this read-back gives "Stored, but
-   not read back".
+   then the write stops with "Left /W not confirmed: left may not be stored".
+5. The second ignition is written 1 second after the first. "Written and read
+   back" then means: every value of each side written was read back right, and
+   the ignition answered the store command.
+6. A write that stops (for example because the Config page was left) says what
+   was stored, for example "left stored, right not stored". Values sent but not
+   stored count until the ignition is powered off. *Write failed* then stays in
+   the Config title until a write has stored that side. Check both sides and
+   write again before you fly.
 7. The unit keeps the stored values of each side, with the date and time from
    your browser (the unit has no clock). After the next power-up it compares
    them with the first reading (see "Not as written" in 4.3).
@@ -785,8 +767,10 @@ refused (SD, web page and USB flasher alike) and nothing is written.
 | Web page | Firmware section: choose the file, **Install**. The file is uploaded, then the unit asks "Install from Wi-Fi?": tap **Install** on the unit within 2 minutes. **Cancel**, no answer or the engine starting cancels it. |
 | USB | With a computer: download `IGN-MC-flasher-<version>.zip` (Core2) or `IGN-MC-flasher-cores3-<version>.zip` (CoreS3) from the GitHub release. It holds the flasher and that board's firmware; its `README.md` explains how to run it. The first install on a new unit must be done this way. |
 
-SD card and web updates need the engine stopped. Keep the power on until 30
-seconds after the unit restarts (the install dialogs say "Keep power on 30 s
+SD card and web updates need the engine stopped. No web update or factory reset
+can start while a settings write is running, and no write while one of them
+waits for a tap. Keep the power on until 15
+seconds after the unit restarts (the install dialogs say "Keep power on 15 s
 after the restart."; see First start below). If anything goes wrong, the
 installed firmware stays and keeps working.
 
@@ -812,12 +796,12 @@ installed firmware stays and keeps working.
   than the one running asks a second time ("Install OLDER firmware?").
 
 **First start and automatic rollback:** the unit keeps the firmware it ran
-before in a second slot. A newly installed firmware has to run for 30 seconds
+before in a second slot. A newly installed firmware has to run for 15 seconds
 before it is kept. If it crashes, hangs or loses power before that, the unit
 starts the previous firmware again at the next power-on and logs "Firmware …
 failed to start: back to …". So after an update, leave the unit on for at
-least 30 seconds before switching it off; the startup screen of a new firmware
-says so ("New firmware: keep power on for 30 s").
+least 15 seconds before switching it off; the startup screen of a new firmware
+says so ("New firmware: keep power on for 15 s").
 
 **Starting the other firmware:** pause the startup (see 3. Startup). The
 paused screen then shows **Start other firmware** with the version in the
@@ -830,17 +814,20 @@ one, replaces what was there.
 
 Each log line starts with a type and the seconds since power-on:
 
+<div class="longtable">
+
 | Line | Meaning |
 |---|---|
 | `LS:` / `LR:` | Sent to / received from the left ignition |
 | `RS:` / `RR:` | Sent to / received from the right ignition |
 | `TD:` | Tach and TD, once a second while the engine turns, e.g. `TD: 123.456 L1800 R1805 TD +1.2 Ok G0/0` (+ = left leads; G = tach pulses dropped as glitches since power-on, left / right; ` off R`, ` off L` or ` off LR` at the end while an ignition reports itself switched off, and until the TD is back under 4°) |
 | `PW:` | Power, every 10 s: the unit's 5 V input as average (lowest..highest), the current (Core2 only), the USB-C voltage (Core2 only), the power chip's temperature and the aircraft bus (latest, then lowest..highest), e.g. `PW: 10.006 5V 4.94 (4.93..4.95) chip 39.3 C bus 12.4 V (12.3..12.5)`. At startup one line says why the unit started, e.g. `PW: 1.950 Start: reset power-on (ROM 1), AXP2101 on by VBUS (04), last off by none (00), batt no, VSYS off 2600 mV` |
-| `VB:` | Vibration (CoreS3 only, not the SE), g RMS: every second while the engine turns, every 10 s with it stopped, e.g. `VB: 123.456 rpm 1800 rms 0.123 1x 0.045 2x 0.067 g` (`1x -- 2x --` below 300 rpm; `lost N` = seconds dropped because the unit was busy) |
-| `FW:` | Firmware: the version running at each start, every update step (from the SD card or the web page, with the uploader's address), cancels, refusals, the first-start check and rollbacks |
-| `LK:` | Engine lock: **Engine is stopped** tapped on the Config page, and when that ended because the engine turned |
-| `CF:` | Settings check: the values stored by each write (with its date in UTC), and after each power-up whether they are still there, e.g. `CF: 5.580 Left settings differ from IGN-MC write 2 on 2026-11-26 01:10 UTC: max ADV`, followed by the values read and written; also Accept and Forget |
+| `VB:` | Vibration (CoreS3 only, not the SE), g RMS: every second while the engine turns, every 10 s with it stopped, e.g. `VB: 123.456 rpm 1800 rms 0.123 1x 0.045 2x 0.067 g` (`1x -- 2x --` below 300 rpm, while the rpm changes, and in the other cases listed under Vibration in section 5; `lost N` = seconds dropped because the unit was busy) |
+| `FW:` | Firmware: the version running at each start, every update step (from the SD card or the web page, with the uploader's address), cancels, refusals, the first-start check and rollbacks. Also `SD log interrupted at … s` when the log goes on after a card error |
+| `CF:` | Settings check: the values stored by each write (with its date in UTC), and after each power-up whether they are still there, e.g. `CF: 5.580 Left settings differ from IGN-MC write 2 on 2026-11-26 01:10 UTC: max ADV`, followed by the values read and written; also Accept and Forget, and a settings write that failed |
 | `SYS:` | Unit messages, web log only (Wi-Fi events, startup) |
+
+</div>
 
 On the SD card each power-on gets its own file, `LOG0001.TXT`, `LOG0002.TXT`
 and so on. To get them off the card without taking it out, use **Log files** on
@@ -859,8 +846,8 @@ and in the next file, after the restart:
 
 ```
 FW: 0.792 Running 2026-11-21-0900 (slot app1)
-FW: 0.792 Firmware 2026-11-21-0900: first start, confirmed after 30 s
-FW: 30.755 Firmware 2026-11-21-0900 confirmed after 30 s
+FW: 0.792 Firmware 2026-11-21-0900: first start, confirmed after 15 s
+FW: 15.755 Firmware 2026-11-21-0900 confirmed after 15 s
 ```
 
 ## 7.1 Log analyzer
@@ -906,23 +893,30 @@ its accuracy is unknown, so use it for trends only, not as a real temperature.
 | `--` on a side | No data from that ignition for 3 s | Check the wiring. After power-up, wait up to about 45 s. |
 | TD LEFT / RIGHT tach lost | No tach pulses from one side | Check that tach wire. |
 | Config page not available | Engine running (tach or ignition data above 50 rpm) | Stop the engine. |
-| Config page: Waiting for ignition data | RPM source Hybrid / Ignition data, no ignition has answered yet | Wait (up to 45 s after power-on); if neither answers, check the wiring, or tap Engine is stopped twice with the engine stopped. |
-| No SD card / SD error | Card missing or unreadable | Insert the card, or format it (FAT32 or exFAT). |
+| No SD card / SD error | Card missing or unreadable | Insert the card, or format it (FAT32 or exFAT). After a card error while logging, the unit tries a new log file every 10 s, up to five times, and notes the gap in the log. After that, or at once when the card is full, open the Setup page to try again (or restart the unit). |
+| SD card not readable (Setup page) | A card is in the slot, but the unit can't read it | Format it (FAT32 or exFAT), or use another card. |
 | TD left/right rpm differ | The two tachs read more than 10 % apart, so no comparison | Check both tach wires. If it stays, one ignition may be missing pulses. |
 | TD tach ppr L2 R1 differ | The ignitions are set to different tach pulses per revolution | Set both to the same tach PPR on the web page (engine stopped). |
 | Left not as written (Config banner, web page) | After power-up the ignition doesn't hold what IGN-MC last wrote: the write wasn't stored, or the settings were changed with another tool | Check the values ("written" shows what was written) and write them again on the web page. If the change was on purpose: Accept. |
-| Write failed (Config title) | A settings write from the web page didn't finish | See the message on the web page (below). The settings are read again at once; check them before writing again. |
-| Left max ADV not confirmed: nothing stored | A value didn't read back correctly after three tries, so that side wasn't stored. "Right not stored" means the left side was already stored. | Check the wiring and write again. Values sent before the failure may stay in the ignition's memory (not stored) until power-off. |
-| Left /W not confirmed: may not be stored | The ignition didn't answer the store command (`/W`) after three tries | Check the wiring and write again. Until stored, the values sent are only in the ignition's memory until power-off. |
-| Stored, but not read back: Config page left | The settings were stored, but the Config page was left before the final read-back | Open the Config page and check the values. |
-| Read-back differs: left ppr | After the write, a value read back differs from the one written | Check the value and write again. |
+| Write failed (Config title) | A settings write from the web page didn't finish, so an ignition may be left changed or the two sides may differ | See the message on the web page (below), check both sides and write again. The title stays until a write has stored that side. |
+| Stopped, Config page left (engine turning?): … | The write stopped partway; the rest of the message says what was stored and what wasn't | With the engine stopped, check both sides and write again. |
+| Left max ADV not confirmed: left not stored, … | A value didn't read back correctly after three tries, so that side wasn't stored. "Left stored, right not stored" means the left side was already done; "right not written" means the right side wasn't started. | Check the wiring and write again. Values sent before the failure may stay in the ignition's memory (not stored) until power-off. |
+| Left /W not confirmed: left may not be stored | The ignition didn't answer the store command (`/W`) after three tries | Check the wiring and write again. Until stored, the values sent are only in the ignition's memory until power-off. |
+| Write stopped: the device has restarted | The unit restarted during the write; the ignitions may hold values that were sent but not stored | Open the Config page, check both sides and write again. |
+| Settings were written meanwhile / Another write was started meanwhile | Another browser wrote settings after this page read them | Check the values, then write again. |
+| A firmware update / factory reset is waiting on the device | The unit is waiting for a tap | Tap **Install**, **Reset** or **Cancel** on the unit, then try again. |
+| Last write not stored: write again first | Accept was used after a write that failed partway; those values are lost when the ignition is powered off | Write the settings again. |
+| Left LED mode invalid | The ignition reports an unknown LED mode, so nothing is written to it | Check the ignition with the manufacturer's tool. |
 | Left settings not read recently | Not every setting of that side was read in the last 15 s | Wait until all values show, then write again. |
 | Config page not shown on the device | Settings can only be written while the Config page is open on the unit | Open the Config page on the unit. |
 | Not an IGN-MC firmware | The file is not IGN-MC firmware | Use a `.m5fw` from an IGN-MC release. |
 | Firmware for another board | The file is for the Core2 and the unit is a CoreS3, or the other way round | Use the file for this board: `ign-mc-cores3-…` for a CoreS3, `ign-mc-…` without "cores3" for a Core2. |
 | Not confirmed on the device in time | A web upload waited 2 minutes without **Install** on the unit | Upload again and tap **Install** on the unit. |
-| Not an ESP32 firmware image | The uploaded file isn't a firmware image at all | Use a `.m5fw` from an IGN-MC release. |
-| Engine turning: update stopped | The engine started while a web upload was running | Upload again with the engine stopped. |
+| Not a firmware file | The file isn't a firmware image at all | Use a `.m5fw` from an IGN-MC release. |
+| Engine turning: update stopped | The engine started while a web upload was running | Start the update again with the engine stopped. |
+| Image check failed / Flash write error / File too big | The new firmware wasn't installed; the one running is kept | Try again, with a freshly downloaded file. |
+| Upload stopped: the device refused it or the connection was lost | The upload didn't arrive; the firmware running is kept | Check that the engine is stopped and the Wi-Fi link is good, then upload again. |
+| A settings write is running: try again | An update or factory reset was started during a settings write | Wait for "Written and read back", then try again. |
 | One firmware file per upload | More than one file was sent in one upload (not possible from the web page) | Upload one file. |
 
 </div>

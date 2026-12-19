@@ -4,33 +4,24 @@
 #include "EngineLock.h"
 #include <Arduino.h>
 
-bool EngineLock::streamFresh(float& maxRpm, uint32_t maxAgeMs) const {
-  maxRpm = 0;
+bool EngineLock::streamTurning() const {
   if (!_stream) return false;
-  bool any = false;
-  const uint32_t now = millis();
   for (int i = 0; i < 2; i++) {
     uint32_t ms = 0;
     float rpm = 0;
     _stream(i, ms, rpm);
-    if (ms == 0 || now - ms > maxAgeMs) continue;
-    any = true;
-    if (rpm > maxRpm) maxRpm = rpm;
+    if (ms != 0 && millis() - ms <= FRESH_MS && rpm > _rpm) return true;
   }
-  return any;
+  return false;
 }
 
-void EngineLock::update() {
-  if (turning()) {                       // whatever said stopped before no longer counts
-    _stopped = false;
-    _override = false;
-    return;
+bool EngineLock::streamSilent() const {
+  if (!_stream) return true;
+  for (int i = 0; i < 2; i++) {
+    uint32_t ms = 0;
+    float rpm = 0;
+    _stream(i, ms, rpm);
+    if (ms != 0 && millis() - ms <= FRESH_MS) return false;
   }
-  if (_override || streamStopped()) _stopped = true;
-}
-
-void EngineLock::override() {
-  if (turning()) return;                 // never against a reading
-  _override = true;
-  _stopped = true;
+  return true;
 }

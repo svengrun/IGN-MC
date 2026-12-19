@@ -4,7 +4,7 @@
 #pragma once
 #include "Page.h"
 #include "EmagIgnition.h"
-#include "TachInput.h"
+#include "EngineRpm.h"
 #include "TdMonitor.h"
 
 // Live data from two E-Mag / P-Mag ignitions: target advance, rpm and P-Mag volts
@@ -29,8 +29,8 @@
 class EmagPage : public Page {
 public:
   EmagPage(EmagIgnition& left, EmagIgnition& right,
-           TachInput& tachLeft, TachInput& tachRight, TdMonitor& td)
-      : _sides{Side(&left, &tachLeft), Side(&right, &tachRight)}, _td(td) {}
+           const EngineRpm& rpm, TdMonitor& td)
+      : _sides{Side(&left), Side(&right)}, _rpm(rpm), _td(td) {}
 
   // Asked after leaving, and every loop while the stream runs in the background.
   void setKeepStream(bool (*keep)()) { _keepStream = keep; }
@@ -45,20 +45,17 @@ public:
 
 private:
   struct Side {
-    Side(EmagIgnition* i, TachInput* t) : ign(i), tach(t) {}
+    explicit Side(EmagIgnition* i) : ign(i) {}
     EmagIgnition*     ign;
-    TachInput*        tach;
     bool              live = false;
     Emag::StreamFrame f;
     int               shownRpm = 0;   // rpm as drawn (steps of 10); -1 = "--" (stream source, no data)
-    float             rpm = 0;        // rpm in use (tach or stream), 0 without a signal
-    bool              active = false; // that source has a signal (tach pulses / live stream above 0)
   };
 
   void runStartup();
   void stopStreams();
   void readSide(Side& s);
-  void pickRpm();                     // rpm in use per side, from the RPM source setting
+  void holdRpms();                    // rpm as shown, from the rpm in use (EngineRpm)
   static bool tdShown();              // false without tach wires
   bool wantBars() const;
   bool wantVolt() const;
@@ -70,11 +67,11 @@ private:
   void drawTd();
 
   Side     _sides[2];
+  const EngineRpm& _rpm;
   TdMonitor& _td;
   uint8_t  _step = 0;          // startup sequence position, see runStartup()
   bool     _bars = true;       // coil bars shown (compact layout) or full-width values
   bool     _volt = true;       // voltage row shown (DisplaySettings)
-  bool     _useTach = true;    // Hybrid: tach (above the cutover) or stream, for the whole engine
   uint32_t _settingsVer = 0;   // DisplaySettings::version() the layout was drawn with
   uint32_t _enterMs = 0;
   uint32_t _lastDraw = 0;

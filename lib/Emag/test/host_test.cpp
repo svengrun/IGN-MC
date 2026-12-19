@@ -4,9 +4,11 @@
 // Host test for EmagProtocol (no Arduino needed):
 //   c++ -std=c++17 -Ilib/Emag/src lib/Emag/test/host_test.cpp lib/Emag/src/EmagProtocol.cpp -o /tmp/emag_test && /tmp/emag_test
 #include "EmagProtocol.h"
+#include "RpmFilter.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 using namespace Emag;
 
 static bool is(const Command& c, const char* s) {
@@ -86,8 +88,8 @@ int main() {
   assert(feedStr(p, "=0a8c1e64010f2a0506\r") == Parser::Event::Frame);
 
   // 3-byte "=RRRRAA" frame
-  assert(feedStr(p, "=1A2B0F\r") == Parser::Event::Frame);
-  assert(p.frame().count == 3 && p.frame().rpm == 0x1A2B && p.frame().targetAdvance == 0x0F);
+  assert(feedStr(p, "=0A2B0F\r") == Parser::Event::Frame);
+  assert(p.frame().count == 3 && p.frame().rpm == 0x0A2B && p.frame().targetAdvance == 0x0F);
   assert(p.frame().targetAdvanceDeg() > 20.99f && p.frame().targetAdvanceDeg() < 21.01f);
 
   // Lines from a live P-Mag (firmware 41): replies, a command echo, a running frame
@@ -108,6 +110,10 @@ int main() {
   // Frames without CR are closed by the next '='
   assert(feedStr(p, "=0BB80E=") == Parser::Event::Frame && p.frame().rpm == 3000);
   p.reset();
+  // Characters lost: 8 or 5 bytes (everything after the gap shifted). Or an impossible rpm.
+  assert(feedStr(p, "=FF0D0A0088141718\r") == Parser::Event::Line);
+  assert(feedStr(p, "=0BB80E0F00\r") == Parser::Event::Line);
+  assert(feedStr(p, "=FF0D0A008814171819\r") == Parser::Event::Line);
 
   // Too short is not a frame
   assert(feedStr(p, "=0A8C\r") == Parser::Event::Line && strcmp(p.line(), "=0A8C") == 0);
@@ -121,6 +127,24 @@ int main() {
   const uint8_t binBad[] = {'-', 1, 2, 3, 4, 5, 6, 7, 8, 9, 'X'};
   assert(feedAll(p, (const char*)binBad, sizeof binBad) == Parser::Event::None);
   assert(feedStr(p, "=0A 8C 1E 64 01 0F 2A 05 06\r") == Parser::Event::Frame);   // resyncs
+
+  // Rpm filter: wrong single values stay out, real changes come through
+  {
+    auto run = [](std::initializer_list<int> in, std::initializer_list<int> want) {
+      RpmFilter r;
+      uint32_t ms = 1000;
+      auto w = want.begin();
+      for (int v : in) { const int got = r.add((uint16_t)v, ms += 1000); assert(got == *w++); (void)got; }
+    };
+    run({2555, 2304, 2561, 2304, 2562, 2816, 2558}, {2555, 2555, 2561, 2561, 2562, 2562, 2558});
+    run({1275, 1024, 1281}, {1275, 1275, 1281});
+    run({2400, 2100, 1800, 1500, 1480}, {2400, 2400, 1800, 1500, 1480});   // throttle closed
+    run({1000, 1300, 1700, 2100}, {1000, 1000, 1700, 2100});
+    run({0, 800, 820, 0}, {0, 800, 820, 0});                                // start and stop at once
+    RpmFilter r;
+    r.add(2000, 1000);
+    assert(r.add(1200, 5000) == 1200);                                      // after a gap
+  }
 
   printf("all tests passed\n");
 }

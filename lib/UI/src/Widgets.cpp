@@ -55,7 +55,7 @@ void ask(const char* title, const char* line2, uint16_t line2Color, const char* 
   readableVersion(running, v, sizeof(v));
   snprintf(line, sizeof(line), "Running: %s", v);
   text(&fonts::Font2, line, cx, DIALOG.y + 77, middle_center, TFT_LIGHTGREY, BG);
-  text(&fonts::Font2, "Keep power on 30 s after the restart.", cx, DIALOG.y + 95, middle_center,
+  text(&fonts::Font2, "Keep power on 15 s after the restart.", cx, DIALOG.y + 95, middle_center,
        TFT_LIGHTGREY, BG);
   button(BTN_LEFT, "Cancel", false);
   button(BTN_RIGHT, "Install", true);

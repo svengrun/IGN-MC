@@ -16,7 +16,7 @@ void text(const lgfx::IFont* font, const char* s, int x, int y, uint8_t datum, u
 // "2026-11-07-1432" -> "2026-11-07 14:32" (anything else as it is).
 void readableVersion(const char* v, char* out, size_t len);
 
-// The install confirm dialog (SD on the Setup page, Wi-Fi in InstallPrompt): one look.
+// The install confirm dialog (DevicePrompt, SD and Wi-Fi): one look.
 namespace InstallDialog {
 constexpr Rect DIALOG    = {20, 30, 280, 170};
 constexpr Rect BTN_LEFT  = {34, 140, 116, 40};    // Cancel / OK

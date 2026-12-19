@@ -113,13 +113,16 @@ bool parseReply(const char* line, char& letter, uint8_t& value);
 //           (normally no spaces; spaces are accepted anyway)
 //   binary: '-' + 9 raw bytes + CR
 //   bytes:  rpm rpm targetAdv byte3 mode volt temp coil1 coil2
-// The short form has 7 bytes and no coil data; 3..9 bytes are accepted. count says how many are valid.
+// The short form has 7 bytes and no coil data, the shortest only rpm and advance (3). Other lengths (characters lost) and an
+// impossible rpm are no frame. count says how many bytes are valid.
 // ---------------------------------------------------------------------------
 constexpr size_t FRAME_BYTES = 9;
+constexpr size_t SHORT_FRAME_BYTES = 7;
 constexpr size_t MIN_FRAME_BYTES = 3;
+constexpr uint16_t FRAME_RPM_MAX = 6000;   // the ignitions' highest limit is 4096
 
 struct StreamFrame {
-  uint8_t  count          = 0;   // bytes received (3..9)
+  uint8_t  count          = 0;   // bytes received (3, 7 or 9)
   uint16_t rpm            = 0;   // high byte first
   uint8_t  targetAdvance  = 0;   // RPM-based advance, steps of 1.4 deg. This is the advance to display.
   uint8_t  byte3          = 0;   // not an advance: 0x1F stopped, 0x00 running (live capture); meaning unknown

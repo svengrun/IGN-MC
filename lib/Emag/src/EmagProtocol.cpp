@@ -156,7 +156,7 @@ Parser::Event Parser::endLine() {
 
   uint8_t bytes[FRAME_BYTES];
   size_t n = _buf[0] == '=' ? parseHex(_buf + 1, bytes) : 0;
-  if (n >= MIN_FRAME_BYTES) {
+  if ((n == FRAME_BYTES || n == SHORT_FRAME_BYTES || n == MIN_FRAME_BYTES) && (bytes[0] << 8 | bytes[1]) <= FRAME_RPM_MAX) {
     _frame = decodeFrame(bytes, n);
     return Event::Frame;
   }

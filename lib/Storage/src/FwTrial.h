@@ -21,7 +21,7 @@
 
 namespace FwTrial {
 
-constexpr uint32_t CONFIRM_MS = 30000;   // running this long = good
+constexpr uint32_t CONFIRM_MS = 15000;   // running this long = good (also in the texts of BootScreen, Widgets and the manual)
 
 // At startup (before anything else of note). Writes what happened into msg
 // ("" if nothing to report), e.g. "Firmware 2026-11-20-1450 failed to start:

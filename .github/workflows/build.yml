@@ -71,10 +71,28 @@ jobs:
           c++ -std=c++17 -Wall -Ilib/Tach/src lib/Tach/test/host_test.cpp lib/Tach/src/TdCalc.cpp -o td_test
           ./td_test
 
+      - name: Host test, rpm in use (EngineRpm)
+        run: |
+          c++ -std=c++17 -Wall -Ilib/Tach/src -Ilib/Settings/src lib/Tach/test/rpm_test.cpp lib/Tach/src/EngineRpm.cpp -o rpm_test
+          ./rpm_test
+
       - name: Host test, protocol
         run: |
           c++ -std=c++17 -Wall -Ilib/Emag/src lib/Emag/test/host_test.cpp lib/Emag/src/EmagProtocol.cpp -o emag_test
           ./emag_test
+
+      - name: Host test, settings and stream against two fake ignitions
+        run: |
+          c++ -std=c++17 -Wall -Ilib/Emag/test/stub -Ilib/Emag/src lib/Emag/test/poller_test.cpp lib/Emag/src/*.cpp -o poller_test
+          ./poller_test
+
+      - name: Host test, SD log through card errors
+        run: |
+          c++ -std=c++17 -Wall -Ilib/Logging/test/stub -Ilib/Logging/src -Ilib/Storage/src lib/Logging/test/host_test.cpp lib/Logging/src/SerialLogger.cpp -o logger_test
+          ./logger_test
+
+      - name: Web page script test
+        run: node lib/Web/test/page_test.js
 
       - name: Host test, firmware image tag
         run: |

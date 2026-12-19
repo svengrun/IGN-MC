@@ -68,8 +68,8 @@ suggestions, not necessarily the ones used for the current pictures.
 **Tools used for setting up the screens:**
 - Two P-Mag simulators (`tools/pmag_sim.py`, see `tools/pmag_sim.md`) give the serial data:
   advance, volts and coils.
-- The generator gives the tach rpm and TD, as for `tools/td_bench.py`. The E-Mag page's
-  rpm, the coil bars and the TD come from the tach inputs, not from the serial stream.
+- The generator gives the tach rpm and TD, as for `tools/td_bench.py`. The TD always
+  comes from the tach inputs, and so does the rpm with the RPM source *Tach pulses* (default).
 
 ### Pages and dialogs
 
@@ -78,9 +78,14 @@ suggestions, not necessarily the ones used for the current pictures.
 | `screen_boot.png` | Startup: "Checking tach..." | The boot check lasts 1.5 s. One way: restart the unit (RST) while `--series` waits for a name, and press Enter at once |
 | `screen_boot_paused.png` | Startup paused, with "Start other firmware" | Restart, touch the screen during the boot check, then shoot. Also used in the firmware update section |
 | `screen_brightness.png` | Brightness page | Page 1 |
+| `screen_brightness_auto.png` | Brightness page on the CoreS3, Auto | Page 1 on a CoreS3, tap Auto |
 | `screen_emag.png` | E-Mag page with coil bars | Page 2, both simulators streaming, tach below 2000 rpm |
 | `screen_emag_large.png` | E-Mag page without bars, larger values | Page 2, both tachs above 2000 rpm (e.g. 2200) |
+| `screen_emag_notach.png` | E-Mag page without the TD row | RPM source *Ignition data* (web page, Configuration) |
 | `screen_config.png` | Config page | Page 3, both simulators connected, engine stopped (tach 0) |
+| `screen_config_banner.png` | "Left not as written" banner | Write settings from the web page, change `n` on the left simulator, restart the unit |
+| `screen_config_written.png` | "written X" under the value | The same, after Close on the banner |
+| `web_not_written.png` | Web page: value not as written (browser picture, not `screenshot.py`) | The same, settings card of the web page |
 | `screen_setup.png` | Setup page | Page 4, with an SD card holding `.m5fw` files |
 | `screen_wifi.png` | Wi-Fi page | Page 5, access point on. **Pixelate the password and the QR code before committing** |
 | `screen_install_sd.png` | Install from SD: file, new and running version | Setup page: select a file, tap Install |
@@ -118,6 +123,7 @@ The generator drives the tachs with CH1 on the left. +2 generator degrees on CH2
 | `td_warn.png` | Yellow, 4..6° | 1200 rpm, TD e.g. +5° |
 | `td_alarm.png` | Red "CHECK IGNITION" banner: above 6° for 2 s | 1200 rpm, TD e.g. +8°, wait 2 s |
 | `td_low.png` | Grey: off below 450 rpm | Both tachs below 450 rpm (e.g. 400) |
+| `td_lowrpm.png` | Grey: "TD  low rpm" | RPM source *Hybrid*, both simulators below the set rpm |
 | `td_nosignal.png` | Grey: no tach pulses | Both generator outputs off |
 | `td_lost.png` | Red: right tach lost | Right output off, left running |
 | `td_differ.png` | Red: left / right rpm differ | 1200 / 1400 rpm |

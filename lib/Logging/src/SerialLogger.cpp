@@ -8,6 +8,11 @@
 namespace {
 constexpr uint32_t IDLE_LINE_MS = 200;    // a line without CR/LF is written after this
 constexpr uint32_t SD_WRITE_MS  = 1000;
+// After a card error a new log file is tried this often, up to SD_TRIES times (a full or
+// failing card can hold loop() for seconds, which restarts the TD). Then only once the
+// Setup page is opened (retrySd()) or the unit restarts.
+constexpr uint32_t SD_RETRY_MS = 10000;
+constexpr uint8_t  SD_TRIES    = 5;
 constexpr const char* PREFIX[4] = {"LS:", "LR:", "RS:", "RR:"};
 }  // namespace
 
@@ -28,7 +33,7 @@ void SerialLogger::setSd(bool on) {
   if (on == _sdOn) return;
   _sdOn = on;
   if (_prefsOk) _prefs.putBool("sd", on);
-  if (on) openSd();
+  if (on) retrySd();
   else    writeSd();     // keep what was logged so far; the file stays open for this session
 }
 
@@ -39,18 +44,27 @@ void SerialLogger::setUsb(bool on) {
 }
 
 void SerialLogger::retrySd() {
-  if (_sdOn && !_sd.logOpen()) openSd();
+  if (!_sdOn || _sd.logOpen()) return;
+  if (_file[0] && !_sdLost) logLost();   // the Setup page met the error first
+  _sdTries = 0;
+  openSd();
 }
 
+// A new file, at the start or after a card error.
 void SerialLogger::openSd() {
-  _sdError = false;
-  if (_sd.logOpen()) return;
-  _file[0] = 0;
-  _sdLen = 0;
-  if (!_sd.openLog(_file, sizeof(_file))) {
-    _file[0] = 0;
-    _sdError = _sd.mounted();   // mounted but couldn't create the file
+  if (_sdLost) _sdTries++;
+  _sdTryMs = millis();
+  char name[sizeof(_file)];
+  if (!_sd.openLog(name, sizeof(name))) {
+    _sdError = _sd.checkPresent();   // a card is in, but can't be read or written
+    if (_sd.full()) _sdTries = SD_TRIES;
+    return;
   }
+  strcpy(_file, name);
+  _sdError = false;
+  if (!_sdLost) return;
+  _sdLost = false;
+  record("FW", "SD log interrupted at %.1f s: card error, continued", _sdLostMs / 1000.0f);
 }
 
 SerialLogger::SdState SerialLogger::sdState() const {
@@ -108,7 +122,7 @@ void SerialLogger::emit(Line& l) {
 }
 
 void SerialLogger::toSd(const char* s, size_t n) {
-  if (!_sdOn || !_sd.logOpen()) return;
+  if (!_sdOn || (!_sd.logOpen() && !_sdLost)) return;   // lost: the buffer bridges the gap (8 KB)
   if (_sdLen + n > SD_BUF) writeSd();
   if (_sdLen + n <= SD_BUF) {
     memcpy(_sdBuf + _sdLen, s, n);
@@ -119,9 +133,21 @@ void SerialLogger::toSd(const char* s, size_t n) {
 void SerialLogger::writeSd() {
   _lastSdWrite = millis();
   if (!_sdLen) return;
+  if (_sdLost && !_sd.logOpen()) return;     // kept for the next file
   const bool ok = _sd.appendLog(_sdBuf, _sdLen) && _sd.syncLog();
-  _sdLen = 0;
-  if (!ok) _sdError = true;
+  _sdLen = 0;                                // a failed block may be on the card in part: not again
+  if (ok) return;
+  if (_sd.full()) _sdTries = SD_TRIES;       // no more tries: each one searches the whole card for room
+  logLost();
+}
+
+void SerialLogger::logLost() {
+  _sdLost = true;
+  _sdLostMs = _sdTryMs = millis();
+  _sdError = _sd.checkPresent();   // false: "No SD card"
+  console(_sd.full()          ? "SD log stopped: card full"
+          : _sdTries < SD_TRIES ? "SD log stopped: card error, trying again every 10 s"
+                                : "SD log stopped: card error");
 }
 
 void SerialLogger::flushSd() {
@@ -134,6 +160,8 @@ void SerialLogger::update() {
   const uint32_t now = millis();
   for (Line& l : _lines)
     if (l.n && now - l.startMs >= IDLE_LINE_MS) emit(l);
+  if (_sdOn && _file[0] && !_sdLost && !_sd.logOpen()) logLost();   // closed by someone else who met the error
+  if (_sdOn && _sdLost && _sdTries < SD_TRIES && now - _sdTryMs >= SD_RETRY_MS) openSd();
   if (now - _lastSdWrite >= SD_WRITE_MS) writeSd();
 }
 

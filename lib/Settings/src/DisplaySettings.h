@@ -11,8 +11,7 @@ namespace DisplaySettings {
 enum class Volt : uint8_t { Always = 0, Below = 1, Never = 2 };
 // Where the rpm comes from. Tach: the tach inputs (as before). Stream = no tach wires:
 // the ignitions' stream only, no TD. Hybrid: the stream below the cutover, the tach
-// above it (for the whole engine). In Stream and Hybrid the engine lock also needs
-// the stream to say the engine is stopped (EngineLock). Stream keeps value 1 (it was
+// above it (for the whole engine: EngineRpm). Stream keeps value 1 (it was
 // "rpm numbers from the ignition data" before).
 enum class RpmSrc : uint8_t { Tach = 0, Stream = 1, Hybrid = 2 };
 
@@ -27,11 +26,6 @@ struct Values {
 constexpr uint16_t VOLT_RPM_MIN = 500, VOLT_RPM_MAX = 2800, VOLT_RPM_STEP = 100;
 constexpr uint16_t CUT_RPM_MIN = 800, CUT_RPM_MAX = 2500, CUT_RPM_STEP = 100;
 constexpr uint16_t CUT_BAND = 150;   // Hybrid: back to the stream below cutRpm - CUT_BAND (no flip-flop)
-
-// Hybrid choice for the whole engine: true = tach. streamLive = some side's stream is live,
-// streamMax = the highest live side's stream rpm (the tach may read half at idle, so the
-// stream decides). useTach keeps the state between calls. Tach mode: always true; Stream: false.
-bool useTach(const Values& v, bool streamLive, float streamMax, bool& useTachState);
 
 void begin();                     // reads NVS once at startup
 const Values& get();

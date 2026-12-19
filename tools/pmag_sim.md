@@ -234,8 +234,10 @@ Compare it with the unit's SD log of the same run to check timing from both ends
 ## Limits
 
 - One ignition per process; run two for both sides.
-- No tach pulses. The E-Mag page's rpm and the TD come from the tach inputs, so use the
-  generator (`tools/td_bench.py`) for those. Stream rpm is sent but isn't what IGN-MC shows.
+- No tach pulses. The TD always needs them, and so does the E-Mag page's rpm with the RPM
+  source *Tach pulses* (default): use the generator (`tools/td_bench.py`). The stream rpm
+  is shown with *Ignition data*, and below the set rpm with *Hybrid*. It also sets the engine
+  lock above 50 rpm.
 - No power loss: values sent without `/W` stay until the simulator quits. A real P-Mag keeps
   them only until power-off.
 - `/W` stores nothing; settings live only while the simulator runs.

@@ -37,6 +37,7 @@ public:
   bool logOpen() const;
   bool appendLog(const uint8_t* data, size_t len);   // false = write error (log closed)
   bool syncLog();
+  bool full() const { return _full; }   // the last openLog() / appendLog() failed without a card error: no room
 
   // Reading one file (firmware update).
   bool openRead(const char* name, uint32_t* size);
@@ -73,5 +74,6 @@ private:
 
   int  _cs;
   bool _mounted = false;
+  bool _full = false;
   bool _spiStarted = false;
 };

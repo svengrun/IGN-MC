@@ -33,15 +33,6 @@ void begin() {
 
 bool check(const Values& v) { return valid(v); }
 
-bool useTach(const Values& v, bool streamLive, float streamMax, bool& state) {
-  if (v.rpmSrc == RpmSrc::Tach)   return state = true;
-  if (v.rpmSrc == RpmSrc::Stream) return state = false;
-  if (!streamLive) return state = true;                 // no stream data: the tach is all there is
-  if (state) { if (streamMax < v.cutRpm - CUT_BAND) state = false; }
-  else if (streamMax >= v.cutRpm) state = true;
-  return state;
-}
-
 const Values& get() { return cur; }
 uint32_t version() { return ver; }
 

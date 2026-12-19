@@ -9,17 +9,21 @@
 // This class then sets the accelerometer to 800 samples/s, +-8 g, performance filter,
 // and streams it into the BMI270's 2 KB FIFO (headerless, accel only, 6 bytes per
 // sample: about 0.4 s), read in bursts from loop(). If loop() is away longer, the FIFO
-// is flushed and read() reports the gap. The real rate is measured in begin().
+// is flushed and read() reports the gap. begin() checks the rate roughly (100 ms); the real
+// one is counted while reading (SampleRate).
 // Tested on the CoreS3 (2026-11-24): ~780 samples/s, axes +Z out of the screen, +Y up, +X right.
 // No UI code in here.
 
 #include <stdint.h>
+#include "SampleRate.h"
 
 class Accelerometer {
 public:
   bool  begin();                          // after M5.begin(); false: not available (why())
   bool  present() const { return _present; }
-  float sampleHz() const { return _hz; }  // measured in begin()
+  // Counted while reading; until rateMeasured() (about 2 s) only the rough value from begin().
+  float sampleHz() const { return _rate.measured() ? _rate.hz() : _hz; }
+  bool  rateMeasured() const { return _rate.measured(); }
   const char* why() const { return _why; }
 
   // Up to max samples (g, x/y/z interleaved) from the FIFO. *lost = true if samples were
@@ -34,5 +38,6 @@ private:
   bool    _present = false;
   uint8_t _addr = 0x69;
   float   _hz = 800;
+  SampleRate _rate;
   char    _why[48] = "";
 };

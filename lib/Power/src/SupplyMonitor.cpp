@@ -13,6 +13,27 @@ float axp2101Temp() {
   if (!M5.Power.Axp2101.readRegister(0x3C, b, 2)) return NAN;
   return 22 + (7274 - ((b[0] & 0x3F) << 8 | b[1])) / 20.0f;
 }
+// VBUS; NaN if a read failed (M5Unified's getters turn that into 0.00 V, a dip that never was).
+float axp2101Vbus() {
+  uint8_t st, b[2];
+  if (!M5.Power.Axp2101.readRegister(0x00, &st, 1)) return NAN;
+  if (!(st & 0x20)) return 0;                       // no VBUS
+  if (!M5.Power.Axp2101.readRegister(0x38, b, 2)) return NAN;
+  const int mv = (b[0] & 0x3F) << 8 | b[1];
+  return mv >= 16375 ? 0 : mv / 1000.0f;            // no valid conversion, as in M5Unified
+}
+
+#if !defined(CONFIG_IDF_TARGET_ESP32S3)
+// 12-bit ADC value (high 8 bits first), NaN if the read failed.
+float axp192Adc(uint8_t reg) {
+  uint8_t b[2];
+  return M5.Power.Axp192.readRegister(reg, b, 2) ? (float)(b[0] << 4 | (b[1] & 0x0F)) : NAN;
+}
+float axp192Vbus() { return axp192Adc(0x5A) * 0.0017f; }
+float axp192Amps() { return axp192Adc(0x5C) * 0.000375f; }
+float axp192Usb()  { return axp192Adc(0x56) * 0.0017f; }
+float axp192Temp() { return axp192Adc(0x5E) * 0.1f - 144.7f; }
+#endif
 }  // namespace
 
 bool SupplyMonitor::begin() {
@@ -40,12 +61,12 @@ void SupplyMonitor::update() {
   switch (_chip) {
 #if !defined(CONFIG_IDF_TARGET_ESP32S3)
     case Chip::Axp192:
-      v = M5.Power.Axp192.getVBUSVoltage();
-      a = M5.Power.Axp192.getVBUSCurrent() / 1000.0f;   // mA -> A
+      v = axp192Vbus();
+      a = axp192Amps();
       break;
 #endif
     case Chip::Axp2101:
-      v = M5.Power.Axp2101.getVBUSVoltage();             // no current reading on this chip
+      v = axp2101Vbus();             // no current reading on this chip
       break;
     default:
       return;
@@ -58,8 +79,8 @@ void SupplyMonitor::update() {
     switch (_chip) {
 #if !defined(CONFIG_IDF_TARGET_ESP32S3)
       case Chip::Axp192:
-        _live.usb = M5.Power.Axp192.getACINVoltage();
-        _live.tempC = M5.Power.Axp192.getInternalTemperature();
+        if (const float u = axp192Usb(); !isnan(u)) _live.usb = u;
+        if (const float t = axp192Temp(); !isnan(t)) _live.tempC = t;
         break;
 #endif
       case Chip::Axp2101:
@@ -88,8 +109,8 @@ bool SupplyMonitor::take(Stats* s) {
 #if !defined(CONFIG_IDF_TARGET_ESP32S3)
     case Chip::Axp192:
       s->amps = _ampSum / _n;
-      s->usb = M5.Power.Axp192.getACINVoltage();
-      s->tempC = M5.Power.Axp192.getInternalTemperature();
+      s->usb = _live.usb;                   // at most 1 s old
+      s->tempC = _live.tempC;
       break;
 #endif
     case Chip::Axp2101:

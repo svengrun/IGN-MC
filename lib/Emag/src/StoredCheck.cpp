@@ -84,6 +84,7 @@ void StoredCheck::store(int side, const ConfigPoller::Settings& v, uint8_t led, 
   s.rec.time = time;
   strncpy(s.rec.fw, _fw, sizeof(s.rec.fw) - 1);
   s.haveRec = true;
+  s.doubtMs = 0;
   s.result = result;
   s.diff[0] = 0;
   s.mask = 0;
@@ -96,20 +97,21 @@ void StoredCheck::store(int side, const ConfigPoller::Settings& v, uint8_t led, 
 }
 
 void StoredCheck::update() {
-  if (!_poller || !_poller->running()) return;
-  const ConfigPoller::WriteState w = _poller->writeState();
-  if (w == ConfigPoller::WriteState::Writing || w == ConfigPoller::WriteState::Verifying) return;
+  if (!_poller || !_poller->running() || _poller->writing()) return;
   for (int i = 0; i < 2; i++)
-    if (_side[i].result == Result::Waiting && _poller->writable(i)) check(i);
+    if (_side[i].result == Result::Waiting &&
+        (_side[i].doubtMs ? _poller->readSince(i, _side[i].doubtMs) : _poller->writable(i))) check(i);
 }
 
-// First complete read of this side since power-up: compare with the record.
+// First complete read of this side since power-up: compare with the record. A difference
+// counts only if a second reading says the same (replies have no checksum).
 void StoredCheck::check(int side) {
   Side& s = _side[side];
   ConfigPoller::Settings cur;
   if (!_poller->settings(side, cur)) return;
   const uint8_t led = _poller->raw(side, ConfigPoller::LED);
   const Record& r = s.rec;
+  const Values before = s.read;
   s.diff[0] = 0;
   s.mask = 0;
   s.read = {};
@@ -131,6 +133,17 @@ void StoredCheck::check(int side) {
   add(cur.delay != r.delay, ConfigPoller::DELAY, "start delay");
   add(cur.ppr != r.ppr, ConfigPoller::PPR, "ppr");
   add(led != r.led, ConfigPoller::LED, "LED mode");
+  const bool again = s.doubtMs && before.shift == s.read.shift && before.maxAdv == s.read.maxAdv &&
+                     before.maxRpm == s.read.maxRpm && before.delay == s.read.delay &&
+                     before.ppr == s.read.ppr && before.led == s.read.led;
+  if (s.diff[0] && !again) {
+    s.diff[0] = 0;
+    s.mask = 0;
+    s.doubtMs = millis() | 1;
+    _poller->reread();
+    return;
+  }
+  s.doubtMs = 0;
   _changes++;
   s.result = s.diff[0] ? Result::Differs : Result::Same;
   char w[32];
@@ -155,13 +168,14 @@ bool StoredCheck::accept(int side, uint32_t unixTime, const char** why) {
   Side& s = _side[side];
   if (s.result != Result::Differs) { *why = "Nothing to accept"; return false; }
   if (!_poller || !_poller->running()) { *why = "Config page not shown on the device"; return false; }
-  const ConfigPoller::WriteState ws = _poller->writeState();
-  if (ws == ConfigPoller::WriteState::Writing || ws == ConfigPoller::WriteState::Verifying) {
-    *why = "Write running"; return false;
-  }
+  if (_poller->writing()) { *why = "Write running"; return false; }
   ConfigPoller::Settings cur;
   if (!_poller->writable(side) || !_poller->settings(side, cur)) {
     *why = side ? "Right settings not read recently" : "Left settings not read recently";
+    return false;
+  }
+  if (_poller->toStore(side)) {   // in the ignition's memory only: gone at its next power-off
+    *why = "Last write not stored: write again first";
     return false;
   }
   const uint16_t was = s.rec.writeNo;

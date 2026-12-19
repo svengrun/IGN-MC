@@ -3,6 +3,7 @@
 
 #pragma once
 #include <stdint.h>
+#include "DevicePrompt.h"
 #include "EngineLock.h"
 #include "Page.h"
 #include "SdStorage.h"
@@ -28,13 +29,14 @@ public:
 private:
   static constexpr int MAX_FILES = 32;
   static constexpr int ROWS = 3;
-  enum class Mode : uint8_t { Main, Confirm, ConfirmOlder, Result };
+  enum class Card : uint8_t { Out, Bad, Ok };
+  enum class Mode : uint8_t { Main, Confirm, Result };   // Confirm: _prompt
 
   void scan();
   void drawMain();
   void drawList();
   void drawLogRows();
-  void drawDialog();
+  void drawResult();
   void tapMain(int x, int y);
   void tapDialog(int x, int y);
   void install();
@@ -52,10 +54,14 @@ private:
   uint32_t _size = 0;         // selected file's size (confirm dialog)
   char     _newVersion[16] = "";   // selected file's version (confirm dialog)
   Mode     _mode = Mode::Main;
+  DevicePrompt _prompt;       // "Install firmware?"
   char     _result[48] = "";
   int      _lastPct = -1;
   uint8_t  _shownSd = 0xFF;   // logger state last drawn
   uint32_t _lastCheck = 0;
   uint32_t _lastCard = 0;
+  Card     _card = Card::Out;      // at the last scan; Bad = in the slot, but can't be mounted
+  int      _badTries = 0;          // mounts tried again on a Bad card, the last one at _badMs
+  uint32_t _badMs = 0;
   bool     _scanPending = false;   // card not checked yet since onEnter (drawn first)
 };

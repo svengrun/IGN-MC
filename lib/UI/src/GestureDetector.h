@@ -26,6 +26,9 @@ public:
   explicit GestureDetector(GestureListener& listener) : _l(listener) {}
 
   void update();   // call once per loop, after M5.update()
+  // Something else took the screen: forget the touch in progress (a claimed drag ends where
+  // it was), and ignore the finger until it is lifted.
+  void cancel();
 
 private:
   GestureListener& _l;

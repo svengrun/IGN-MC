@@ -19,22 +19,17 @@
 //    last NO_DATA_MS.
 //  - Write: "/*", "/I0", then /M /N /C /D /L /T, each one read back and
 //    compared before the next (sent again up to WRITE_TRIES times; a lost
-//    command would otherwise be stored unnoticed by /W). /W only once all of
+//    command would otherwise be stored unnoticed by /W). Then all are asked for
+//    once more (the ignition may have restarted). /W only once all of
 //    a side's values matched, else the write stops there without /W. /W itself
 //    counts only once the ignition echoes it ("/W"; it echoes every command),
 //    sent again up to WRITE_TRIES times: the read-back can't tell, it reads RAM.
 //    The second side 1 s after the first /W (/W causes a brief engine miss).
 //    /L is not editable: it sends the LED mode read from
 //    that side, which must be fresh and valid (0..3) like the other settings,
-//    or the write is refused. Then a sweep reads everything back and compares.
-//  - Stream check (setStreamCheck(true): RPM source Hybrid or no tach wires,
-//    tach not turning): every CHECK_EVERY_MS one side's stream is switched on
-//    ("/I1") until its first frame (at most CHECK_WAIT_MS), then off ("/I0"),
-//    so EngineLock gets a fresh rpm while this page is shown. The side that
-//    answered last is asked again; one that didn't answer hands over to the
-//    other. Not during a write.
-//  - setSweep(false): no settings requests (the Config page waits for the
-//    engine to be known stopped); startup, retries and stream checks go on.
+//    or the write is refused. Nothing is compared after /W: a read-back reads the RAM and
+//    can't show that /W stored it (StoredCheck does, at the next power-up).
+//    A side counts as toStore() from the start of a write until its /W is echoed.
 // No UI code in here.
 
 #include <stdint.h>
@@ -65,15 +60,14 @@ public:
   static constexpr uint32_t REPLY_MS     = 300;
   static constexpr uint32_t NO_DATA_MS   = 3000;
   static constexpr uint32_t REFRESH_MS   = 10000;
+  static constexpr uint32_t RESWEEP_MS   = 3000;   // a side came back: at most one sweep per this
   static constexpr uint32_t WRITE_GAP_MS = 50;     // between the write commands
   static constexpr uint8_t  WRITE_TRIES  = 3;      // sends of one setting before giving up
   static constexpr uint32_t SIDE_GAP_MS  = 1000;   // after /W, before the other side
   static constexpr uint32_t FRESH_MS     = 15000;  // a write needs all settings read this recently
   static constexpr uint32_t RETRY_MS     = 3000;   // silent side: "/*" + "/I0" again at most this often
-  static constexpr uint32_t CHECK_EVERY_MS = 3000; // stream check: one side this often
-  static constexpr uint32_t CHECK_WAIT_MS  = 1200; // stream check: wait this long for a frame (P-Mags send one a second)
 
-  enum class WriteState : uint8_t { Idle, Writing, Verifying, Done, Failed };
+  enum class WriteState : uint8_t { Idle, Writing, Done, Failed };
 
   // Called when a side reports a valid tach ppr (1..2).
   using PprListener = void (*)(void* ctx, int side, uint8_t ppr);
@@ -98,17 +92,25 @@ public:
   // was read in the last FRESH_MS: the freshness check write() applies.
   bool writable(int side) const;
 
+  // Everything a write needs was read after `ms`. reread(): read it all again now.
+  bool readSince(int side, uint32_t ms) const;
+  void reread() { if (!writing()) _cfgIndex = 0; }
+
   static bool valid(const Settings& s, const char** why);
   // Starts a write of one or both sides (nullptr = leave that side alone).
   // False (with *why) if not running, a write is busy, values are out of range,
   // or the side's settings weren't all read in the last FRESH_MS.
   bool write(const Settings* left, const Settings* right, const char** why);
   WriteState  writeState() const { return _wState; }
+  bool        writing() const { return _wState == WriteState::Writing; }
+  uint32_t    writeCount() const { return _wCount; }   // writes started since power-on
   const char* writeMessage() const { return _wMsg; }
   uint32_t    writeEndMs() const { return _wEndMs; }   // when Done / Failed was set
 
-  void setStreamCheck(bool on) { _checkOn = on; }
-  void setSweep(bool on) { _sweepOn = on; }
+  // A write of this side was started and its /W not confirmed since: it may run on values
+  // that are gone at its next power-off, or still has its old ones. Until it is written again.
+  bool toStore(int side) const { return _sides[side].toStore; }
+  bool incomplete() const { return !writing() && (toStore(0) || toStore(1)); }
 
   void setPprListener(PprListener f, void* ctx) { _pprCb = f; _pprCtx = ctx; }
   void setFlashListener(FlashListener f, void* ctx) { _flashCb = f; _flashCtx = ctx; }
@@ -121,18 +123,21 @@ private:
     uint8_t  raw[FIELDS] = {};
     uint32_t readMs[FIELDS] = {};
     uint32_t lastReply = 0;
+    bool     toStore = false;          // see toStore()
+    bool     ledTwice = false;         // the last two LED mode readings agree (a write re-sends it)
     uint32_t bypassMs = 0;             // last "/*" sent
   };
 
   void runStartup();
   void readReplies(int side);
+  void heard(Side& s);                 // any sign of life
+  void dropSilent();                   // a silent side's values may be out of date
   void sendNext();
   void stepWrite();
+  void failWrite(const char* why);     // ends the write, the message says what was stored
   void finishWrite(WriteState s, const char* msg);
-  void afterFlash();                   // /W confirmed: other side, or read back
-  void verify();
+  void afterFlash();                   // /W confirmed: other side, or done
   bool retrySilent();                  // true if it sent something
-  bool stepCheck();                    // stream check; true while it holds the ports
   Emag::Command writeCommand(int f) const;
   bool matches(int side, int f) const;   // read value equals the one being written
 
@@ -143,6 +148,7 @@ private:
   uint32_t _enterMs = 0;
   int      _cfgIndex = 0;
   uint32_t _cfgAt = 0;
+  bool     _cfgSoon = false;           // a side came back: next sweep after RESWEEP_MS
   int      _propSide = 0;
   uint8_t  _fastProps = 0;
   bool     _pending = false;
@@ -151,13 +157,6 @@ private:
   uint32_t _sentMs = 0;
   int      _retrySide = 0;             // side checked first for a "/*" retry
   int      _retryI0 = -1;              // side due its "/I0" after a retry "/*"
-
-  // Stream check
-  bool     _checkOn = false;
-  bool     _sweepOn = true;
-  bool     _checking = false;          // "/I1" sent, waiting for a frame
-  int      _checkSide = 0;
-  uint32_t _checkMs = 0;               // last check started
 
   // Write
   WriteState _wState = WriteState::Idle;
@@ -173,9 +172,9 @@ private:
   uint8_t  _wTry = 0;                // sends of this setting so far
   uint32_t _wAskMs = 0;              // read-back request sent
   uint32_t _wAt = 0;                 // when the next step is due
-  uint32_t _wDoneMs = 0;             // last /W sent
   uint32_t _wEndMs = 0;
-  char     _wBuf[64] = "";
+  uint32_t _wCount = 0;
+  char     _wBuf[112] = "";
 
   PprListener _pprCb = nullptr;
   void*       _pprCtx = nullptr;

@@ -95,7 +95,7 @@ button.dng{border-color:var(--bad);color:var(--bad)}
 <table class="cf"><tr><td style="width:34%">Coil bars</td><td><select id="dCoil"><option value="0">Hide above 2000 rpm (default)</option><option value="1">Show at all rpm</option></select></td></tr>
 <tr><td>Voltage row</td><td><div class="row"><select id="dVm"><option value="0">Always (default)</option><option value="1">Only below</option><option value="2">Never</option></select><span id="dVrBox" class="row"><input id="dVr" type="number" value="2000" step="100" min="500" max="2800" style="width:90px"><span class="mut">rpm</span></span></div></td></tr>
 <tr><td>RPM source</td><td><div class="row"><select id="dRs"><option value="0">Tach pulses (default)</option><option value="2">Hybrid</option><option value="1">Ignition data (no tach wires)</option></select><span id="dRcBox" class="row"><span class="mut">tach from</span><input id="dRc" type="number" value="1400" step="100" min="800" max="2500" style="width:90px"><span class="mut">rpm</span></span></div></td></tr></table>
-<div class="mut" style="margin-top:6px">Coil bars at all rpm: the values stay small and the bars keep their colours above 2000 rpm. The coil data is less reliable at high rpm. RPM source: Hybrid uses the ignitions' rpm below the set rpm (tach pulses can drop out at idle) and the tach above it, for the whole engine; below it the TD isn't armed (set it below your mag check rpm). Ignition data: for units without tach wires, no TD row. With either, the settings and updates wait until an ignition says the engine is stopped (or "Engine is stopped" is tapped on the device's Config page). The log keeps the raw tach rpm.</div>
+<div class="mut" style="margin-top:6px">Coil bars at all rpm: the values stay small and the bars keep their colours above 2000 rpm. The coil data is less reliable at high rpm. RPM source: Hybrid uses the ignitions' rpm below the set rpm (tach pulses can drop out at idle) and the tach above it, for the whole engine; below it the TD isn't armed (set it below your mag check rpm). Ignition data: for units without tach wires, no TD row. Without tach wires the device can't notice an engine start while its Config, Setup or Wi-Fi page is open: change settings and install updates only with the engine stopped. The log keeps the raw tach rpm.</div>
 <div class="sub" style="margin-top:10px">Screen</div>
 <table class="cf"><tr><td style="width:34%">Lowest brightness</td><td><select id="dBmin"><option value="5">5 %</option><option value="10">10 %</option><option value="15">15 % (default)</option><option value="20">20 %</option><option value="25">25 %</option><option value="30">30 %</option><option value="35">35 %</option><option value="40">40 %</option><option value="45">45 %</option><option value="50">50 %</option></select></td></tr></table>
 <div class="mut" style="margin-top:6px">The screen never goes darker than this, by hand or in Auto, so it stays readable. The Brightness page marks it on the slider.</div>
@@ -142,9 +142,9 @@ function vibPaint(v){$('vibCard').hidden=!v;if(!v)return;
  const now=Date.now();if(v.n&&v.n!==vibN)vibHist.push({t:now,rms:v.rms,x1:v.o?v.x1:null,x2:v.o?v.x2:null,lost:v.lost});vibN=v.n;
  vibHist=vibHist.filter(p=>p.t>now-60000);
  const lost=vibHist.length?v.lost-vibHist[0].lost:0;
- $('vibNote').textContent=(v.o?'':'1x and 2x need the engine above 300 rpm · ')+'g RMS per second, depends on the mounting: compare with earlier readings'+(lost>0?' · '+lost+(lost>1?' windows':' window')+' lost in the last minute':'');
+ $('vibNote').textContent=(v.o?'':'1x and 2x need a steady engine above 300 rpm · ')+'g RMS per second, depends on the mounting: compare with earlier readings'+(lost>0?' · '+lost+(lost>1?' windows':' window')+' lost in the last minute':'');
  vibTrend()}
-let st=null,edit=[{},{}],sel={},writing=false;
+let st=null,edit=[{},{}],sel={},writing=false,writeNo=0,wnOld=0;   // writeNo: the write this page started (cfg.wn)
 function msg(id,t,c){const e=$(id);e.textContent=t||'';e.className='msg '+(c||'')}
 async function post(url,body){const r=await fetch(url,{method:'POST',body,headers:{'X-IGN-MC':'1'}});
  if(!r.ok)throw new Error(await r.text()||('Error '+r.status));return r}
@@ -172,8 +172,8 @@ function paint(){if(!st)return;const c=st.cfg,blocked=st.locked||!c.on;
   const l=cur(s,'l');led[s].textContent=l===null?'--':(LED[l]||l+' (invalid)');
   const d=st&&st.cfg.sides[s],u=d?d.u:null;fw[s].textContent=u===null?'--':u<=32?u+' (not supported)':''+u;fw[s].style.color=u!==null&&u<=32?'var(--bad)':''}
  const any=Object.keys(edit[0]).length+Object.keys(edit[1]).length>0;
- $('write').disabled=blocked||!any||writing;$('copy').disabled=blocked||writing;$('undo').disabled=!any||writing;
- $('lockBan').hidden=!st.locked;$('lockBan').textContent=lockText('ignition settings and firmware updates are blocked.');const on=$('cfgOn');on.hidden=st.locked;
+ $('write').disabled=blocked||!(toWrite(0)||toWrite(1))||writing;$('copy').disabled=blocked||writing;$('undo').disabled=!any||writing;
+ $('lockBan').hidden=!st.locked;const on=$('cfgOn');on.hidden=st.locked;
  on.textContent=c.on?'The device shows its Config page: settings can be changed.':'To change settings, open the Config page on the device itself.';
  on.className=c.on?'msg ok':'mut';
  storedPaint(c);
@@ -204,18 +204,26 @@ async function stored(s,act){const n=s?'right':'left';
  const p=new URLSearchParams({side:s,act,time:Math.floor(Date.now()/1000)});
  try{await post('/api/stored',p);msg('cfgMsg',act==='accept'?'Accepted: '+n+' values read now are the reference':'Forgotten: '+n+' not checked until the next write','ok')}catch(e){msg('cfgMsg',e.message,'bad')}}
 function side(s){const o={};for(const f of F){const v=f.k in edit[s]?edit[s][f.k]:cur(s,f.k);if(v===null)return null;o[f.k]=v}return o}
+// Edited, or left unstored by a failed write (its values already read back as current).
+function toWrite(s){return Object.keys(edit[s]).length>0||!!(st.cfg.sides[s].ts&&side(s))}
 let upWait=false,upBusy=false;   // waiting for the tap on the device / uploading
-$('write').onclick=async()=>{const p=new URLSearchParams();
- for(const s of[0,1]){if(!Object.keys(edit[s]).length)continue;const v=side(s);if(!v){msg('cfgMsg','A side has no values yet','bad');return}
+$('write').onclick=async()=>{const p=new URLSearchParams(),wn=st.cfg.wn;
+ for(const s of[0,1]){if(!toWrite(s))continue;const v=side(s);if(!v){msg('cfgMsg','A side has no values yet','bad');return}
   const pre=s?'r':'l';p.append(pre,'1');for(const k in v)p.append(pre+k,v[k])}
+ if(!confirm('Write these settings to the ignitions? Only with the engine stopped.'))return;
+ if(wn!=null)p.append('wn',wn);   // another write since these values were read: refused
  p.append('time',Math.floor(Date.now()/1000));   // the device has no clock: kept with the stored-check record
- try{await post('/api/config',p);writing=true;msg('cfgMsg','Writing','warn')}catch(e){msg('cfgMsg',e.message,'bad')}paint()};
-$('copy').onclick=()=>{for(const f of F){const v=f.k in edit[0]?edit[0][f.k]:cur(0,f.k);if(v===null)continue;
- if(cur(1,f.k)===v)delete edit[1][f.k];else edit[1][f.k]=v}paint()};
+ try{writeNo=+await(await post('/api/config',p)).text();wnOld=0;writing=true;msg('cfgMsg','Writing','warn')}catch(e){msg('cfgMsg',e.message,'bad')}paint()};
+$('copy').onclick=()=>{const l=side(0);if(!l){msg('cfgMsg','Left values are still being read: try again','warn');return}
+ msg('cfgMsg','');for(const f of F){const v=l[f.k];if(cur(1,f.k)===v)delete edit[1][f.k];else edit[1][f.k]=v}paint()};
 $('undo').onclick=()=>{edit=[{},{}];msg('cfgMsg','');paint()};
 
-async function poll(){try{const r=await fetch('/api/state');st=await r.json();const c=st.cfg;
- const why=st.lockWhy||(st.locked?'turning':'');$('eng').textContent=why==='turning'?'Engine turning':why==='unknown'?'Engine state unknown':st.ovr?'Engine stopped (by hand)':'Engine stopped';$('eng').className='badge '+(why==='turning'?'bad':why==='unknown'?'':'ok');
+let pollFails=0;
+// Drawing errors go to the console: they must not look like a lost connection.
+async function poll(){let ok=false;try{const r=await fetch('/api/state');st=await r.json();ok=true}catch(e){}
+ try{ok?show():lost()}catch(e){console.error(e)}setTimeout(poll,700)}
+function show(){pollFails=0;const c=st.cfg;
+ $('eng').textContent=st.locked?'Engine turning':'Engine stopped';$('eng').className='badge '+(st.locked?'bad':'ok');
  $('info').textContent='FW '+st.fw;
  const p=st.pw;$('pwCard').hidden=!p&&st.bus===undefined;
  $('pwBus').textContent=st.bus!==undefined?st.bus.toFixed(1)+' V':'--';
@@ -226,24 +234,30 @@ async function poll(){try{const r=await fetch('/api/state');st=await r.json();co
  vibPaint(st.vib);
  lfLocked(st.locked);
  $('pwNote').textContent=!p?'':(p.usb===undefined?'':p.usb>4?'USB-C connected: the unit runs from USB, so the 5 V current reads about 0 · ':'USB-C not connected · ')+'min = lowest 5 V in the last 10 to 20 s';
- if(writing&&(c.w==='done'||c.w==='failed'||c.w==='idle')){writing=false;
+ const wn=c.wn??writeNo;   // missing: the device went back to an older firmware
+ if(writing&&wn<writeNo&&++wnOld>5){writing=false;msg('cfgMsg','Write stopped: the device has restarted','bad')}   // else an old answer
+ if(writing&&wn>writeNo){writing=false;msg('cfgMsg','Another write was started meanwhile: check the values','warn')}
+ if(writing&&wn===writeNo&&(c.w==='done'||c.w==='failed'||c.w==='idle')){writing=false;
   if(c.w==='done'){edit=[{},{}];msg('cfgMsg',c.msg,'ok')}else msg('cfgMsg',c.msg||'Write stopped','bad')}
- else if(writing)msg('cfgMsg',c.msg,'warn');
- $('inst').disabled=st.locked||upBusy||upWait;   // no uploads while the engine turns
+ else if(writing&&wn===writeNo)msg('cfgMsg',c.msg,'warn');
+ $('inst').disabled=st.locked||upBusy||upWait||writing;   // no uploads while the engine turns
  const u=st.upd;
  if(u.wait){upWait=true;msg('fwMsg','Uploaded '+u.ver+'. Confirm the install on the device (Install on its screen).','warn')}
  else if(upWait){upWait=false;$('inst').disabled=false;$('prog').style.width='0';
   if(/^Installed/.test(u.msg)){msg('fwMsg','Installed. The device restarts; reloading in 10 s','ok');setTimeout(()=>location.reload(),10000)}
-  else msg('fwMsg',u.msg||'Not installed','bad')}
+  else if(!u.msg){msg('fwMsg','The device has restarted, running '+st.fw+'; reloading','ok');setTimeout(()=>location.reload(),4000)}   // a cancel always says why
+  else msg('fwMsg',u.msg,'bad')}
  dispPaint();
- const z=st.rst;$('rst').disabled=st.locked||z.wait;
+ const z=st.rst;$('rst').disabled=st.locked||z.wait||writing;
  if(z.wait){rstWait=true;msg('rMsg','Confirm the reset on the device\'s screen within 2 minutes.','warn')}
- else if(rstWait){rstWait=false;msg('rMsg',z.msg||'Not reset','bad')}
+ else if(rstWait){rstWait=false;z.msg?msg('rMsg',z.msg,'bad'):msg('rMsg','The device has restarted.','ok')}
  wifiMode=st.wifi.mode;$('wcli').hidden=wifiMode===2;$('wfgt').hidden=wifiMode===2||!st.wifi.ssid;$('wsave').textContent=wifiMode===2?'Save and join':'Save';
  $('wifiNow').textContent=['Wi-Fi off','Access point mode','Client mode'][st.wifi.mode]+(st.wifi.ssid?' · saved network: '+st.wifi.ssid:' · no client network saved');
- paint()}catch(e){$('eng').textContent='Device not reachable';$('eng').className='badge bad';
- if(upWait){upWait=false;msg('fwMsg','The device restarts; reloading in 10 s','ok');setTimeout(()=>location.reload(),10000)}
- if(rstWait){rstWait=false;msg('rMsg',$('rWifi').checked?'Reset done. The unit restarts with Wi-Fi off: this page is gone until Wi-Fi is switched on at the unit.':'Reset done. The unit restarts; reloading in 10 s','ok');if(!$('rWifi').checked)setTimeout(()=>location.reload(),10000)}}setTimeout(poll,700)}
+ paint()}
+function lost(){pollFails++;$('eng').textContent='Device not reachable';$('eng').className='badge bad';
+ if(pollFails<4){}   // one lost answer isn't a restart
+ else if(upWait){upWait=false;msg('fwMsg','The device restarts; reloading in 10 s','ok');setTimeout(()=>location.reload(),10000)}
+ if(pollFails>=4&&rstWait){rstWait=false;msg('rMsg',$('rWifi').checked?'Reset done. The unit restarts with Wi-Fi off: this page is gone until Wi-Fi is switched on at the unit.':'Reset done. The unit restarts; reloading in 10 s','ok');if(!$('rWifi').checked)setTimeout(()=>location.reload(),10000)}}
 poll();
 
 $('inst').onclick=()=>{const f=$('file').files[0];if(!f){msg('fwMsg','Choose a .m5fw file first','bad');return}
@@ -252,7 +266,13 @@ $('inst').onclick=()=>{const f=$('file').files[0];if(!f){msg('fwMsg','Choose a .
  x.upload.onprogress=e=>{if(e.lengthComputable)$('prog').style.width=(e.loaded*100/e.total)+'%'};
  x.onload=()=>{upBusy=false;if(x.status===202){upWait=true;msg('fwMsg',x.responseText,'warn');return}   // button stays off until decided
   msg('fwMsg',x.responseText||'Update failed','bad');$('prog').style.width='0';$('inst').disabled=false};
- x.onerror=()=>{upBusy=false;msg('fwMsg','Upload stopped: the device refused it or the connection was lost','bad');$('inst').disabled=false};
+ // Refused: the answer can get lost as the device drops the connection; it keeps the reason.
+ // Only a reason that is new: the last one stays until the next upload gets through.
+ const old=st?st.upd.msg:'';
+ x.onerror=async()=>{let why='';const ask=async()=>(await(await fetch('/api/state')).json()).upd.msg;
+  try{why=await Promise.race([ask(),new Promise((_r,no)=>setTimeout(no,4000))]);if(why===old)why=''}catch(e){}
+  upBusy=false;$('prog').style.width='0';$('inst').disabled=false;
+  msg('fwMsg',why||'Upload stopped: the device refused it or the connection was lost','bad')};
  const d=new FormData();d.append('fw',f,f.name);$('inst').disabled=true;upBusy=true;msg('fwMsg','Uploading '+f.name,'warn');x.send(d)};
 
 // Log: "all" is what Download saves (everything); "view" holds the lines since Clear view,
@@ -346,8 +366,7 @@ function lfPaint(){const t=$('lfTab');t.textContent='';if(!lf)return;
 async function lfLoad(){if(lfBusy||(st&&st.locked))return;try{const r=await fetch('/api/logs');
  if(!r.ok){if(r.status!==423)msg('lfMsg',await r.text(),'bad');return}lf=await r.json();lfPaint();
  clearTimeout(lfTimer);if(lf.files.some(f=>f.t===-2))lfTimer=setTimeout(()=>{if(!document.hidden)lfLoad()},2000)}catch(e){}}
-function lockText(what){return st&&st.lockWhy==='unknown'?'Engine state not known yet (no tach signal and no word from the ignitions): '+what+' Opening the Config page on the device checks it.':'Engine turning above 50 rpm: '+what}
-function lfLocked(l){$('lfLock').textContent=lockText('log file downloads are blocked, so they can\'t slow the display or the logging.');if(l===lfWasLocked)return;lfWasLocked=l;$('lfLock').hidden=!l;$('lfBody').hidden=l;if(!l)lfLoad()}
+function lfLocked(l){$('lfLock').textContent='Engine turning above 50 rpm: log file downloads are blocked, so they can\'t slow the display or the logging.';if(l===lfWasLocked)return;lfWasLocked=l;$('lfLock').hidden=!l;$('lfBody').hidden=l;if(!l)lfLoad()}
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(u){let c=~0;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return ~c>>>0}
 function zipOf(files){const d=new Date(),tm=d.getHours()<<11|d.getMinutes()<<5|d.getSeconds()>>1,

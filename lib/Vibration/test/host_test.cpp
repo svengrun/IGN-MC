@@ -6,6 +6,7 @@
 // Synthetic accelerometer windows with known components: gravity, a tilt, sines at the
 // crank orders and elsewhere, noise; checks the total RMS and the 1x / 2x amplitudes.
 #include "VibrationCalc.h"
+#include "SampleRate.h"
 #include <cmath>
 #include <cstdio>
 #include <functional>
@@ -125,6 +126,42 @@ int main() {
     CHECK(near(r.x1, rms1, 0.002) && near(r.x2, rms2, 0.002), "800 Hz: 1x %.4f 2x %.4f", r.x1, r.x2);
   }
   CHECK(!calc.begin(1000, 2000) && !calc.begin(0, 100) && !calc.begin(1000, 8), "bad begin accepted");
+
+  // Sample rate counted from FIFO reads: sensor at 801.3 Hz, read every 50..90 ms, at most 64
+  // at a time, a gap after 30 s; off by less than 0.1 % from the first result on.
+  {
+    SampleRate r;
+    const double hz = 801.3;
+    int64_t us = 0, taken = 0;
+    std::mt19937 rng(3);
+    double worst = 0, first = -1;
+    while (us < 200000000) {
+      us += 50000 + rng() % 40000;
+      const int64_t made = (int64_t)(us * hz / 1e6);
+      if (us > 30000000 && us < 30090000) { taken = made; r.gap(); continue; }
+      for (;;) {
+        const int have = (int)(made - taken), n = have > 64 ? 64 : have;
+        r.add(n, n == have, us);
+        taken += n;
+        if (n < 64) break;
+      }
+      if (r.measured()) {
+        if (first < 0) first = us / 1e6;
+        worst = std::max(worst, fabs(r.hz() / hz - 1));
+      }
+    }
+    CHECK(first > 2 && first < 2.3, "first rate after %.2f s", first);
+    CHECK(worst < 0.001, "rate off by %.3f %%", worst * 100);
+  }
+  // Why it matters: the rate taken 2.6 % low reads 1x at 2560 rpm less than half.
+  {
+    calc.begin(780, 780);
+    for (int i = 0; i < 780; i++) calc.add((float)(0.1 * sin(2 * PI * 2560 / 60 * i / 801.0)), 0, 1);
+    CHECK(calc.compute(2560).x1 < 0.5 * rms1, "wrong rate not visible");
+    calc.begin(801, 801);
+    for (int i = 0; i < 801; i++) calc.add((float)(0.1 * sin(2 * PI * 2560 / 60 * i / 801.0)), 0, 1);
+    CHECK(near(calc.compute(2560).x1, rms1, 0.002), "1x with the right rate");
+  }
 
   if (failures) { printf("%d failure(s)\n", failures); return 1; }
   printf("VibrationCalc: all tests passed\n");

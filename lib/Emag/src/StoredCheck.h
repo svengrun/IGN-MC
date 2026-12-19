@@ -77,6 +77,7 @@ private:
     Result result = Result::None;
     Values read = {};
     uint8_t mask = 0;
+    uint32_t doubtMs = 0;    // != 0: differed at this time; counts once read the same again
     bool   seen = false;
     char   diff[64] = "";   // all six names with ", " take 55 characters
   };

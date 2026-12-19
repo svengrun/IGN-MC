@@ -18,7 +18,8 @@ constexpr float DIODE_VOLTS   = 0.513f;
 constexpr float DIVIDER       = 7.6301f;
 constexpr float DIODE_VOLTS   = 0.034f;
 #endif
-constexpr float MIN_PIN_VOLTS = 0.05f;            // below this: no input, don't add the diode drop
+constexpr float MIN_BUS_VOLTS = 3.0f;             // below this: no input (the Core2's ADC never reads
+                                                  // under ~142 mV, which would show as 1.1 V)
 }  // namespace
 
 void BusVoltage::begin() {
@@ -37,7 +38,8 @@ void BusVoltage::update() {
 
 float BusVoltage::toVolts(float pinMv) {
   const float pin = pinMv / 1000.0f;
-  return pin < MIN_PIN_VOLTS ? 0.0f : pin * DIVIDER + DIODE_VOLTS;
+  const float bus = pin * DIVIDER + DIODE_VOLTS;
+  return bus < MIN_BUS_VOLTS ? 0.0f : bus;
 }
 
 float BusVoltage::pinMilliVolts(int samples) const {

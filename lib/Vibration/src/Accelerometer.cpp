@@ -3,6 +3,7 @@
 
 #include "Accelerometer.h"
 #include <M5Unified.h>
+#include <esp_timer.h>
 #include <stdio.h>
 
 namespace {
@@ -52,7 +53,7 @@ bool Accelerometer::begin() {
     snprintf(_why, sizeof(_why), "BMI270 setup write failed");
     return false;
   }
-  // The real rate: 100 ms into an empty FIFO.
+  // Roughly the rate, as a check: 100 ms into an empty FIFO.
   delay(5);
   if (!flush()) { snprintf(_why, sizeof(_why), "BMI270 flush failed"); return false; }
   const uint32_t t0 = millis();
@@ -73,10 +74,12 @@ bool Accelerometer::begin() {
 int Accelerometer::read(float* xyz, int max, bool* lost) {
   *lost = false;
   if (!_present) return 0;
+  const int64_t t = esp_timer_get_time();   // when the FIFO held c bytes
   const int c = fifoBytes();
   if (c < 0) return 0;
   if (c > FIFO_SIZE - FRAME) {             // full: it stopped writing, samples were dropped
     flush();
+    _rate.gap();
     *lost = true;
     return 0;
   }
@@ -88,6 +91,7 @@ int Accelerometer::read(float* xyz, int max, bool* lost) {
     const int k = (frames - n) * FRAME > CHUNK ? CHUNK / FRAME : frames - n;
     if (!M5.In_I2C.readRegister(_addr, FIFO_DATA, buf, k * FRAME, FREQ)) {
       flush();
+      _rate.gap();
       *lost = true;
       return 0;                            // the frames read so far are before the gap: dropped too
     }
@@ -99,5 +103,6 @@ int Accelerometer::read(float* xyz, int max, bool* lost) {
     }
     n += k;
   }
+  _rate.add(n, n == c / FRAME, t);
   return n;
 }

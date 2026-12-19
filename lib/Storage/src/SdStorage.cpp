@@ -134,6 +134,7 @@ int SdStorage::listFiles(const char* ext, Name* names, int max) {
 
 bool SdStorage::openLog(char* nameOut, size_t len) {
   if (logFile.isOpen()) return true;
+  _full = false;
   if (!_mounted && !mount()) return false;
   // Next number after the highest LOGnnnn.TXT on the card.
   int highest = 0;
@@ -150,7 +151,10 @@ bool SdStorage::openLog(char* nameOut, size_t len) {
   root.close();
   if (highest >= 9999) return false;
   snprintf(nameOut, len, "LOG%04d.TXT", highest + 1);
-  if (!logFile.open(nameOut, O_WRONLY | O_CREAT | O_EXCL)) { lost(); return false; }
+  if (!logFile.open(nameOut, O_WRONLY | O_CREAT | O_EXCL)) {   // card full or write-protected: still there
+    _full = !sd.card()->errorCode();
+    return false;
+  }
   return true;
 }
 
@@ -158,7 +162,11 @@ bool SdStorage::logOpen() const { return logFile.isOpen(); }
 
 bool SdStorage::appendLog(const uint8_t* data, size_t len) {
   if (!logFile.isOpen()) return false;
-  if (logFile.write(data, len) != len) { lost(); return false; }
+  if (logFile.write(data, len) != len) {
+    _full = !sd.card()->errorCode();   // SdFat found no free cluster, the card itself answered
+    lost();
+    return false;
+  }
   return true;
 }
 

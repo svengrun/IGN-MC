@@ -87,13 +87,3 @@ int FwImage::chipId(const uint8_t* head, size_t n) {
   if (n < 16 || head[0] != 0xE9) return -1;
   return head[12] | head[13] << 8;
 }
-
-const char* FwImage::chipName(int id) {
-  switch (id) {
-    case 0: return "ESP32";
-    case 9: return "ESP32-S3";
-  }
-  static char other[16];
-  snprintf(other, sizeof(other), "chip %d", id);
-  return other;
-}

@@ -20,14 +20,14 @@
 //                      record (StoredCheck); Config page shown, engine stopped
 //   GET  /api/log?from=N   text lines, X-Next header = next position
 //   POST /api/update   multipart .m5fw upload, X-Size header = file size. The image is
-//                      written to the spare slot, then waits (STAGE_MS) for someone to
-//                      confirm it on the device: confirmInstall() / cancelInstall().
+//                      written to the spare slot, then waits (WAIT_MS) for someone to
+//                      confirm it on the device: confirm() / cancel().
 //   POST /api/wifi     ssid, pass, client=1 (switch to client mode); or forget=1 (delete the
 //                      saved client network; refused in client mode)
 //   POST /api/display  coil=0|1, vm=0|1|2 (voltage row always / below vr rpm / never),
 //                      vr=500..2800 (steps of 100): the E-Mag page options (DisplaySettings)
 //   POST /api/reset    wifi=0|1: factory reset (FactoryReset), done only once someone taps
-//                      Reset on the device within RESET_MS: confirmReset() / cancelReset()
+//                      Reset on the device within WAIT_MS: confirm() / cancel()
 //   GET  /api/logs     JSON: the SD card's LOGnnnn.TXT files (name, size, last time stamp;
 //                      -2 = not read yet, they are read one per loop() after the answer)
 //   GET  /api/logfile?n=LOG0001.TXT   one log file. Sent a few KB per loop pass without
@@ -42,7 +42,7 @@
 #include <functional>
 #include "ConfigPoller.h"
 #include "StoredCheck.h"
-#include "FwImage.h"
+#include "FwInstaller.h"
 #include "GatedWebServer.h"
 #include "EngineLock.h"
 #include "SdStorage.h"
@@ -55,11 +55,10 @@ public:
   struct Hooks {
     std::function<void()> installBegin;                     // flush logs, draw progress
     std::function<void(int pct)> installProgress;
-    std::function<void(bool ok, const char* msg)> installEnd;  // ok: restart follows
+    std::function<void(bool ok, const char* msg)> installEnd;  // ok: restart follows; false also ends a reset
     std::function<void(const char* version, size_t size)> installAsk;   // ask on the device
     std::function<void(String& json)> statusExtra;          // appends ,"key":value pairs
     std::function<void(bool wifi)> resetAsk;           // factory reset: ask on the device
-    std::function<void(const char* msg)> resetEnd;     // not done (cancelled, timed out, engine)
     std::function<void()> tick;   // during an upload (loop() is held): keep the tach / engine lock fresh
     std::function<int()> lowestBrightness;              // screen's lowest brightness, percent
     std::function<bool(int pct)> setLowestBrightness;   // false = out of range
@@ -70,25 +69,21 @@ public:
       : _wifi(wifi), _poller(poller), _stored(stored), _lock(lock), _log(log), _sd(sd), _version(version),
         _hooks(hooks) {}
 
-  static constexpr uint32_t STAGE_MS = 120000;   // an upload waits this long for the device
+  static constexpr uint32_t WAIT_MS = 120000;   // an upload or a factory reset waits this long for the device
 
   void update();   // every loop: starts the server once Wi-Fi is on, handles requests
 
-  // An uploaded image waiting for confirmation on the device.
-  bool        installWaiting() const { return _staged; }
-  const char* stagedVersion() const { return _img.version(); }
-  size_t      stagedSize() const { return _upDone; }
-  void        confirmInstall();          // switches the boot slot and restarts (unless it fails)
-  void        cancelInstall(const char* why);
-
-  // A factory reset requested on the web page, waiting for the device.
-  static constexpr uint32_t RESET_MS = 120000;
-  bool resetWaiting() const { return _rstWait; }
-  void confirmReset();                    // clears the settings and restarts
-  void cancelReset(const char* why);
+  // An uploaded image or a factory reset requested on the web page waits for the device
+  // (one at a time). Both end with a restart, or with Hooks::installEnd and the reason.
+  bool waiting() const { return _wait != Wait::None; }
+  void confirm();
+  void cancel(const char* why);
 
 private:
+  enum class Wait : uint8_t { None, Install, Reset };
+
   void begin();
+  const char* waitingText() const;   // what waits for the device, nullptr = nothing
   void sendError(int code, const char* msg);
   bool fromPage();   // the request carries X-IGN-MC: 1 (sent by the page's own scripts)
   bool hostOk();     // Host is the device (address or mDNS name)
@@ -130,13 +125,13 @@ private:
   char     _upFrom[16] = "";           // uploader's IP address, for the log
   bool     _upRequest = false;         // the current request has a file part
   bool     _upRefused = false;         // refused and answered in handleUpload()
-  size_t   _upSize = 0, _upDone = 0;
-  uint8_t  _upHead[16] = {};            // first bytes of the upload: the image header's chip id
+  size_t   _upSize = 0;
   size_t   _upTotal = 0;   // for the progress bar: X-Size, else the request's Content-Length
   int      _upPct = -1;
-  FwImage  _img;                       // version tag found in the upload
-  bool     _staged = false;            // written, waiting for the device
-  uint32_t _stagedAt = 0;
+  FwInstaller _fw;
+
+  Wait     _wait = Wait::None;         // waiting for a tap on the device, since _waitAt
+  uint32_t _waitAt = 0;
 
   // Log file list and download
   static constexpr int      LOGS_MAX = SdStorage::LOG_LIST_MAX;   // newest files listed
@@ -152,12 +147,9 @@ private:
   uint8_t    _dlBuf[DL_CHUNK];
   size_t     _dlLen = 0, _dlOff = 0;
 
-  // Factory reset waiting for the device
-  bool     _rstWait = false;
+  // Factory reset
   bool     _rstWifi = false;
-  uint32_t _rstAt = 0;
   char     _rstMsg[64] = "";
-  char     _rstFrom[16] = "";
 
   // Deferred switch to client mode (after the reply went out)
   uint32_t _clientAt = 0;          // when to switch to / rejoin client mode

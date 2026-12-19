@@ -22,6 +22,7 @@
 // (the visible page) should drive an ignition at a time.
 
 #include "EmagProtocol.h"
+#include "RpmFilter.h"
 #include "Rs232Port.h"
 
 class EmagIgnition {
@@ -46,6 +47,9 @@ public:
   Event poll();
 
   const Emag::StreamFrame& frame() const { return _parser.frame(); }
+  // The stream's rpm without single wrong values (RpmFilter): for display and calculations.
+  // frame().rpm is as received (engine lock).
+  uint16_t                 rpm() const { return _rpm.rpm(); }
   const char*              line() const { return _parser.line(); }
   uint32_t                 lastFrameMs() const { return _lastFrameMs; }   // 0 = none yet
   uint32_t                 streamRestarts() const { return _restarts; }
@@ -56,6 +60,10 @@ private:
   Emag::StreamMode _stream = Emag::StreamMode::Off;
   uint32_t         _lastFrameMs = 0;
   uint32_t         _lastStartMs = 0;
+  RpmFilter        _rpm;
+  // Both ignitions: never two restarts close together (500 ms between the sides' commands).
+  static constexpr uint32_t RESTART_GAP_MS = 650;
+  inline static uint32_t _restartMs = 0;
   uint32_t         _restarts = 0;
   uint32_t         _restartAt = 0;   // stream command due (after the restart's "/*"); 0 = none
 };

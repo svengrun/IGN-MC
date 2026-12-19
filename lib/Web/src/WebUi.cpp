@@ -2,11 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "WebUi.h"
-#include <Update.h>
 #include <lwip/sockets.h>
 #include <errno.h>
 #include <esp32-hal-psram.h>
-#include "FwTrial.h"
 #include "FactoryReset.h"
 #include "WebPage.h"
 
@@ -21,7 +19,6 @@ const char* HEADERS[] = {"X-Size", "X-IGN-MC", "Content-Type"};
 const char* writeStateName(ConfigPoller::WriteState s) {
   switch (s) {
     case ConfigPoller::WriteState::Writing:   return "writing";
-    case ConfigPoller::WriteState::Verifying: return "verifying";
     case ConfigPoller::WriteState::Done:      return "done";
     case ConfigPoller::WriteState::Failed:    return "failed";
     default:                                  return "idle";
@@ -71,17 +68,15 @@ void WebUi::update() {
     if (!_wifi.everOn()) return;
     begin();
   }
+  // Per request (one per call): a refused upload may end without finishUpload().
+  _upRequest = _upRefused = false;
   _server.handleClient();
   _server.pumpReplies();
   pumpDownload();
   stepStamps();
-  if (_staged) {
-    if (_lock.locked())                          cancelInstall("Engine turning: update cancelled");
-    else if (millis() - _stagedAt >= STAGE_MS)   cancelInstall("Not confirmed on the device in time");
-  }
-  if (_rstWait) {
-    if (_lock.locked())                      cancelReset("Engine turning: reset cancelled");
-    else if (millis() - _rstAt >= RESET_MS)  cancelReset("Not confirmed on the device in time");
+  if (waiting()) {
+    if (_lock.locked()) cancel(_wait == Wait::Reset ? "Engine turning: reset cancelled" : "Engine turning: update cancelled");
+    else if (millis() - _waitAt >= WAIT_MS) cancel("Not confirmed on the device in time");
   }
   if (_clientPending && (int32_t)(millis() - _clientAt) >= 0) {
     _clientPending = false;
@@ -119,13 +114,18 @@ void WebUi::handlePage() {
 // connection, so the server doesn't read the rest of the file inside loop().
 void WebUi::refuseUpload(const char* why) {
   snprintf(_upMsg, sizeof(_upMsg), "%s", why);
-  if (_upBegun) Update.abort();
+  if (_upBegun) _fw.abort();   // this request's own, not one that waits for the device
   if (_upBegun && _hooks.installEnd) _hooks.installEnd(false, _upMsg);
   _upOk = false;
   _upBegun = false;
   _upRefused = true;
   _log.record("FW", "Web upload from %s refused: %s", _upFrom, why);
-  _server.send(400, "text/plain", _upMsg);
+  // Not _server.send(): inside the upload the server still holds the last reply's headers
+  // (a second, wrong Content-Length; browsers then drop the answer).
+  char out[256];
+  const int n = snprintf(out, sizeof(out), "HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain\r\n"
+                         "Content-Length: %u\r\nConnection: close\r\n\r\n%s", (unsigned)strlen(_upMsg), _upMsg);
+  _server.client().write((const uint8_t*)out, min(n, (int)sizeof(out) - 1));
   _server.client().stop();
 }
 
@@ -142,12 +142,6 @@ void WebUi::handleState() {
   j += _lock.locked() ? "true" : "false";
   j += ",\"lockRpm\":";
   j += (int)_lock.rpm();
-  // Why: "turning" (tach / stream above lockRpm) or "unknown" (Hybrid / no tach wires,
-  // not yet known stopped); "ovr" = "Engine is stopped" tapped on the device.
-  j += ",\"lockWhy\":";
-  j += _lock.turning() ? "\"turning\"" : _lock.locked() ? "\"unknown\"" : "\"\"";
-  j += ",\"ovr\":";
-  j += _lock.overridden() ? "true" : "false";
   if (_hooks.statusExtra) _hooks.statusExtra(j);
   // Configuration card: "disp":{coil,vm,vr,rs,rc,bmin}, "rst":{wait,msg}
   const DisplaySettings::Values& d = DisplaySettings::get();
@@ -166,12 +160,14 @@ void WebUi::handleState() {
     j += _hooks.lowestBrightness();
   }
   j += "},\"rst\":{\"wait\":";
-  j += _rstWait ? "true" : "false";
+  j += _wait == Wait::Reset ? "true" : "false";
   j += ",\"msg\":";
   jsonStr(j, _rstMsg);
   j += "}";
 
-  j += ",\"cfg\":{\"on\":";
+  j += ",\"cfg\":{\"wn\":";
+  j += _poller.writeCount();
+  j += ",\"on\":";
   j += _poller.running() ? "true" : "false";
   j += ",\"w\":\"";
   j += writeStateName(_poller.writeState());
@@ -185,6 +181,8 @@ void WebUi::handleState() {
     j += _poller.live(s) ? "true" : "false";
     j += ",\"fresh\":";
     j += _poller.writable(s) ? "true" : "false";
+    j += ",\"ts\":";   // a write of this side failed: not stored (yet)
+    j += _poller.toStore(s) ? "true" : "false";
     for (int f = 0; f < ConfigPoller::FIELDS; f++) {
       j += ",\"";
       j += KEY[f];
@@ -229,9 +227,9 @@ void WebUi::handleState() {
     j += "]}}";
   }
   j += "]},\"upd\":{\"wait\":";
-  j += _staged ? "true" : "false";
+  j += _wait == Wait::Install ? "true" : "false";
   j += ",\"ver\":";
-  jsonStr(j, _img.version());
+  jsonStr(j, _fw.version());
   j += ",\"msg\":";
   jsonStr(j, _upMsg);
   j += "},\"wifi\":{\"mode\":";
@@ -261,25 +259,27 @@ bool WebUi::readSide(char prefix, ConfigPoller::Settings& s) {
   return true;
 }
 
-// Settings writes need the engine known stopped right now (Hybrid / no tach wires:
-// a stream check from the last few seconds, or "Engine is stopped" tapped).
 bool WebUi::settingsRefused() {
-  if (!_lock.settingsLocked()) return false;
-  sendError(423, _lock.turning() ? "Engine turning: settings are blocked"
-                                 : "Engine state not known yet: open the Config page on the device");
+  if (!_lock.locked()) return false;
+  sendError(423, "Engine turning: settings are blocked");
   return true;
 }
 
 void WebUi::handleConfig() {
   if (!fromPage()) return sendError(403, "Missing X-IGN-MC header");
   if (settingsRefused()) return;
+  // Confirming those restarts the unit, maybe in the middle of the write.
+  if (waiting()) return sendError(409, waitingText());
   ConfigPoller::Settings l, r;
   const bool wl = _server.hasArg("l"), wr = _server.hasArg("r");
   if ((wl && !readSide('l', l)) || (wr && !readSide('r', r))) return sendError(400, "Bad values");
+  // The page's values are older than the last write (another browser): it would undo that one.
+  if (_server.hasArg("wn") && strtoul(_server.arg("wn").c_str(), nullptr, 10) != _poller.writeCount())
+    return sendError(409, "Settings were written meanwhile: check the values and write again");
   const char* why = "";
   _stored.setWriteTime(_server.hasArg("time") ? strtoul(_server.arg("time").c_str(), nullptr, 10) : 0);
   if (!_poller.write(wl ? &l : nullptr, wr ? &r : nullptr, &why)) return sendError(409, why);
-  _server.send(204);
+  _server.send(200, "text/plain", String(_poller.writeCount()));   // cfg.wn of this write
 }
 
 // Accept (the values read now become the reference) or forget (no reference) one
@@ -371,37 +371,69 @@ void WebUi::handleDisplay() {
 void WebUi::handleReset() {
   if (!fromPage()) return sendError(403, "Missing X-IGN-MC header");
   if (_lock.locked()) return sendError(423, "Engine turning: reset is blocked");
-  if (_rstWait) return sendError(409, "A reset is already waiting on the device");
-  if (_staged) return sendError(409, "A firmware update is waiting on the device");
+  if (waiting()) return sendError(409, waitingText());
+  if (_poller.writing()) return sendError(409, "A settings write is running: try again");
   _rstWifi = _server.arg("wifi") == "1";
-  _rstWait = true;
-  _rstAt = millis();
+  _wait = Wait::Reset;
+  _waitAt = millis();
   _rstMsg[0] = 0;
-  snprintf(_rstFrom, sizeof(_rstFrom), "%s", _server.client().remoteIP().toString().c_str());
-  _log.record("FW", "Factory reset%s asked from %s: waiting for the device", _rstWifi ? " with Wi-Fi" : "", _rstFrom);
+  _log.record("FW", "Factory reset%s asked from %s: waiting for the device", _rstWifi ? " with Wi-Fi" : "",
+              _server.client().remoteIP().toString().c_str());
   if (_hooks.resetAsk) _hooks.resetAsk(_rstWifi);
   _server.send(204);
 }
 
-void WebUi::confirmReset() {
-  if (!_rstWait) return;
-  _rstWait = false;
-  _log.record("FW", "Factory reset%s confirmed on the device: restarting", _rstWifi ? " with Wi-Fi" : "");
-  _log.flushSd();
-  FactoryReset::run(_rstWifi);
-  delay(200);   // the log line out over USB
+const char* WebUi::waitingText() const {
+  return _wait == Wait::Install ? "A firmware update is waiting on the device"
+         : _wait == Wait::Reset ? "A factory reset is waiting on the device" : nullptr;
+}
+
+// Tapped on the device.
+void WebUi::confirm() {
+  if (!waiting()) return;
+  if (_wait == Wait::Reset) {
+    _wait = Wait::None;
+    _log.record("FW", "Factory reset%s confirmed on the device: restarting", _rstWifi ? " with Wi-Fi" : "");
+    _log.flushSd();
+    FactoryReset::run(_rstWifi);
+    delay(200);   // the log line out over USB
+    ESP.restart();
+  }
+  if (_lock.locked()) return cancel("Engine turning: update cancelled");
+  _wait = Wait::None;
+  _log.record("FW", "Web install of %s confirmed on the device", _fw.version());
+  _upOk = false;                 // this upload is used up, whatever happens next
+  const FwInstaller::Result r = _fw.activate();
+  if (r != FwInstaller::Result::Ok) {
+    snprintf(_upMsg, sizeof(_upMsg), "%s: running firmware kept", FwInstaller::message(r));
+    _log.record("FW", "Web install of %s failed: %s, %s kept", _fw.version(), FwInstaller::message(r), _version);
+    if (_hooks.installEnd) _hooks.installEnd(false, _upMsg);
+    return;
+  }
+  strcpy(_upMsg, "Installed. Restarting");
+  _log.record("FW", "Installed %s (was %s), restarting", _fw.version(), _version);
+  if (_hooks.installEnd) _hooks.installEnd(true, _upMsg);
+  delay(500);   // no more requests: an upload now would erase the slot just switched to
   ESP.restart();
 }
 
-void WebUi::cancelReset(const char* why) {
-  if (!_rstWait) return;
-  _rstWait = false;
-  snprintf(_rstMsg, sizeof(_rstMsg), "%s", why);
-  _log.record("FW", "Factory reset not done: %s", why);
-  if (_hooks.resetEnd) _hooks.resetEnd(_rstMsg);
+void WebUi::cancel(const char* why) {
+  if (!waiting()) return;
+  const bool reset = _wait == Wait::Reset;
+  _wait = Wait::None;
+  if (reset) {
+    snprintf(_rstMsg, sizeof(_rstMsg), "%s", why);
+    _log.record("FW", "Factory reset not done: %s", why);
+  } else {
+    _upOk = false;
+    _fw.abort();
+    snprintf(_upMsg, sizeof(_upMsg), "%s", why);
+    _log.record("FW", "Web install of %s not done: %s", _fw.version(), why);
+  }
+  if (_hooks.installEnd) _hooks.installEnd(false, why);
 }
 
-// Streams the .m5fw into the spare OTA slot, like SdFirmwareUpdate.
+// Streams the .m5fw into the spare OTA slot (FwInstaller, like SdFirmwareUpdate).
 void WebUi::handleUpload() {
   // The server also calls this for a POST with a plain (non-multipart) body, in
   // its "raw" mode, where there is no upload object: upload() would crash.
@@ -416,21 +448,19 @@ void WebUi::handleUpload() {
       // and abort it now. Resetting _upBegun below would leave it busy until a restart.
       // (_upOk is true only while an Update is open and good: cleared on every refusal,
       // failure, cancel and confirm.)
-      if (_upOk && !_staged) return refuseUpload("One firmware file per upload");
+      if (_upOk && !waiting()) return refuseUpload("One firmware file per upload");
       snprintf(_upFrom, sizeof(_upFrom), "%s", _server.client().remoteIP().toString().c_str());
       _upRequest = true;        // this request has a file part (finishUpload checks it)
       _upRefused = false;
       _upOk = false;
       _upBegun = false;
-      if (_staged) return refuseUpload("Another update is waiting on the device");   // leave it alone
-      if (_rstWait) return refuseUpload("A factory reset is waiting on the device");
-      _upDone = 0;
+      if (waiting()) return refuseUpload(waitingText());   // leave it alone
+      if (_poller.writing()) return refuseUpload("A settings write is running: try again");
       _upPct = -1;
       _upSize = strtoul(_server.header("X-Size").c_str(), nullptr, 10);
       // Without X-Size (curl and other clients) the progress follows Content-Length, which
       // includes the multipart wrapping (a few hundred bytes): the bar ends just short of full.
       _upTotal = _upSize ? _upSize : (size_t)max(0, _server.clientContentLength());
-      _img.reset();
       if (!hostOk())      return refuseUpload("Wrong host name");
       if (!fromPage())    return refuseUpload("Missing X-IGN-MC header");
       if (_lock.locked()) return refuseUpload("Engine turning: update blocked");
@@ -443,50 +473,39 @@ void WebUi::handleUpload() {
       if (_hooks.tick) _hooks.tick();   // loop() doesn't run during the upload
       if (_lock.locked()) return refuseUpload("Engine turning: update stopped");
       if (!_upBegun) {
-        // First chunk: image magic and chip id (header bytes 12..13) before anything is
-        // touched. Only then is a firmware on trial confirmed (the IDF refuses an install
-        // while it is pending) and the spare slot erased: a wrong file leaves both alone.
-        // The server fills its upload buffer (1436 bytes) before the first chunk, so the
-        // 16 header bytes are all in it unless the file is shorter.
-        if (up.currentSize < sizeof(_upHead) || up.buf[0] != 0xE9)
-          return refuseUpload("Not an ESP32 firmware image");
-        memcpy(_upHead, up.buf, sizeof(_upHead));
-        const int chip = FwImage::chipId(_upHead, sizeof(_upHead));
-        if (chip != CONFIG_IDF_FIRMWARE_CHIP_ID) {
-          char why[64];
-          snprintf(why, sizeof(why), "Firmware for another board (%s, this one is %s)",
-                   FwImage::chipName(chip), FwImage::chipName(CONFIG_IDF_FIRMWARE_CHIP_ID));
-          return refuseUpload(why);
-        }
-        FwTrial::confirm();
-        if (!Update.begin(_upSize ? _upSize : UPDATE_SIZE_UNKNOWN))
-          return refuseUpload(_upSize ? "File too big for the firmware slot" : "Can't start the update");
+        // First chunk: FwInstaller checks the image header before it touches anything. The
+        // server fills its upload buffer (1436 bytes) before the first chunk, so the header
+        // is all in it unless the file is shorter.
+        const FwInstaller::Result r = _fw.begin(up.buf, up.currentSize, _upSize);
+        if (r != FwInstaller::Result::Ok) return refuseUpload(FwInstaller::message(r));
         _upBegun = true;
         _log.record("FW", "Web upload from %s started (%u KB), running %s", _upFrom,
                     (unsigned)((_upTotal + 512) / 1024), _version);
         if (_hooks.installBegin) _hooks.installBegin();
       }
-      _img.feed(up.buf, up.currentSize);
-      if (Update.write(up.buf, up.currentSize) != up.currentSize)
-        return refuseUpload("Write to flash failed");
-      _upDone += up.currentSize;
+      {
+        const FwInstaller::Result r = _fw.write(up.buf, up.currentSize);
+        if (r != FwInstaller::Result::Ok) return refuseUpload(FwInstaller::message(r));
+      }
       if (_upTotal && _hooks.installProgress) {
-        const int pct = (int)(_upDone * 100 / _upTotal);
+        const int pct = (int)(_fw.written() * 100 / _upTotal);
         if (pct != _upPct) { _upPct = pct; _hooks.installProgress(pct); }
       }
       break;
     case UPLOAD_FILE_END:
       if (!_upOk) return;
-      if (!_img.found()) {
-        strcpy(_upMsg, "Not an IGN-MC firmware");
-        _upOk = false;
-        Update.abort();
+      {
+        const FwInstaller::Result r = _fw.finish();
+        if (r != FwInstaller::Result::Ok) {
+          strcpy(_upMsg, FwInstaller::message(r));
+          _upOk = false;
+        }
       }
-      break;   // Update.end() only once confirmed on the device
+      break;   // activated only once confirmed on the device
     case UPLOAD_FILE_ABORTED:   // connection lost: the server won't call finishUpload()
       if (_upRefused) return;   // we dropped it (refuseUpload), already answered and logged
-      if (_staged) return;      // a second upload doesn't touch the waiting one
-      if (_upBegun && _upOk) Update.abort();
+      if (waiting()) return;    // a second upload doesn't touch the waiting one
+      _fw.abort();
       strcpy(_upMsg, "Upload aborted");
       _upOk = false;
       _log.record("FW", "Web upload from %s aborted (connection lost)", _upFrom);
@@ -510,42 +529,13 @@ void WebUi::finishUpload() {
     return sendError(_upMsg[0] ? 400 : 500, _upMsg[0] ? _upMsg : "Upload failed");
   }
   // Written to the spare slot; nothing switches until someone confirms on the device.
-  _staged = true;
-  _stagedAt = millis();
-  snprintf(_upMsg, sizeof(_upMsg), "Uploaded %s: confirm the install on the device", _img.version());
+  _wait = Wait::Install;
+  _waitAt = millis();
+  snprintf(_upMsg, sizeof(_upMsg), "Uploaded %s: confirm the install on the device", _fw.version());
   _server.send(202, "text/plain", _upMsg);
   _log.record("FW", "Web upload from %s: %s (%u KB) in the spare slot, waiting for Install on the device",
-              _upFrom, _img.version(), (unsigned)((_upDone + 512) / 1024));
-  if (_hooks.installAsk) _hooks.installAsk(_img.version(), _upDone);
-}
-
-void WebUi::confirmInstall() {
-  if (!_staged) return;
-  _staged = false;
-  if (_lock.locked()) return cancelInstall("Engine turning: update cancelled");
-  _log.record("FW", "Web install of %s confirmed on the device", _img.version());
-  _upOk = false;                 // this upload is used up, whatever happens next
-  if (!Update.end(true)) {
-    strcpy(_upMsg, "Image check failed: running firmware kept");
-    _log.record("FW", "Web install of %s failed: image check failed, %s kept", _img.version(), _version);
-    if (_hooks.installEnd) _hooks.installEnd(false, _upMsg);
-    return;
-  }
-  FwTrial::installed(_img.version());
-  strcpy(_upMsg, "Installed. Restarting");
-  _log.record("FW", "Installed %s (was %s), restarting", _img.version(), _version);
-  if (_hooks.installEnd) _hooks.installEnd(true, _upMsg);
-  delay(500);   // no more requests: an upload now would erase the slot just switched to
-  ESP.restart();
-}
-
-void WebUi::cancelInstall(const char* why) {
-  _staged = false;
-  _upOk = false;
-  Update.abort();
-  snprintf(_upMsg, sizeof(_upMsg), "%s", why);
-  _log.record("FW", "Web install of %s not done: %s", _img.version(), why);
-  if (_hooks.installEnd) _hooks.installEnd(false, _upMsg);
+              _upFrom, _fw.version(), (unsigned)((_fw.written() + 512) / 1024));
+  if (_hooks.installAsk) _hooks.installAsk(_fw.version(), _fw.written());
 }
 
 // ---------------------------------------------------------------------------
@@ -593,6 +583,7 @@ void WebUi::stepStamps() {
 
 void WebUi::handleLogFile() {
   if (_lock.locked()) return sendError(423, "Engine turning: downloads are blocked");
+  pumpDownload();   // the last one may just be done: "Download all" asks for the next file at once
   if (_dlActive) return sendError(503, "Another download is running");
   const String name = _server.arg("n");
   if (!SdStorage::isLogName(name.c_str())) return sendError(400, "Not a log file name");

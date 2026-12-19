@@ -7,13 +7,13 @@
 #include <string.h>
 #include "Geometry.h"
 #include "SdFirmwareUpdate.h"
-#include "FwImage.h"
 #include "Feedback.h"
 
 namespace {
 constexpr const char* FW_EXT = ".m5fw";
 constexpr uint32_t CHECK_EVERY_MS = 500;  // log status redraw
 constexpr uint32_t CARD_EVERY_MS  = 1000; // card inserted / removed
+constexpr uint32_t BAD_CARD_MS = 10000;     // mounting an unreadable card can take 2 s
 
 constexpr Rect LIST     = {4, 38, 226, 78};
 constexpr int  ROW_H    = 26;
@@ -35,8 +35,8 @@ constexpr int  CB_DY = 5, TXT_DY = 16;
 constexpr int  SND_X = 168;                    // touch sound checkbox
 
 using Widgets::InstallDialog::DIALOG;
-using Widgets::InstallDialog::BTN_LEFT;    // Cancel / OK
-using Widgets::InstallDialog::BTN_RIGHT;   // Install
+using Widgets::InstallDialog::BTN_LEFT;    // OK
+using Widgets::InstallDialog::BTN_RIGHT;
 constexpr Rect PROGRESS = {34, 146, 248, 20};
 
 const uint16_t COL_BLUE      = 0x2A73;   // ~ #2a4f97, selection / primary button fill
@@ -66,18 +66,11 @@ void arrowButton(const Rect& r, bool up, bool enabled) {
 void checkbox(int x, int y, bool on) { Widgets::drawCheckbox(x, y, on); }
 
 
-// Copies s into out, shortened with ".." to fit maxW pixels in the current font.
+// Copies s into out; a name wider than maxW pixels in the current font loses its
+// start (".." instead): the version is at the end.
 void fit(const char* s, char* out, size_t len, int maxW) {
-  strncpy(out, s, len - 1);
-  out[len - 1] = 0;
-  if (M5.Display.textWidth(out) <= maxW) return;
-  size_t n = strlen(out);
-  while (n > 0) {
-    out[--n] = 0;
-    char tmp[SdStorage::NAME_LEN + 3];
-    snprintf(tmp, sizeof(tmp), "%s..", out);
-    if (M5.Display.textWidth(tmp) <= maxW) { strncpy(out, tmp, len - 1); out[len - 1] = 0; return; }
-  }
+  snprintf(out, len, "%s", s);
+  for (const char* p = s; M5.Display.textWidth(out) > maxW && *p;) snprintf(out, len, "..%s", ++p);
 }
 }  // namespace
 
@@ -95,11 +88,15 @@ void SetupPage::onEnter() {
 
 void SetupPage::repaint() {
   drawMain();
-  if (_mode != Mode::Main) drawDialog();
+  if (_mode == Mode::Confirm) _prompt.redraw();
+  else if (_mode == Mode::Result) drawResult();
 }
 
 void SetupPage::scan() {
   _sd.mount();
+  _card = _sd.mounted() ? Card::Ok : _sd.checkPresent() ? Card::Bad : Card::Out;
+  _badTries = 0;
+  _badMs = millis();
   _count = _sd.listFiles(FW_EXT, _files, MAX_FILES);
   _top = 0;
   _sel = _count > 0 ? 0 : -1;
@@ -113,6 +110,7 @@ void SetupPage::drawMain() {
 
   char info[32];
   if (_scanPending) snprintf(info, sizeof(info), "Checking SD...");
+  else if (_card == Card::Bad) snprintf(info, sizeof(info), "SD card not readable");
   else             _sd.info(info, sizeof(info));
   text(&fonts::Font2, "Firmware (*.m5fw)", 6, 28, middle_left, TFT_LIGHTGREY);
   text(&fonts::Font2, info, 316, 28, middle_right,
@@ -140,7 +138,8 @@ void SetupPage::drawList() {
   M5.Display.drawRect(LIST.x, LIST.y, LIST.w, LIST.h, TFT_DARKGREY);
   M5.Display.setFont(&fonts::Font2);
   if (_count == 0) {
-    text(&fonts::Font2, _scanPending ? "Checking SD card..." : _sd.mounted() ? "No *.m5fw files" : "Insert an SD card", LIST.x + 8,
+    text(&fonts::Font2, _scanPending ? "Checking SD card..." : _sd.mounted() ? "No *.m5fw files" :
+         _card == Card::Bad ? "Format it: FAT32 or exFAT" : "Insert an SD card", LIST.x + 8,
          LIST.y + ROW_H / 2, middle_left, TFT_DARKGREY);
   }
   for (int r = 0; r < ROWS && _top + r < _count; r++) {
@@ -149,9 +148,11 @@ void SetupPage::drawList() {
     const bool sel = i == _sel;
     if (sel) M5.Display.fillRect(LIST.x + 1, y, LIST.w - 2, ROW_H - (r == ROWS - 1 ? 2 : 0), COL_BLUE);
     else if (r > 0) M5.Display.drawFastHLine(LIST.x + 1, y - 1, LIST.w - 2, 0x2945);
-    char name[SdStorage::NAME_LEN];
+    // Without ".m5fw" (the line above the list says it), so the version fits.
+    char base[SdStorage::NAME_LEN], name[SdStorage::NAME_LEN];
+    snprintf(base, sizeof(base), "%.*s", (int)(strlen(_files[i]) - strlen(FW_EXT)), _files[i]);
     M5.Display.setFont(&fonts::Font2);
-    fit(_files[i], name, sizeof(name), LIST.w - 14);
+    fit(base, name, sizeof(name), LIST.w - 14);
     text(&fonts::Font2, name, LIST.x + 7, y + ROW_H / 2 - 1, middle_left, TFT_WHITE,
          sel ? COL_BLUE : (uint16_t)TFT_BLACK);
   }
@@ -185,34 +186,19 @@ void SetupPage::drawLogRows() {
   text(&fonts::Font2, status, 316, ROW_USB.y + TXT_DY, middle_right, col);
 }
 
-void SetupPage::drawDialog() {
+void SetupPage::drawResult() {
   namespace D = Widgets::InstallDialog;
   const int cx = DIALOG.x + DIALOG.w / 2;
-  const uint16_t bg = D::BG;
   char name[SdStorage::NAME_LEN];
   M5.Display.setFont(&fonts::Font2);
   fit(_sel >= 0 ? _files[_sel] : "", name, sizeof(name), DIALOG.w - 24);
-
-  switch (_mode) {
-    case Mode::Confirm:
-      D::ask(FwImage::compare(_newVersion, _version) == 0 ? "Reinstall firmware?" : "Install firmware?",
-             name, TFT_WHITE, _newVersion, _size, _version);
-      break;
-    case Mode::ConfirmOlder:
-      D::older(_newVersion, _version);
-      break;
-    case Mode::Result:
-      D::frame();
-      text(&fonts::FreeSansBold9pt7b, "Not installed", cx, DIALOG.y + 24, middle_center, TFT_RED, bg);
-      text(&fonts::Font2, name, cx, DIALOG.y + 56, middle_center, TFT_WHITE, bg);
-      text(&fonts::Font2, _result, cx, DIALOG.y + 80, middle_center, TFT_WHITE, bg);
-      text(&fonts::Font2, "The current firmware is unchanged.", cx, DIALOG.y + 100, middle_center,
-           TFT_LIGHTGREY, bg);
-      D::button(BTN_LEFT, "OK", false);
-      break;
-    case Mode::Main:
-      break;
-  }
+  D::frame();
+  text(&fonts::FreeSansBold9pt7b, "Not installed", cx, DIALOG.y + 24, middle_center, TFT_RED, D::BG);
+  text(&fonts::Font2, name, cx, DIALOG.y + 56, middle_center, TFT_WHITE, D::BG);
+  text(&fonts::Font2, _result, cx, DIALOG.y + 80, middle_center, TFT_WHITE, D::BG);
+  text(&fonts::Font2, "The current firmware is unchanged.", cx, DIALOG.y + 100, middle_center,
+       TFT_LIGHTGREY, D::BG);
+  D::button(BTN_LEFT, "OK", false);
 }
 
 // --- Update and touch -------------------------------------------------------
@@ -230,10 +216,20 @@ void SetupPage::update() {
   // Card inserted or removed while the page is shown: list again.
   if (millis() - _lastCard >= CARD_EVERY_MS) {
     _lastCard = millis();
-    const bool was = _sd.mounted();
-    if (_sd.checkPresent() != was) {
+    const bool in = _sd.checkPresent();
+    bool again = false;
+    if (!in)                         again = _card != Card::Out;
+    else if (_sd.mounted())          again = _card != Card::Ok;   // the logger was first
+    else if (_card == Card::Ok)      again = !_sd.mount();   // closed by a write error (card full?): keep the list
+    else if (_card == Card::Out)     again = true;
+    else if (_badTries < 3 || millis() - _badMs >= BAD_CARD_MS) {   // in, but can't be read:
+      _badTries = min(_badTries + 1, 3);                            // quick tries, then every 10 s
+      again = _sd.mount();
+      _badMs = millis();
+    }
+    if (again) {
       scan();
-      _log.retrySd();
+      if (_card != Card::Bad) _log.retrySd();
       drawMain();
       return;
     }
@@ -278,13 +274,17 @@ void SetupPage::tapMain(int x, int y) {
       return;
     }
     if (r != SdFirmwareUpdate::Result::Ok) {
-      snprintf(_result, sizeof(_result), "%s", SdFirmwareUpdate::message(r));
+      snprintf(_result, sizeof(_result), "%s", FwInstaller::message(r));
       _log.record("FW", "SD file %s refused: %s", _files[_sel], _result);
       _mode = Mode::Result;
+      drawResult();
     } else {
       _mode = Mode::Confirm;
+      char name[SdStorage::NAME_LEN];
+      M5.Display.setFont(&fonts::Font2);
+      fit(_files[_sel], name, sizeof(name), DIALOG.w - 24);
+      _prompt.askInstall(_newVersion, _version, _size, name);
     }
-    drawDialog();
   } else if (Feedback::hit(HIT_SD, x, y)) {
     _log.setSd(!_log.sdEnabled());
     drawLogRows();
@@ -302,20 +302,16 @@ void SetupPage::tapMain(int x, int y) {
 }
 
 void SetupPage::tapDialog(int x, int y) {
-  if (Feedback::hit(BTN_LEFT, x, y)) {      // Cancel / OK
-    if (_mode != Mode::Result) _log.record("FW", "SD install of %s cancelled", _newVersion);
-    _mode = Mode::Main;
-    drawMain();
-  } else if (_mode == Mode::Confirm && Feedback::hit(BTN_RIGHT, x, y)) {
-    if (FwImage::compare(_newVersion, _version) < 0) {   // older: ask again
-      _mode = Mode::ConfirmOlder;
-      drawDialog();
-    } else {
-      install();
-    }
-  } else if (_mode == Mode::ConfirmOlder && Feedback::hit(BTN_RIGHT, x, y)) {
-    install();
+  if (_mode == Mode::Result) {
+    if (!Feedback::hit(BTN_LEFT, x, y)) return;
+  } else {
+    const DevicePrompt::Action a = _prompt.onTap(x, y);
+    if (a == DevicePrompt::Action::Confirm) install();
+    if (a != DevicePrompt::Action::Cancel) return;
+    _log.record("FW", "SD install of %s cancelled", _newVersion);
   }
+  _mode = Mode::Main;
+  drawMain();
 }
 
 void SetupPage::onProgress(void* self, int pct) {
@@ -348,8 +344,8 @@ void SetupPage::install() {
     delay(1500);
     ESP.restart();
   }
-  snprintf(_result, sizeof(_result), "%s", SdFirmwareUpdate::message(r));
+  snprintf(_result, sizeof(_result), "%s", FwInstaller::message(r));
   _log.record("FW", "SD install of %s failed: %s, %s kept", _newVersion, _result, _version);
   _mode = Mode::Result;
-  drawDialog();
+  drawResult();
 }

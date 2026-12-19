@@ -29,7 +29,6 @@ public:
   // image header (too short, or no 0xE9 magic). The bootloader refuses an image for
   // another chip, so an install of one would only roll back: refuse it up front.
   static int chipId(const uint8_t* head, size_t n);
-  static const char* chipName(int id);   // "ESP32", "ESP32-S3", or "chip <id>"
 
 private:
   void step(uint8_t c);

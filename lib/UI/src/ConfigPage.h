@@ -20,15 +20,8 @@
 // now the reference: StoredCheck::accept); each shown value that differs gets "written X" under it
 // (and a red box on a black cell), and a red tag next to the title names the
 // ones not shown here (start delay, ppr, LED mode), until the next write.
-// Unavailable while the engine turns (EngineLock::turning(): a tach or the
-// stream above 50 rpm): PageManager then skips it, or leaves it for the
-// fallback (E-Mag) page.
-// RPM source Hybrid / no tach wires: the poller's stream check runs while the
-// page is shown (and the tach doesn't already say turning). Until the engine is
-// known stopped (EngineLock::waiting()) the page shows "Waiting for ignition
-// data" instead of the settings and reads none; after WAIT_BUTTON_MS of that an
-// "Engine is stopped" button (two taps) sets the lock's override, marked by a
-// yellow "Unlocked" tag next to the title until restart.
+// Unavailable while the engine turns (EngineLock: a tach or the stream above 50 rpm):
+// PageManager then skips it, or leaves it for the fallback (E-Mag) page.
 class ConfigPage : public Page {
 public:
   ConfigPage(ConfigPoller& poller, StoredCheck& stored, EngineLock& lock)
@@ -54,8 +47,6 @@ private:
   };
 
   bool mismatch(int row) const;
-  void showSettings();             // the normal page (cells, title, headers)
-  void drawWaiting(bool full);     // "Waiting for ignition data"; full = the whole screen
   void drawStatic();
   void drawTitle();
   void drawCells();
@@ -75,12 +66,4 @@ private:
   bool     _banner = false;        // "not as written" banner over the title row
   uint8_t  _bannerSides = 0;       // bit 0 left, bit 1 right
   uint32_t _armedAt = 0;           // Accept tapped once (millis), 0 = not
-  // Waiting for ignition data (EngineLock::waiting())
-  uint8_t  _wait = 0;              // 0 settings shown, 1 waiting shown, 2 "Opening Config..."
-  uint32_t _waitSince = 0;
-  uint32_t _openAt = 0;            // "Opening Config..." shown since
-  int      _waitSecs = -1;         // counter on screen
-  bool     _waitBtn = false;       // button on screen
-  bool     _armShown = false;      // button on screen as "Sure? Tap again"
-  uint32_t _stopArmedAt = 0;       // "Engine is stopped" tapped once
 };

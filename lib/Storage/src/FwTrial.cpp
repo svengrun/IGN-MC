@@ -95,6 +95,8 @@ bool other(char* version, size_t len, bool* failed) {
   const size_t end = part->size < SCAN_MAX ? part->size : SCAN_MAX;
   for (size_t at = 0; at < end && !img.found(); at += sizeof(buf)) {
     if (esp_partition_read(part, at, buf, sizeof(buf)) != ESP_OK) return false;
+    // Update writes an image's first 16 bytes last: without them an upload was cancelled or cut off.
+    if (at == 0 && buf[0] != 0xE9) return false;
     img.feed(buf, sizeof(buf));
   }
   if (!img.found()) return false;

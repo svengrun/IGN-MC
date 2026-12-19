@@ -17,10 +17,10 @@ constexpr Emag::Request REQUEST[ConfigPoller::FIELDS] = {
 constexpr ConfigPoller::Field SWEEP[] = {
   ConfigPoller::SHIFT, ConfigPoller::MAX_ADV, ConfigPoller::MAX_RPM, ConfigPoller::DELAY,
   ConfigPoller::PPR, ConfigPoller::FW, ConfigPoller::LED,
+  ConfigPoller::LED,   // twice: a write re-sends the LED mode as read, so one damaged reply must not count
 };
 constexpr const char* NAME[ConfigPoller::SETTINGS] = {"ADV shift", "max ADV", "max RPM", "start delay", "ppr"};
 const char* NAME_OF(int f) { return f == ConfigPoller::LED ? "LED mode" : NAME[f]; }
-constexpr uint32_t VERIFY_DELAY_MS = 500;    // after the last /W, before reading back
 constexpr int SWEEP_LEN = sizeof(SWEEP) / sizeof(SWEEP[0]) * 2;
 
 int fieldOf(char letter) {
@@ -45,6 +45,7 @@ void ConfigPoller::start() {
     for (int f = 0; f < FIELDS; f++)
       if (f != FW) s.have[f] = false;           // the firmware rev is kept
     s.lastReply = 0;
+    s.ledTwice = false;
     s.ign->port().flushInput();
   }
   _running = true;
@@ -57,21 +58,11 @@ void ConfigPoller::start() {
   _pending = false;
   _sentMs = 0;
   _retryI0 = -1;
-  _checking = false;
-  _checkMs = millis() - CHECK_EVERY_MS;    // first check as soon as the startup is done
-  if (_wState == WriteState::Writing || _wState == WriteState::Verifying) _wState = WriteState::Idle;
   _changes++;
 }
 
 void ConfigPoller::stop() {
-  if (_checking) {                         // don't leave a stream running
-    _sides[_checkSide].ign->setStreamMode(Emag::StreamMode::Off);
-    _checking = false;
-  }
-  if (_wState == WriteState::Writing)
-    finishWrite(WriteState::Failed, "Stopped: Config page left (engine turning?)");
-  else if (_wState == WriteState::Verifying)   // every /W was echoed: stored, just not read back
-    finishWrite(WriteState::Failed, "Stored, but not read back: Config page left");
+  if (writing()) failWrite("Stopped, Config page left (engine turning?)");
   _running = false;
   _changes++;
 }
@@ -97,7 +88,15 @@ bool ConfigPoller::settings(int side, Settings& out, uint32_t maxAgeMs) const {
 bool ConfigPoller::writable(int side) const {
   const Side& s = _sides[side];
   Settings cur;
-  return live(side) && settings(side, cur) && s.have[LED] && millis() - s.readMs[LED] <= FRESH_MS;
+  return live(side) && settings(side, cur) && s.have[LED] && s.ledTwice && millis() - s.readMs[LED] <= FRESH_MS;
+}
+
+bool ConfigPoller::readSince(int side, uint32_t ms) const {
+  const Side& s = _sides[side];
+  if (!writable(side) || (int32_t)(s.readMs[LED] - ms) <= 0) return false;
+  for (int f = 0; f < SETTINGS; f++)
+    if ((int32_t)(s.readMs[f] - ms) <= 0) return false;
+  return true;
 }
 
 bool ConfigPoller::valid(const Settings& s, const char** why) {
@@ -111,7 +110,7 @@ bool ConfigPoller::valid(const Settings& s, const char** why) {
 
 bool ConfigPoller::write(const Settings* left, const Settings* right, const char** why) {
   if (!_running) { *why = "Config page not shown on the device"; return false; }
-  if (_wState == WriteState::Writing || _wState == WriteState::Verifying) { *why = "A write is running"; return false; }
+  if (writing()) { *why = "A write is running"; return false; }
   if (!left && !right) { *why = "Nothing to write"; return false; }
   const Settings* v[2] = {left, right};
   for (int i = 0; i < 2; i++) {
@@ -129,8 +128,10 @@ bool ConfigPoller::write(const Settings* left, const Settings* right, const char
   }
   for (int i = 0; i < 2; i++) {
     _wSide[i] = v[i] != nullptr;
-    if (v[i]) _wVal[i] = *v[i];
-    if (v[i]) _wLed[i] = _sides[i].raw[LED];   // checked above: fresh and valid
+    if (!v[i]) continue;
+    _wVal[i] = *v[i];
+    _wLed[i] = _sides[i].raw[LED];   // checked above: fresh and valid
+    _sides[i].toStore = true;
   }
   _wCur = _wSide[0] ? 0 : 1;
   _wStep = 0;
@@ -139,6 +140,7 @@ bool ConfigPoller::write(const Settings* left, const Settings* right, const char
   _wPhase = 0;
   _wAt = millis() + GAP_MS;
   _pending = false;
+  _wCount++;
   _wState = WriteState::Writing;
   _wMsg = "Writing";
   _changes++;
@@ -149,6 +151,10 @@ void ConfigPoller::finishWrite(WriteState s, const char* msg) {
   _wState = s;
   _wMsg = msg;
   _wEndMs = millis();
+  _cfgIndex = 0;                           // read everything again
+  // The side that wasn't being written wasn't asked for anything meanwhile: not its silence.
+  Side& other = _sides[1 - _wCur];
+  if (other.lastReply) other.lastReply = _wEndMs;
   _changes++;
 }
 
@@ -178,11 +184,24 @@ bool ConfigPoller::matches(int side, int f) const {
   return raw == rawOf(_wVal[side], f);
 }
 
+// Ends the write where it is, and says what was stored. Values sent without /W count in the
+// P-Mag until its power-off.
+void ConfigPoller::failWrite(const char* why) {
+  const bool flashSent = _wStep == 2 && _wItem == 2 * WRITE_ITEMS && (_wPhase == 3 || _wTry > 0);
+  snprintf(_wBuf, sizeof(_wBuf), "%s: %s%s %s%s", why, _wCur == 1 && _wSide[0] ? "left stored, " : "",
+           _wCur ? "right" : "left", flashSent ? "may not be stored" : "not stored",
+           _wCur == 0 && _wSide[1] ? ", right not written" : "");
+  finishWrite(WriteState::Failed, _wBuf);
+}
+
 // One step per call when due. Per side: "/*", "/I0", then each setting is sent,
 // read back and compared (up to WRITE_TRIES sends); /W only once all of them
-// matched. A setting that never matches stops the write without /W.
+// matched, and still did when asked for once more. A setting that never matches stops the write without /W.
 void ConfigPoller::stepWrite() {
-  const int f = _wItem < WRITE_ITEMS ? WRITE_ORDER[_wItem] : -1;
+  // First every setting is sent and read back; then all are asked for once more, as an
+  // ignition that restarted meanwhile has dropped the first ones.
+  const bool recheck = _wItem >= WRITE_ITEMS;
+  const int f = _wItem < 2 * WRITE_ITEMS ? WRITE_ORDER[_wItem % WRITE_ITEMS] : -1;
   if (_wPhase == 3) {                      // waiting for the "/W" echo
     if (!_wEchoSeen && millis() - _wAskMs <= REPLY_MS) return;
     if (_wEchoSeen) { afterFlash(); return; }
@@ -191,11 +210,7 @@ void ConfigPoller::stepWrite() {
       _wAt = millis() + WRITE_GAP_MS;
       return;
     }
-    const bool otherStored = _wCur == 1 && _wSide[0];
-    snprintf(_wBuf, sizeof(_wBuf), "%s /W not confirmed: %s", _wCur ? "Right" : "Left",
-             otherStored ? "left stored, right may not be" : "may not be stored");
-    finishWrite(WriteState::Failed, _wBuf);
-    _cfgIndex = 0;
+    failWrite(_wCur ? "Right /W not confirmed" : "Left /W not confirmed");
     return;
   }
   if (_wPhase == 2) {                      // waiting for the read-back
@@ -210,13 +225,9 @@ void ConfigPoller::stepWrite() {
     } else if (++_wTry < WRITE_TRIES) {
       _wPhase = 0;                         // send it again
     } else {
-      const bool otherStored = _wCur == 1 && _wSide[0];
-      snprintf(_wBuf, sizeof(_wBuf), "%s %s not confirmed: %s", _wCur ? "Right" : "Left",
-               NAME_OF(f), otherStored ? "right not stored" : "nothing stored");
-      finishWrite(WriteState::Failed, _wBuf);
-      // Read everything again now: the sweep was paused during the write, and the
-      // values sent before the failure are in the P-Mag's RAM (without /W).
-      _cfgIndex = 0;
+      char why[40];
+      snprintf(why, sizeof(why), "%s %s not confirmed", _wCur ? "Right" : "Left", NAME_OF(f));
+      failWrite(why);
       return;
     }
     _wAt = millis() + WRITE_GAP_MS;
@@ -233,7 +244,7 @@ void ConfigPoller::stepWrite() {
     return;
   }
   if (f >= 0) {
-    if (_wPhase == 0) {                    // set
+    if (_wPhase == 0 && !recheck) {        // set
       ign->send(writeCommand(f));
       _wPhase = 1;
       _wAt = millis() + WRITE_GAP_MS;
@@ -248,13 +259,13 @@ void ConfigPoller::stepWrite() {
     return;
   }
   ign->send(Emag::writeFlash());           // all confirmed; counts once echoed
-  _wDoneMs = millis();
   _wAskMs = millis();
   _wEchoSeen = false;
   _wPhase = 3;
 }
 
 void ConfigPoller::afterFlash() {
+  _sides[_wCur].toStore = false;
   if (_flashCb) _flashCb(_flashCtx, _wCur, _wVal[_wCur], _wLed[_wCur]);
   _wTry = 0;
   _wPhase = 0;
@@ -264,31 +275,7 @@ void ConfigPoller::afterFlash() {
     _wAt = millis() + SIDE_GAP_MS;
     return;
   }
-  _wState = WriteState::Verifying;
-  _wMsg = "Reading back";
-  _changes++;
-  _wAt = millis() + VERIFY_DELAY_MS;
-  _cfgIndex = SWEEP_LEN + 1;               // marker: start the read-back sweep when due
-}
-
-void ConfigPoller::verify() {
-  for (int i = 0; i < 2; i++) {
-    if (!_wSide[i]) continue;
-    const Side& s = _sides[i];
-    for (int f = 0; f < SETTINGS; f++) {
-      if (!s.have[f] || (int32_t)(s.readMs[f] - _wDoneMs) < 0) {
-        snprintf(_wBuf, sizeof(_wBuf), "No read-back from %s (%s)", i ? "right" : "left", NAME[f]);
-        finishWrite(WriteState::Failed, _wBuf);
-        return;
-      }
-      if (!matches(i, f)) {               // the same rule as each setting's read-back
-        snprintf(_wBuf, sizeof(_wBuf), "Read-back differs: %s %s", i ? "right" : "left", NAME[f]);
-        finishWrite(WriteState::Failed, _wBuf);
-        return;
-      }
-    }
-  }
-  finishWrite(WriteState::Done, "Written and read back");
+  finishWrite(WriteState::Done, "Written and read back");   // read back twice before /W
 }
 
 void ConfigPoller::runStartup() {
@@ -322,12 +309,38 @@ void ConfigPoller::readReplies(int side) {
     const int f = fieldOf(letter);
     if (f < 0) continue;
     if (!s.have[f] || s.raw[f] != value) _changes++;
-    if (s.lastReply == 0 || millis() - s.lastReply >= NO_DATA_MS) _changes++;   // came back
+    if (f == LED) {
+      s.ledTwice = s.have[f] && s.raw[f] == value;
+      if (s.have[f] && !s.ledTwice) _cfgSoon = true;   // changed or damaged: don't wait for the next sweep
+    }
     s.raw[f] = value;
     s.have[f] = true;
     s.readMs[f] = millis();
-    s.lastReply = millis();
+    heard(s);
     if (f == PPR && value >= PPR_MIN && value <= PPR_MAX && _pprCb) _pprCb(_pprCtx, side, value);
+  }
+}
+
+void ConfigPoller::heard(Side& s) {
+  const uint32_t now = millis();
+  if (s.lastReply == 0 || now - s.lastReply >= NO_DATA_MS) {   // came back
+    _changes++;
+    _cfgSoon = true;                                           // read everything again soon
+  }
+  s.lastReply = now;
+}
+
+// A silent ignition may have been switched off: what was read before doesn't count when it
+// comes back (its firmware doesn't change). (Not called during a write, when one side isn't asked.)
+void ConfigPoller::dropSilent() {
+  for (int i = 0; i < 2; i++) {
+    Side& s = _sides[i];
+    if (s.lastReply == 0 || millis() - s.lastReply < NO_DATA_MS) continue;
+    s.lastReply = 0;
+    s.ledTwice = false;
+    for (int f = 0; f < FIELDS; f++)
+      if (f != FW) s.have[f] = false;
+    _changes++;
   }
 }
 
@@ -339,20 +352,16 @@ void ConfigPoller::sendNext() {
   while (_cfgIndex < SWEEP_LEN && SWEEP[_cfgIndex / 2] == FW && _sides[_cfgIndex % 2].have[FW])
     _cfgIndex++;                           // already known: don't ask again
   if (_cfgIndex < SWEEP_LEN) {
-    if (_cfgIndex == 0) { _cfgAt = millis(); _fastProps = 2; }
+    if (_cfgIndex == 0) { _cfgAt = millis(); _cfgSoon = false; _fastProps = 2; }
     side = _cfgIndex % 2;
     r = REQUEST[SWEEP[_cfgIndex / 2]];
     _cfgIndex++;
   } else {
-    if (_cfgIndex == SWEEP_LEN) {          // sweep just finished
-      _cfgIndex++;
-      if (_wState == WriteState::Verifying) verify();
-    }
     side = _propSide;
     r = Emag::Request::AngularPosition;
     _propSide ^= 1;
     if (_fastProps > 0) _fastProps--;
-    if (millis() - _cfgAt >= REFRESH_MS) _cfgIndex = 0;
+    if (millis() - _cfgAt >= (_cfgSoon ? RESWEEP_MS : REFRESH_MS)) _cfgIndex = 0;
   }
   _sides[side].ign->send(Emag::request(r));
   _pending = true;
@@ -372,51 +381,21 @@ void ConfigPoller::update() {
     if (millis() - _sentMs >= GAP_MS) retrySilent();
     return;
   }
-  if (_wState == WriteState::Writing) {
+  if (writing()) {
     stepWrite();
     return;
   }
-  if (stepCheck()) return;
-  if (_wState == WriteState::Verifying && _cfgIndex > SWEEP_LEN) {
-    if ((int32_t)(millis() - _wAt) < 0) return;
-    _cfgIndex = 0;                         // read-back sweep
-    _pending = false;
-  }
-
+  dropSilent();
   if (_pending && millis() - _sentMs > REPLY_MS) _pending = false;   // no answer: move on
-  const uint32_t gap = (_cfgIndex <= SWEEP_LEN || _fastProps > 0) ? GAP_MS : PROP_GAP_MS;
+  const uint32_t gap = (_cfgIndex < SWEEP_LEN || _fastProps > 0) ? GAP_MS : PROP_GAP_MS;
   if (_pending || millis() - _sentMs < GAP_MS) return;
   if (retrySilent()) return;
-  if (_sweepOn && millis() - _sentMs >= gap) sendNext();
-}
-
-// Stream check: "/I1" to one side, its first frame (EmagIgnition records the time
-// and rpm, which EngineLock reads), "/I0". Started only between requests.
-bool ConfigPoller::stepCheck() {
-  if (_checking) {
-    Side& s = _sides[_checkSide];
-    const bool got = (int32_t)(s.ign->lastFrameMs() - _checkMs) > 0;
-    if (!got && millis() - _checkMs < CHECK_WAIT_MS) return true;
-    s.ign->setStreamMode(Emag::StreamMode::Off);
-    if (got) s.lastReply = millis();       // it talks: no "/*" retry needed
-    else     _checkSide ^= 1;              // no frame: try the other side next time
-    _checking = false;
-    _sentMs = millis();
-    _pending = false;
-    return true;
-  }
-  if (!_checkOn || _wState == WriteState::Writing || _wState == WriteState::Verifying) return false;
-  if (_pending || millis() - _sentMs < GAP_MS || millis() - _checkMs < CHECK_EVERY_MS) return false;
-  _sides[_checkSide].ign->setStreamMode(Emag::StreamMode::Hex);
-  _checking = true;
-  _checkMs = millis();
-  _sentMs = millis();
-  return true;
+  if (millis() - _sentMs >= gap) sendNext();
 }
 
 // A P-Mag that isn't talking yet ignores requests until it gets "/*". A side
 // without a reply for NO_DATA_MS gets "/*" and "/I0" again, at most every
-// RETRY_MS, in place of the next request. Not during a write's read-back.
+// RETRY_MS, in place of the next request.
 bool ConfigPoller::retrySilent() {
   if (_retryI0 >= 0) {                     // second half: "/I0", GAP_MS after "/*"
     _sides[_retryI0].ign->setStreamMode(Emag::StreamMode::Off);
@@ -424,7 +403,6 @@ bool ConfigPoller::retrySilent() {
     _sentMs = millis();
     return true;
   }
-  if (_wState == WriteState::Verifying) return false;
   for (int k = 0; k < 2; k++) {
     const int i = _retrySide;
     _retrySide ^= 1;                       // alternate, so one side can't starve the other

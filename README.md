@@ -29,7 +29,7 @@ adapter board that connects it to both ignitions over RS-232 & tach signals.
 </tr>
 <tr>
 <td width="240" valign="top"><img src="docs/img/coil_r34_short.png" alt="Coil bars: right ignition cylinders 3 and 4 in the red" width="224"></td>
-<td valign="top"><b>Live data and coil health</b><br>Target advance, rpm (from the tach inputs) and each ignition's supply voltage, plus four coil bars (left and right, cylinders 1/2 and 3/4) for trend monitoring: an open or shorted coil wire shows as a bar in the red.</td>
+<td valign="top"><b>Live data and coil health</b><br>Target advance, rpm (from the tach inputs or the ignitions' own data) and each ignition's supply voltage, plus four coil bars (left and right, cylinders 1/2 and 3/4) for trend monitoring: an open or shorted coil wire shows as a bar in the red.</td>
 </tr>
 <tr>
 <td width="240" valign="top"><img src="docs/img/screen_config_banner.png" alt="Config page: Left not as written banner" width="224"></td>
@@ -47,12 +47,14 @@ adapter board that connects it to both ignitions over RS-232 & tach signals.
 
 And also:
 
-- **Engine lock**: above 50 rpm the Config, Setup and Wi-Fi pages are blocked
+- **Engine lock**: above 50 rpm (tach or ignition data) the Config, Setup and Wi-Fi pages are blocked
   and the display stays on the live data.
 - **Logging**: every byte to and from both ignitions plus one tach/TD line a
   second, to the SD card, USB and the web page.
 - **Firmware update** from the SD card, from the web page, or over USB with the
   flasher script. A new firmware that doesn't start falls back to the previous one.
+- **RPM source**: the tach pulses, the ignitions' data below a set rpm (*Hybrid*, for tachs that
+  drop pulses at idle), or the ignitions' data only (no tach wires, no TD).
 - **Power**: runs on the aircraft bus (or USB on the bench).
 
 ## Hardware
@@ -116,7 +118,10 @@ The full parts and tools list is in section 1 of the guide.
 
 - **SD card**: copy the `.m5fw` to the card's root folder, then on the device
   open Setup, pick the file and tap Install.
-- **Web page**: Firmware section, choose the file, Upload.
+- **Web page**: Firmware section, choose the file, Install, then tap Install on the unit.
+
+Keep the power on for 15 seconds after the restart: until then the unit goes back to the
+previous firmware if it is switched off.
 
 The SD card and web updates need the engine stopped. Each board has its own
 firmware file: `ign-mc-<version>.m5fw` for the Core2, `ign-mc-cores3-<version>.m5fw`
@@ -145,13 +150,14 @@ are reached by swiping.
 
 ```
 src/main.cpp          pin config, wiring of the parts, setup() / loop()
+                      (BootScreen, VibrationLog next to it)
 lib/                  one library per concern:
   Emag/               ignition protocol (no Arduino dependencies), settings poller
-  Tach/               tach capture, TD math and monitor, engine lock
+  Tach/               tach capture, TD math and monitor, engine lock, rpm source
   UI/                 pages, navigation, gestures, widgets
   Web/  Net/          web server and page, Wi-Fi modes
   Logging/  Storage/  RS-232 log, SD card, firmware install
-  Rs232/  Power/  Brightness/
+  Rs232/  Power/  Brightness/  Vibration/  Settings/
 tools/                build script, P-Mag simulator, TD bench test,
                       screenshots over USB, manual PDF build, assembly drawings
 docs/                 user manual and assembly guide (Markdown, drawings, screenshots)
@@ -163,7 +169,8 @@ mech/                 enclosure (STEP files and the scripts that generate them)
 
 ## Tests and tools
 
-- **Host tests** (run on a computer, no hardware needed):
+- **Host tests** (run on a computer, no hardware needed), for example these two; all of them
+  are in [`.github/workflows/build.yml`](.github/workflows/build.yml):
 
   ```
   c++ -std=c++17 -Ilib/Tach/src lib/Tach/test/host_test.cpp lib/Tach/src/TdCalc.cpp -o /tmp/td_test && /tmp/td_test

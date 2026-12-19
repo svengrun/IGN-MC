@@ -32,6 +32,7 @@ public:
   void setFallbackPage(Page* page) { _fallback = page; }
   int  current() const { return _current; }
   Page* currentPage() const { return _current >= 0 ? _pages[_current] : nullptr; }
+  void cancelTouch() { _gestures.cancel(); }   // a prompt or message covers the page
   void repaint();                // draw the shown page again (after something drew over it)
   void recolor();                // the same without clearing first (only the colours changed):
                                  // no black frame, so no flicker (content dimming)
