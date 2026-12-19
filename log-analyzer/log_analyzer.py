@@ -189,7 +189,8 @@ def parse(name, text, t_from=None, t_to=None):
         if p is None:
             return
         t, hexs = p
-        if len(hexs) % 2 or len(hexs) < 6 or len(hexs) > 18 or not HEX_RE.match(hexs):
+        # An impossible rpm: characters lost at the start, everything shifted
+        if len(hexs) % 2 or len(hexs) < 6 or len(hexs) > 18 or not HEX_RE.match(hexs) or int(hexs[:4], 16) > 6000:
             log.damaged += 1
             return
         vals = decode_frame(hexs)
@@ -398,6 +399,14 @@ def value_at(ser, t, window=1.5):
     return None if best is None else vs[best]
 
 
+def short_path(p):
+    try:
+        rel = os.path.relpath(p)
+    except ValueError:          # Windows: the log is on another drive (the SD card)
+        return p
+    return rel if len(rel) < len(p) else p
+
+
 def values_between(ser, a, b):
     ts, vs = ser
     i, j = bisect.bisect_left(ts, a), bisect.bisect_right(ts, b)
@@ -444,25 +453,57 @@ def summarize(log, s):
     def both_on(t):     # not in or just after any off period (1 s frames, rpm settles)
         return not any(a - 1.0 <= t <= b + 3.0 for a, b in all_off)
 
-    def tach_both(a, b, need_on):
-        out = []
+    def rpms_between(a, b, need_on):
+        # The ignitions' own rpm (also right while one is switched off, and without tach
+        # wires); else the tach. One crankshaft: of two tachs the higher one, as lost
+        # pulses only lower it. Callers use the median: single wrong values happen in both.
+        out = [r for side in ("L", "R") for t, r in zip(*s[f"{side}_rpm_stream"])
+               if a <= t <= b and r > 0 and (not need_on or both_on(t))]
+        if out:
+            return out
         for t, l in zip(*s["L_rpm_tach"]):
             if a <= t <= b and (not need_on or both_on(t)):
-                r = value_at(s["R_rpm_tach"], t, 0.6)
-                out.append((l + r) / 2 if r is not None else l)
+                out.append(max(l, value_at(s["R_rpm_tach"], t, 0.6) or 0))
         return out
+
+    def td_swing(side, a, b):
+        # TD before -> furthest from it while this side is off (and 2 s after, up to the next
+        # off period). In a quick L / R check the start is the other side's swing. A frame
+        # comes once a second: the TD can move up to 1 s before the off flag shows.
+        other = runs["R" if side == "L" else "L"]
+        end = min([b + 2] + [x + 0.3 for x, _y in runs[side] + other if x > a + 0.01])
+        ts, vs = s["td_deg"]
+        before = [v for t, v in zip(ts, vs) if a - 2.5 <= t < a - 0.01]
+        rest = [v for t, v in zip(ts, vs) if a - 5 <= t < a - 1.1 and
+                not any(x - 1.1 <= t <= y + 3 for x, y in all_off)]
+        if rest and not any(a - 2.5 <= y and x < a for x, y in other):
+            before = [statistics.median(rest)]
+        # both reported off (change-over): the swing of the one that was off first
+        busy = [(x, y + 0.3) for x, y in other if x < a and y >= a - 0.01]
+        during = [v for t, v in zip(ts, vs) if a - 0.01 <= t <= end and not any(x <= t <= y for x, y in busy)]
+        if not during:
+            return ""
+        start = before[-1] if before else during[0]
+        far = max(during, key=lambda v: abs(v - start))
+        return f", TD {start:+.1f} -> {far:+.1f}"
 
     for side, word in (("L", "left"), ("R", "right")):
         for a, b in runs[side]:
-            before = tach_both(a - 6, a - 0.5, True)
-            during = tach_both(a + 0.5, b + 1.0, False)
-            tds = values_between(s["td_deg"], a, b + 2)
+            # The last seconds count, as the rpm may have been set just before; right after
+            # another check the ones before that. Steady = the same over the whole 6 s.
+            recent = rpms_between(a - 6, a - 0.5, True)
+            before = rpms_between(a - 4, a - 0.5, True)
+            if len(before) < 3:
+                before = recent[-4:]
+            during = rpms_between(a + 0.5, b + 0.5, False) or rpms_between(a - 0.1, b + 1.0, False)
             drop = ""
-            if before and during:
-                ref = statistics.median(before)
-                drop = f", rpm {ref:.0f} -> {min(during):.0f} ({ref - min(during):.0f} drop)"
-            td = f", TD swung to {max(tds, key=abs):+.1f}" if tds else ""
-            checks.append((a, f"  {a:7.1f} s  {word} off {b - a + 1:.0f} s{drop}{td}"))
+            if b - a < 0.9:             # seen in one frame: the rpm hasn't settled
+                drop = ", too short for an rpm drop"
+            elif before and during:
+                ref, off = statistics.median(before), statistics.median(during)
+                steady = sum(abs(r - ref) > 25 for r in recent) <= len(recent) * 0.25
+                drop = f", rpm {ref:.0f} -> {off:.0f} ({ref - off:.0f} drop" + (")" if steady else "; rpm not steady before)")
+            checks.append((a, f"  {a:7.1f} s  {word} off {b - a + 1:.0f} s{drop}{td_swing(side, a, b)}"))
     if checks:
         add(f"Mag checks (ignition off with the engine turning): {len(checks)}")
         out.extend(c for _a, c in sorted(checks))
@@ -523,14 +564,20 @@ def summarize(log, s):
         for band in sorted(bands):
             r = bands[band]
             low = sum(1 for x in r if x < 0.9)
-            rows.append((word, band, len(r), statistics.median(r), low))
+            high = sum(1 for x in r if x > 1.1)
+            rows.append((word, band, len(r), statistics.median(r), low, high))
     if rows:
         bad = [r for r in rows if r[4] > max(2, r[2] * 0.05)]
+        over = [r for r in rows if r[5] > max(2, r[2] * 0.05)]
         if bad:
             add("Tach check: tach rpm reads LOW against the ignition's own rpm (missed pulses?):")
-            for word, band, n, med, low in bad:
+            for word, band, n, med, low, _high in bad:
                 add(f"  {word} at {band}..{band + 199} rpm: {low} of {n} readings below 90 %, median {med:.2f}x")
-        else:
+        if over:
+            add("Tach check: tach rpm reads HIGH against the ignition's own rpm (wrong tach pulses per revolution, or extra pulses?):")
+            for word, band, n, med, _low, high in over:
+                add(f"  {word} at {band}..{band + 199} rpm: {high} of {n} readings above 110 %, median {med:.2f}x")
+        if not bad and not over:
             add(f"Tach check: tach rpm matches the ignitions' rpm in every band "
                 f"({min(r[1] for r in rows)}..{max(r[1] for r in rows) + 199} rpm)")
 
@@ -735,7 +782,7 @@ def main(argv=None):
             pages.append(p)
         print()
         print("\n".join(summary))
-        print("Wrote: " + ", ".join(os.path.relpath(f) if len(os.path.relpath(f)) < len(f) else f for f in files))
+        print("Wrote: " + ", ".join(short_path(f) for f in files))
         done += 1
     if not done:
         return 1

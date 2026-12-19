@@ -249,11 +249,14 @@ The summary is printed in the window and shown on the chart page. It covers the 
 - **Ignition data:** when each side's data starts, the number of frames, and gaps over 3 s (or "no data").
 - **Tach rpm:** highest rpm on each side.
 - **Mag checks:** each time an ignition was off with the engine turning, with the rpm drop
-  against the rpm just before and the TD swing.
+  (typical rpm before and during, from the ignitions' own data if there is any) and the TD
+  before and at its furthest while that side was off. "rpm not steady before" = don't trust the drop;
+  "too short" = off for about a second only, so the rpm hadn't settled.
 - **TD states:** how long each state lasted, the TD range outside mag checks, and each alarm with
   its peak.
 - **Tach check:** whether the tach rpm matches the ignitions' own rpm in each 200 rpm band. Bands
-  where the tach often reads below 90 % point to missed pulses.
+  where the tach often reads below 90 % point to missed pulses, above 110 % to a wrong pulses per
+  revolution setting or extra pulses.
 - **Ignition volts by rpm**, in 400 rpm bands.
 - **Aircraft bus** range (marked LOW below 11 V) and the **unit 5 V input** lowest value.
 - **Vibration RMS by rpm**, in 400 rpm bands, with lost windows (CoreS3).

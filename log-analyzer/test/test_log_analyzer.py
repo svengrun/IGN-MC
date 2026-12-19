@@ -159,5 +159,72 @@ class Output(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0)
 
 
+class Summary(unittest.TestCase):
+    """Summary lines from small made-up logs."""
+
+    @staticmethod
+    def frame(side, t, rpm, off):
+        return f"{side}R: {t:.3f} ={rpm:04X}1000{off:02X}8C0A1818"
+
+    def summary(self, rows):
+        """rows: (t, rpm L, rpm R, off L, off R, tach L, tach R, td)"""
+        lines = []
+        for t, rl, rr, ol, orr, tl, tr, td in rows:
+            lines += [self.frame("L", t, rl, ol), self.frame("R", t + 0.05, rr, orr)]
+            if tl is not None:
+                off = " off " + ("L" if ol else "") + ("R" if orr else "") if ol or orr else ""
+                lines.append(f"TD: {t + 0.1:.3f} L{tl} R{tr} TD {td:+.1f} Ok G0/0{off}")
+        log = la.parse("LOG0001.TXT", "\n".join(lines) + "\n")
+        return "\n".join(la.summarize(log, la.series(log)))
+
+    def test_mag_check_tach_dropout(self):
+        rows = [(float(t), 1000, 1000, 0, 0, 1000, 1000, 0.0) for t in range(1, 11)]
+        rows += [(11.0 + i, 940, 940, 0, 1, 940, 470 if i == 2 else 940, 5.0 + i) for i in range(4)]
+        rows += [(15.0 + i, 1000, 1000, 0, 0, 1000, 1000, 0.0) for i in range(8)]
+        self.assertIn("right off 4 s, rpm 1000 -> 940 (60 drop), TD +0.0 -> +8.0", self.summary(rows))
+
+    def test_mag_check_short_or_rpm_rising(self):
+        rows = [(float(t), 1500 + 40 * t, 1500 + 40 * t, 0, 0, None, None, None) for t in range(1, 11)]
+        rows += [(11.0 + i, 1800, 1800, 1, 0, None, None, None) for i in range(3)]
+        rows += [(14.0 + i, 1900, 1900, 0, 0, None, None, None) for i in range(10)]
+        rows += [(24.0, 1850, 1850, 0, 1, None, None, None)]
+        rows += [(25.0 + i, 1900, 1900, 0, 0, None, None, None) for i in range(5)]
+        out = self.summary(rows)
+        self.assertRegex(out, r"left off 3 s.*not steady before")
+        self.assertRegex(out, r"right off 1 s, too short for an rpm drop")
+
+    def test_mag_check_without_tach(self):
+        rows = [(float(t), 1800, 1800, 0, 0, None, None, None) for t in range(1, 11)]
+        rows += [(11.0 + i, 1730, 1730, 1, 0, None, None, None) for i in range(4)]
+        rows += [(15.0 + i, 1800, 1800, 0, 0, None, None, None) for i in range(5)]
+        self.assertIn("left off 4 s, rpm 1800 -> 1730 (70 drop)", self.summary(rows))
+
+    def test_quick_left_right(self):
+        rows = [(float(t), 1800, 1800, 0, 0, 1800, 1800, 0.0) for t in range(1, 11)]
+        rows += [(11.0, 1740, 1740, 1, 0, 1740, 1740, -6.0), (12.0, 1740, 1740, 1, 0, 1740, 1740, -11.0)]
+        rows += [(13.0, 1740, 1740, 0, 1, 1740, 1740, -2.0), (14.0, 1740, 1740, 0, 1, 1740, 1740, 7.0)]
+        rows += [(15.0 + i, 1800, 1800, 0, 0, 1800, 1800, 0.0) for i in range(5)]
+        out = self.summary(rows)
+        self.assertRegex(out, r"left off 2 s.*TD \+0\.0 -> -11\.0")
+        self.assertRegex(out, r"right off 2 s.*TD -11\.0 -> \+7\.0")
+
+    def test_tach_double(self):
+        rows = [(float(t), 1000, 1000, 0, 0, 2000, 1000, 0.0) for t in range(1, 40)]
+        out = self.summary(rows)
+        self.assertIn("reads HIGH", out)
+        self.assertIn("left at 1000..1199 rpm", out)
+        self.assertNotIn("in every band", out)
+
+    def test_other_drive(self):
+        real = la.os.path.relpath
+        def fail(_p):
+            raise ValueError("path is on mount 'E:', start on mount 'C:'")
+        la.os.path.relpath = fail
+        try:
+            self.assertEqual(la.short_path("E:/LOG0003.csv"), "E:/LOG0003.csv")
+        finally:
+            la.os.path.relpath = real
+
+
 if __name__ == "__main__":
     unittest.main()
