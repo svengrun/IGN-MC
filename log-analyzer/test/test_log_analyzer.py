@@ -84,6 +84,13 @@ class Parse(unittest.TestCase):
         self.assertEqual((pw[0]["supply_A"], pw[0]["usb_V"]), (0.15, 0.01))
         self.assertNotIn("bus_V_min", pw[0])
         self.assertEqual((pw[1]["bus_V_min"], pw[1]["bus_V_max"]), (13.6, 13.9))
+        self.assertNotIn("loop_ms", pw[0])
+        self.assertEqual((pw[1]["loop_ms"], pw[1]["loop_max_ms"]), (3.0, 612.0))
+        # firmware 2026-11-27 .. 2026-12-18: bus range, no loop time
+        old = la.parse("x", "PW: 20.000 5V 4.92 (4.91..4.93) chip 25.5 C bus 13.8 V (13.6..13.9)\n")
+        v = [v for t, g, v, _x in old.events if g == "PW"][0]
+        self.assertEqual(v["bus_V_max"], 13.9)
+        self.assertNotIn("loop_ms", v)
 
     def test_vb(self):
         vb = [v for t, g, v, _x in self.log.events if g == "VB"]
@@ -121,6 +128,8 @@ class Output(unittest.TestCase):
                                 LOG, "--out", d], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn("TD alarms: 1", r.stdout)
+            self.assertIn("longest pass 612 ms", r.stdout)
+            self.assertIn("STALL", r.stdout)
             for n in ("LOG9999.csv", "LOG9999_settings.csv", "LOG9999.html"):
                 self.assertTrue(os.path.exists(os.path.join(d, n)), n)
             rs = rows(os.path.join(d, "LOG9999.csv"))

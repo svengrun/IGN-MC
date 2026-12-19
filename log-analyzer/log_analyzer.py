@@ -57,6 +57,7 @@ def signed8(raw):           # stream temperature byte crosses 0 (beta logs)
 LED_MODES = {0: "Kill", 1: "Mode", 2: "Diag", 3: "Sens"}
 
 # How long a value stays valid in the carried-forward CSV after its last line (s).
+LOOP_STALL_MS = 500        # a longer pass of the unit's loop restarts the TD
 STALE_S = {"L": 3.0, "R": 3.0, "TD": 3.0, "PW": 15.0, "VB": 15.0}
 
 # ----------------------------------------------------------------------------------------------
@@ -93,6 +94,8 @@ COLUMNS += [
     ("bus_V", "V", "PW", "aircraft bus voltage"),
     ("bus_V_min", "V", "PW", "lowest bus voltage in those 10 s (since fw 2026-11-27)"),
     ("bus_V_max", "V", "PW", "highest bus voltage in those 10 s (since fw 2026-11-27)"),
+    ("loop_ms", "ms", "PW", "unit's main loop: average pass in those 10 s (since fw 2026-12-19)"),
+    ("loop_max_ms", "ms", "PW", "unit's main loop: longest pass in those 10 s (since fw 2026-12-19)"),
     ("vib_rpm", "rpm", "VB", "rpm of the vibration window (CoreS3 only)"),
     ("vib_rms_g", "g", "VB", "vibration, total RMS over 1 s"),
     ("vib_1x_g", "g", "VB", "vibration at crank speed (1x)"),
@@ -114,7 +117,8 @@ SETTING_NAMES = {
 LINE_RE = re.compile(r"^([A-Z]{2,3}): (\d+\.\d+) ?(.*)$")
 TD_RE = re.compile(r"^L(-?\d+) R(-?\d+) TDA? (\S+) (\w+)(?: G(\d+)/(\d+))?(?: off (LR|L|R))?\s*$")
 PW_RE = re.compile(r"^5V ([\d.]+) \(([\d.]+)\.\.([\d.]+)\)(?: ([\d.]+) A)?(?: USB ([\d.]+) V)? "
-                   r"chip (-?[\d.]+) C bus ([\d.]+) V(?: \(([\d.]+)\.\.([\d.]+)\))?\s*$")
+                   r"chip (-?[\d.]+) C bus ([\d.]+) V(?: \(([\d.]+)\.\.([\d.]+)\))?"
+                   r"(?: loop ([\d.]+) max ([\d.]+) ms)?\s*$")
 VB_RE = re.compile(r"^rpm (\d+) rms ([\d.]+) 1x (\S+) 2x (\S+) g(?: lost (\d+))?\s*$")
 REPLY_RE = re.compile(r"^([a-z])([0-9A-F]{2}|[0-9A-F]{4})/?$")
 HEX_RE = re.compile(r"^[0-9A-F]+$")
@@ -256,6 +260,9 @@ def parse(name, text, t_from=None, t_to=None):
             if g[7] is not None:
                 v["bus_V_min"] = float(g[7])
                 v["bus_V_max"] = float(g[8])
+            if g[9] is not None:
+                v["loop_ms"] = float(g[9])
+                v["loop_max_ms"] = float(g[10])
             log.events.append((t, "PW", v, None))
         elif typ == "VB":
             m = VB_RE.match(rest)
@@ -600,6 +607,10 @@ def summarize(log, s):
             + (" (LOW: below 11 V)" if lo < 11 else ""))
     if s["supply_5V"][1]:
         add(f"Unit 5 V input: lowest {min(s['supply_5V_min'][1]):.2f} V")
+    if s["loop_max_ms"][1]:
+        t, worst = max(zip(*s["loop_max_ms"]), key=lambda x: x[1])
+        add(f"Unit main loop: average {statistics.mean(s['loop_ms'][1]):.1f} ms, longest pass {worst:.0f} ms "
+            f"(in the 10 s before {t:.0f} s)" + (" (STALL: over 500 ms, the TD starts over)" if worst > LOOP_STALL_MS else ""))
     if s["vib_rms_g"][1]:
         bands = {}
         for (t, r), v in zip(zip(*s["vib_rpm"]), s["vib_rms_g"][1]):

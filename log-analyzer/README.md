@@ -190,6 +190,7 @@ Columns starting `L_` are the left ignition and `R_` the right. Each side has th
 | `chip_C` | C | temperature of the unit's power chip (not the P-Mag) |
 | `bus_V` | V | aircraft bus voltage |
 | `bus_V_min`, `bus_V_max` | V | lowest and highest bus voltage in those 10 s (firmware from 2026-11-27 on) |
+| `loop_ms`, `loop_max_ms` | ms | the unit's main loop: average and longest pass in those 10 s (firmware from 2026-12-19 on). Normal: about 2..3 and 40..70 ms, more in the first 10 s after the start. Over 500 ms the TD starts over |
 
 **Vibration** (`VB` lines, CoreS3 only, not the SE):
 
@@ -259,13 +260,15 @@ The summary is printed in the window and shown on the chart page. It covers the 
   revolution setting or extra pulses.
 - **Ignition volts by rpm**, in 400 rpm bands.
 - **Aircraft bus** range (marked LOW below 11 V) and the **unit 5 V input** lowest value.
+- **Unit main loop**: average and longest pass, and when it was (marked STALL over 500 ms: the TD
+  starts over then). Only in logs from firmware 2026-12-19 on.
 - **Vibration RMS by rpm**, in 400 rpm bands, with lost windows (CoreS3).
 - **Damaged lines:** counts of damaged serial lines and of lines that are not IGN-MC log lines.
 
 ## 8. Notes and limits
 
 - Values are decoded the same way as in the firmware. Older log formats are read too, for example
-  `TDA` lines from before 2026-12-01 and `PW` lines without the bus range.
+  `TDA` lines from before 2026-12-01 and `PW` lines without the bus range or the loop time.
 - Serial lines that the unit split or that an echo cut short are joined or trimmed where that is
   safe. The rest are counted as damaged and skipped.
 - The P-Mag temperature is **not calibrated**, and the meaning of stream byte 3 is not known.

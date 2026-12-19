@@ -24,6 +24,7 @@
 
 #include <M5Unified.h>
 #include <Preferences.h>
+#include "LoopTime.h"
 #include "esp_rom_sys.h"
 #include "Rs232Port.h"
 #include "BrightnessControl.h"
@@ -215,11 +216,14 @@ void onIgnitionPpr(void*, int side, uint8_t ppr) {
 }
 
 // Power chip, every SUPPLY_LOG_MS (readings every 250 ms in loop()):
-//   PW: 12.345 5V 5.02 (4.98..5.05) 0.31 A USB 0.00 V chip 41.2 C bus 13.9 V (13.8..14.0)
+//   PW: 12.345 5V 5.02 (4.98..5.05) 0.31 A USB 0.00 V chip 41.2 C bus 13.9 V (13.8..14.0) loop 3.0 max 51 ms
 // 5V = its input from the adapter PCBA (average, min..max), A = drawn from it, USB = USB-C
 // (Core2 v1.0 only: AXP192; like the current), bus = aircraft bus at the PCBA's sense input
-// (latest, then min..max since the last line).
+// (latest, then min..max since the last line), loop = average and longest pass of loop()
+// since the last line (over 500 ms the TD starts over).
 float busMin = -1, busMax = -1;   // aircraft bus range since the last PW: line (250 ms readings)
+
+LoopTime loopTime;
 
 void trackBus() {
   const float v = busVoltage.volts();
@@ -233,11 +237,13 @@ void logSupply() {
   last = millis();
   SupplyMonitor::Stats st;
   if (!supply.take(&st)) return;
+  const LoopTime::Stats lt = loopTime.take();
   char amps[16] = "", usb[20] = "";
   if (st.amps >= 0) snprintf(amps, sizeof(amps), " %.2f A", st.amps);
   if (st.usb >= 0) snprintf(usb, sizeof(usb), " USB %.2f V", st.usb);
-  serialLog.record("PW", "5V %.2f (%.2f..%.2f)%s%s chip %.1f C bus %.1f V (%.1f..%.1f)", st.v, st.vMin,
-                   st.vMax, amps, usb, st.tempC, busVoltage.volts(), busMin, busMax);
+  serialLog.record("PW", "5V %.2f (%.2f..%.2f)%s%s chip %.1f C bus %.1f V (%.1f..%.1f) loop %.1f max %.0f ms",
+                   st.v, st.vMin, st.vMax, amps, usb, st.tempC, busVoltage.volts(), busMin, busMax,
+                   lt.avgMs, lt.maxMs);
   busMin = busMax = -1;
 }
 
@@ -633,6 +639,7 @@ void setup() {
 }
 
 void loop() {
+  loopTime.pass(micros());
   M5.update();
   if (updateTach()) {
     busVoltage.update();           // aircraft bus, shown on the web page

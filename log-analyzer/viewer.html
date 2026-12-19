@@ -135,6 +135,7 @@ const LOOK = {
   R_coil12: ["--right", "", "Right 1/2"], R_coil34: ["--right", "dash", "Right 3/4"],
   L_temp_C: ["--left", "", "Left P-Mag"], R_temp_C: ["--right", "", "Right P-Mag"],
   chip_C: ["--neutral", "", "Unit power chip"],
+  loop_ms: ["--neutral", "", "Average pass"], loop_max_ms: ["--purple", "", "Longest pass (10 s)"],
   L_byte3: ["--left", "", "Left"], R_byte3: ["--right", "", "Right"],
   vib_rms_g: ["--neutral", "", "Total RMS"], vib_1x_g: ["--purple", "", "1x crank"], vib_2x_g: ["--teal", "", "2x crank"],
   glitches_L: ["--left", "", "Left"], glitches_R: ["--right", "", "Right"], vib_lost: ["--neutral", "", "Vibration lost"],
@@ -151,12 +152,13 @@ const PANELS = [
   ["b3", "Stream byte 3 (meaning unknown)", "raw", ["L_byte3", "R_byte3"]],
   ["unit", "Unit 5 V input", "V", ["supply_5V", "supply_5V_min", "supply_5V_max", "usb_V"]],
   ["amp", "Unit current", "A", ["supply_A"]],
+  ["loop", "Unit main loop", "ms", ["loop_ms", "loop_max_ms"]],
   ["vib", "Vibration", "g", ["vib_rms_g", "vib_1x_g", "vib_2x_g"]],
   ["glitch", "Tach glitches since power-on", "count", ["glitches_L", "glitches_R", "vib_lost"]],
   ["off", "Ignition switched off", "0/1", ["L_off", "R_off"]],
 ];
 const GAP = { vib_rpm: 15, vib_rms_g: 15, vib_1x_g: 15, vib_2x_g: 15, vib_lost: 15 };
-for (const k of Object.keys(S)) if (/^(supply|usb|chip|bus)/.test(k)) GAP[k] = 15;
+for (const k of Object.keys(S)) if (/^(supply|usb|chip|bus|loop)/.test(k)) GAP[k] = 15;
 const PRESETS = [
   ["Mag check", ["L_rpm_tach", "R_rpm_tach", "td_deg", "L_adv_deg", "R_adv_deg"]],
   ["Timing", ["td_deg", "L_rpm_tach", "R_rpm_tach"]],
