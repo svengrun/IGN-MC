@@ -7,6 +7,7 @@
   python3 flash_m5.py                     the one .m5fw next to this script (release zip)
   python3 flash_m5.py FILE --port /dev/cu.usbserial-5C9A0574631
   python3 flash_m5.py FILE --all          every board of the image's kind, one after another
+                                          (not CP210x ports: may be RS-232 adapters)
   python3 flash_m5.py --list              attached Core2s / CoreS3s and the firmware they run
 
 FILE is a .m5fw (same as firmware.bin) from the firmware/ folder. Without FILE, the
@@ -112,6 +113,7 @@ BOARDS = {
             parts=[(0x0, "bootloader.bin"), (0x8000, "partitions.bin"), (0xE000, "boot_app0.bin")],
             usb={(0x303A, 0x1001), (0x303A, 0x8119)}),   # ESP32-S3 USB serial / JTAG
 }
+CP210X = (0x10C4, 0xEA60)          # early Core2 v1.0, but also many RS-232 adapters
 ALL_USB = set().union(*(b["usb"] for b in BOARDS.values()))
 DRIVER_HINT = ("Check the USB cable (some only charge). The Core2's USB chip needs a driver on "
                "Windows and on macOS before 11: WCH CH9102 (Core2 v1.1 and most v1.0) or "
@@ -147,6 +149,11 @@ def check_image(path):
 def board_ports(usb=ALL_USB):
     return sorted((p for p in list_ports.comports() if (p.vid, p.pid) in usb),
                   key=lambda p: p.device)
+
+
+def maybe_adapter(port):
+    """True if the USB id doesn't tell an early Core2 from an RS-232 adapter (wired to an ignition?)."""
+    return any(p.device == port and (p.vid, p.pid) == CP210X for p in list_ports.comports())
 
 
 def port_board(port):
@@ -262,6 +269,23 @@ def flash_one(port, image, want, baud, board, any_port=False):
     return True
 
 
+def ask(question):
+    try:
+        return input(question)
+    except EOFError:                   # run from a script
+        sys.exit("\nNothing flashed: give the port with --port")
+
+
+def only_sure(ports, sure):
+    """The ports that can't be an RS-232 adapter; says which ones are left out."""
+    for p in ports:
+        if p not in sure:
+            print("Skipped %s: may be an RS-232 adapter (CP210x). If it is a Core2: --port %s" % (p, p))
+    if not sure:
+        sys.exit("Nothing flashed")
+    return sure
+
+
 def main():
     sys.stdout.reconfigure(line_buffering=True)   # keep our lines in order with esptool's
     ap = argparse.ArgumentParser(description="Flash IGN-MC firmware to M5Stack Core2s / CoreS3s over USB.")
@@ -269,7 +293,8 @@ def main():
     ap.add_argument("--port", help="serial port (default: the only board of the image's kind attached)")
     ap.add_argument("--any-port", action="store_true",
                     help="with --port: flash it even if its USB id isn't a known Core2 / CoreS3 one")
-    ap.add_argument("--all", action="store_true", help="flash every attached board of the image's kind")
+    ap.add_argument("--all", action="store_true", help="flash every attached board of the image's kind "
+                    "(not CP210x ports, which may be RS-232 adapters: use --port)")
     ap.add_argument("--list", action="store_true", help="list attached Core2s / CoreS3s and their versions")
     ap.add_argument("--baud", type=int, default=460800, help="flash speed (default 460800, "
                     "falls back to 115200 if that fails)")
@@ -280,6 +305,9 @@ def main():
         if not ports:
             sys.exit("No Core2 or CoreS3 attached.\n" + DRIVER_HINT)
         for p in ports:
+            if maybe_adapter(p):
+                print("%s  Core2 or an RS-232 adapter (CP210x): not asked" % p)
+                continue
             v, how = query_version(p, timeout=8.0)
             print("%s  %-6s  %s" % (p, (port_board(p) or {}).get("name", "?"),
                                     v if v else "unknown (%s)" % how))
@@ -304,20 +332,30 @@ def main():
                                                         want or "unknown",
                                                         "" if tagged or not want else " (older build)"))
     ports = [p.device for p in board_ports(board["usb"])]
+    sure = [p for p in ports if not maybe_adapter(p)]
 
     if a.port:
         targets = [a.port]
     elif not ports:
         sys.exit("No %s attached (looked for USB %s).\n%s" %
                  (board["name"], ", ".join("%04X:%04X" % u for u in sorted(board["usb"])), DRIVER_HINT))
-    elif a.all or len(ports) == 1:
+    elif a.all:
+        targets = only_sure(ports, sure)
+    elif len(ports) == 1 and sure:
+        targets = ports
+    elif len(ports) == 1:
+        print("%s has a CP210x USB chip: an early Core2, or an RS-232 adapter (maybe wired to an ignition)."
+              % ports[0])
+        if ask("Is it the Core2 (y/N)? ").strip().lower() not in ("y", "yes"):
+            sys.exit("Nothing sent")
         targets = ports
     else:
         for i, p in enumerate(ports, 1):
-            print("  %d  %s" % (i, p))
-        choice = input("Several %ss attached. Flash which (number, or a = all)? " % board["name"]).strip()
+            print("  %d  %s%s" % (i, p, "" if p in sure else "  (CP210x: or an RS-232 adapter?)"))
+        choice = ask("Several %ss attached. Flash which (number, or a = all%s)? " %
+                     (board["name"], "" if len(sure) == len(ports) else " but the CP210x ones")).strip()
         if choice.lower() == "a":
-            targets = ports
+            targets = only_sure(ports, sure)
         elif choice.isdigit() and 1 <= int(choice) <= len(ports):
             targets = [ports[int(choice) - 1]]
         else:

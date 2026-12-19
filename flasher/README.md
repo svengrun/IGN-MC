@@ -24,6 +24,9 @@ python3 flash_m5.py
 Without a file name the script flashes the one `.m5fw` next to it.
 
 - One unit attached: it is flashed. Several: you pick one, or `a` for all.
+- A port with a CP210x USB chip may be an early Core2 or an RS-232 adapter (maybe wired to
+  an ignition). Nothing is sent to it unless you say it is the Core2 (the script asks), pick its
+  number or give it with `--port`; `--all`, `a` and `--list` leave it out.
 - `--port /dev/cu.usbserial-...` (Core2) or `--port /dev/cu.usbmodem...` (CoreS3)
   flashes that port, `--all` flashes every unit of the image's board. A port that
   isn't a Core2 or CoreS3 USB port (an RS-232 adapter) is refused; `--any-port`
@@ -38,8 +41,8 @@ the version again and compare it with the one inside the file. Each unit
 ends with OK, FAILED or NOT VERIFIED.
 
 The board is taken from the image header (chip ESP32 = Core2, ESP32-S3 = CoreS3), and
-only USB ports of that board are used, so the RS-232 adapters are never touched and a
-file for the other board can't be written:
+only USB ports of that board are used, so other devices are left alone (CP210x: see above) and
+a file for the other board can't be written:
 - Core2: CH9102 1A86:55D4 or CP2104 10C4:EA60 (`/dev/cu.usbserial-*`),
   `firmware/ign-mc-<version>.m5fw`.
 - CoreS3, CoreS3 Lite and CoreS3 SE: the ESP32-S3's own USB serial / JTAG 303A:1001
