@@ -101,7 +101,7 @@ jobs:
 
       - name: Host test, brightness
         run: |
-          c++ -std=c++17 -Wall -Ilib/Brightness/src lib/Brightness/test/host_test.cpp lib/Brightness/src/BrightnessCalc.cpp lib/Brightness/src/BacklightMap.cpp -o brightness_test
+          c++ -std=c++17 -Wall -Ilib/Brightness/src lib/Brightness/test/host_test.cpp lib/Brightness/src/BrightnessCalc.cpp lib/Brightness/src/BacklightMap.cpp lib/Brightness/src/LightGain.cpp -o brightness_test
           ./brightness_test
 
       - name: Host test, web requests

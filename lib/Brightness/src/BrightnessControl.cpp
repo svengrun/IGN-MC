@@ -46,9 +46,12 @@ void BrightnessControl::begin() {
 }
 
 void BrightnessControl::update() {
-  if (!_auto) return;
+  if (!hasSensor()) return;
   const uint32_t now = millis();
-  if (_calc.holdEnabled() && now - _lastProx >= PROX_MS) {
+  if (_pct < _sPctMin) _sPctMin = _pct;
+  if (_pct > _sPctMax) _sPctMax = _pct;
+  if (held()) _sHeld = true;
+  if (_auto && _calc.holdEnabled() && now - _lastProx >= PROX_MS) {
     _lastProx = now;
     uint16_t c;
     if (_sensor->readProximity(&c)) _calc.proximity(now, c);
@@ -57,12 +60,26 @@ void BrightnessControl::update() {
   _lastRead = now;
   float lux;
   if (!_sensor->read(&lux)) return;
+  _sLux = lux;
+  if (_sLuxMin < 0 || lux < _sLuxMin) _sLuxMin = lux;
+  if (lux > _sLuxMax) _sLuxMax = lux;
+  if (!_auto) return;                    // manual: read for the log only
   const int pct = _calc.light(now, lux, _pct);
   if (pct >= 0) {
     _fromSensor = true;
     apply(pct);
     _fromSensor = false;
   }
+}
+
+BrightnessControl::Stats BrightnessControl::take() {
+  Stats s = {_sLux, _sLuxMin, _sLuxMax, _sPctMin, _sPctMax,
+             _sensor->invalidCount() - _sInvalid, _sHeld, _sensor->raw()};
+  _sLux = _sLuxMin = _sLuxMax = -1;
+  _sPctMin = _sPctMax = _pct;
+  _sInvalid = _sensor->invalidCount();
+  _sHeld = false;
+  return s;
 }
 
 void BrightnessControl::setAuto(bool on) {

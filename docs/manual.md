@@ -295,7 +295,7 @@ The Brightness page has two buttons at the top:
 - **Manual:** the slider and **−** / **+** set the brightness. The line below the
   value shows the screen's light: "Screen light 51 cd/m2".
 - **Auto:** the screen follows the light around the unit, measured by the light
-  sensor in the top edge of the front, above the screen:
+  sensor in the bezel below the screen, slightly right of the center:
 
   | Light around the unit | Screen (offset 0) |
   |---|---|
@@ -823,6 +823,7 @@ Each log line starts with a type and the seconds since power-on:
 | `TD:` | Tach and TD, once a second while the engine turns, e.g. `TD: 123.456 L1800 R1805 TD +1.2 Ok G0/0` (+ = left leads; G = tach pulses dropped as glitches since power-on, left / right; ` off R`, ` off L` or ` off LR` at the end while an ignition reports itself switched off, and until the TD is back under 4°) |
 | `PW:` | Power, every 10 s: the unit's 5 V input as average (lowest..highest), the current (Core2 only), the USB-C voltage (Core2 only), the power chip's temperature and the aircraft bus (latest, then lowest..highest). `loop` is how long the unit's main loop takes, average and longest pass (normally well under 100 ms; after a pass over 500 ms the TD starts over). E.g. `PW: 10.006 5V 4.94 (4.93..4.95) chip 39.3 C bus 12.4 V (12.3..12.5) loop 3.0 max 51 ms`. At startup one line says why the unit started, e.g. `PW: 1.950 Start: reset power-on (ROM 1), AXP2101 on by VBUS (04), last off by none (00), batt no, VSYS off 2600 mV` |
 | `VB:` | Vibration (CoreS3 only, not the SE), g RMS: every second while the engine turns, every 10 s with it stopped, e.g. `VB: 123.456 rpm 1800 rms 0.123 1x 0.045 2x 0.067 g` (`1x -- 2x --` below 300 rpm, while the rpm changes, and in the other cases listed under Vibration in section 5; `lost N` = seconds dropped because the unit was busy) |
+| `BL:` | Screen brightness and light sensor (CoreS3 only, not the SE), every 10 s, e.g. `BL: 123.456 auto 56 % (54..58) offset +0 light 20.1 lux (18.0..23.4) counts 1234/567 gain 48 invalid 0`: Auto or Manual, the brightness and the light (latest, then lowest..highest), the sensor's raw counts and gain, and how many readings were not valid (sensor overloaded by strong light). ` held` at the end: the brightness was held because a hand was near |
 | `FW:` | Firmware: the version running at each start, every update step (from the SD card or the web page, with the uploader's address), cancels, refusals, the first-start check and rollbacks. Also `SD log interrupted at … s` when the log goes on after a card error |
 | `CF:` | Settings check: the values stored by each write (with its date in UTC), and after each power-up whether they are still there, e.g. `CF: 5.580 Left settings differ from IGN-MC write 2 on 2026-11-26 01:10 UTC: max ADV`, followed by the values read and written; also Accept and Forget, and a settings write that failed |
 | `SYS:` | Unit messages, web log only (Wi-Fi events, startup) |

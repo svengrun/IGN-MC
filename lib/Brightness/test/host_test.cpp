@@ -7,6 +7,7 @@
 // curve, smoothing, hysteresis, hand hold, the 30 s rule and the baseline.
 #include "BrightnessCalc.h"
 #include "BacklightMap.h"
+#include "LightGain.h"
 #include <cmath>
 #include <cstdio>
 #include <functional>
@@ -254,6 +255,65 @@ int main() {
     }
     // The measured greys come back (interpolation hits the table points).
     CHECK(fabsf(levelRatio(128) - 0.225f) < 0.001f && fabsf(levelRatio(32) - 0.057f) < 0.001f, "levelRatio table");
+  }
+
+  {
+    // LightGain: which readings count, and the next gain.
+    auto st = [](int idx, bool bad = false) { return uint8_t(LightGain::code(idx) << 4 | 0x04 | (bad ? 0x80 : 0)); };
+    LightGain g;
+    LightGain::Result r = g.take(1000, 400, st(2), 2);
+    CHECK(r.ok && r.next == 2 && !r.invalid && fabsf(r.lux - 2.9f * powf(1000, 0.8f)) < 1, "plain reading: %.0f lux", r.lux);
+    r = g.take(50000, 100, st(5), 5);
+    CHECK(r.ok && r.next == 4, "high counts: gain %d, want down to 4", r.next);
+    r = g.take(65509, 100, st(5), 5);
+    CHECK(!r.ok && r.invalid && r.next == 4, "nearly full at 96x: left out, gain down");
+    r = g.take(0, 65488, st(0), 0);
+    CHECK(!r.ok && r.invalid, "0 / nearly full (seen on the CoreS3) is an overload");
+    // Real darkness from bright light: confirmed at 96x, within 6 readings.
+    g = LightGain();
+    int idx = 0, n = 0;
+    for (; n < 20; n++) {
+      r = g.take(0, 2, st(idx, idx == 1), idx);   // marked at 2x, as seen when covered after a lamp
+      idx = r.next;
+      if (r.ok) break;
+    }
+    CHECK(r.ok && r.lux < 1 && n == 5, "darkness after %d readings, ok %d", n + 1, r.ok);
+    // Overload from 96x (covered, then a strong lamp), all marked: never dark, then bright.
+    g = LightGain();
+    idx = 5;
+    for (n = 0; n < 20; n++) {
+      r = g.take(65521, 65525, st(idx, true), idx);
+      idx = r.next;
+      if (r.ok) break;
+    }
+    CHECK(r.ok && r.lux == LightGain::MAX_LUX && idx == 0 && n <= 8, "overload: lux %.0f after %d, gain %d", r.lux, n, idx);
+    // Marked readings and unmarked zeros mixed (as on the CoreS3): only ever very bright.
+    for (int every = 2; every <= 4; every++) {
+      g = LightGain();
+      idx = 5;
+      int bright = 0;
+      for (n = 0; n < 200; n++) {
+        const bool zero = n % every == 0 && idx < 5;
+        r = zero ? g.take(0, 1, st(idx, n & 2), idx) : g.take(65525, 65527, st(idx, n & 1), idx);
+        idx = r.next;
+        if (r.ok) { bright++; CHECK(r.lux == LightGain::MAX_LUX, "overload read as %.1f lux", r.lux); }
+      }
+      CHECK(bright > 40, "mixed overload, a zero every %d: bright only %d times", every, bright);
+    }
+    // Marked zeros even at the highest gain: not believed as darkness.
+    g = LightGain();
+    for (n = 0; n < 6; n++) { r = g.take(0, 0, st(5, true), 5); if (r.ok) CHECK(r.lux == LightGain::MAX_LUX, "marked zeros read as %.1f lux", r.lux); }
+    r = g.take(5000, 2000, st(0), 0);
+    CHECK(r.ok && r.lux < LightGain::MAX_LUX + 1 && r.lux > 1000, "valid again: %.0f lux", r.lux);
+    r = g.take(65531, 26000, st(0, true), 0);
+    CHECK(!r.ok, "one overload at 1x is left out, not bright");
+    // A reading from before the gain change: no further step.
+    r = g.take(50000, 100, st(5), 4);
+    CHECK(r.ok && r.next == 4, "old gain's reading: gain %d, want 4", r.next);
+    r = g.take(0, 0, st(5, true), 4);
+    CHECK(!r.ok && r.next == 4, "old gain's invalid reading: gain %d, want 4", r.next);
+    r = g.take(10, 10, 0x40, 2);
+    CHECK(!r.ok && r.next == 2, "reserved gain code");
   }
 
   if (failures) { printf("%d failure(s)\n", failures); return 1; }

@@ -154,6 +154,7 @@ constexpr uint32_t TACH_UPDATE_MS = 250;
 constexpr uint32_t TACH_LOG_MS = 1000;
 // Power chip line (5 V input, current, temperature; SD, USB, web log), always.
 constexpr uint32_t SUPPLY_LOG_MS = 10000;
+constexpr uint32_t LIGHT_LOG_MS = 10000;
 
 Rs232Port portA("Port A", Serial1, PORT_A_RX, PORT_A_TX, BAUD_A, SERIAL_CFG);
 Rs232Port portB("Port B", Serial2, PORT_B_RX, PORT_B_TX, BAUD_B, SERIAL_CFG);
@@ -245,6 +246,27 @@ void logSupply() {
                    st.v, st.vMin, st.vMax, amps, usb, st.tempC, busVoltage.volts(), busMin, busMax,
                    lt.avgMs, lt.maxMs);
   busMin = busMax = -1;
+}
+
+// Screen brightness and light sensor (CoreS3), every LIGHT_LOG_MS:
+//   BL: 12.345 auto 56 % (54..58) offset +0 light 20.1 lux (18.0..23.4) counts 1234/567 gain 48 invalid 0
+// % = shown now (lowest..highest since the last line), light = the latest reading, not smoothed
+// ("--" = none usable), counts = the sensor's two channels as read (visible + infrared /
+// infrared), invalid = readings left out; " held" at the end = the hand hold was on.
+void logLight() {
+  static uint32_t last = 0;
+  if (!brightness.hasSensor() || millis() - last < LIGHT_LOG_MS) return;
+  last = millis();
+  const BrightnessControl::Stats s = brightness.take();
+  char offset[16] = "", light[48] = "--";
+  if (brightness.autoMode()) snprintf(offset, sizeof(offset), " offset %+d", brightness.offset());
+  if (s.lux >= 0) snprintf(light, sizeof(light), "%.1f lux (%.1f..%.1f)", s.lux, s.luxMin, s.luxMax);
+  float gain = 0;                  // a reserved code (not seen so far) shows as 0
+  for (int i = 0; i < LightGain::GAINS; i++)
+    if (LightGain::code(i) == (s.raw.status >> 4 & 0x07)) gain = LightGain::times(i);
+  serialLog.record("BL", "%s %d %% (%d..%d)%s light %s counts %u/%u gain %.0f invalid %lu%s",
+                   brightness.autoMode() ? "auto" : "manual", brightness.percent(), s.pctMin, s.pctMax, offset,
+                   light, s.raw.ch0, s.raw.ch1, gain, (unsigned long)s.invalid, s.held ? " held" : "");
 }
 
 // One line per TACH_LOG_MS while a tach turns (and one with 0 rpm after it
@@ -703,6 +725,7 @@ void loop() {
   vibration.update();
 #endif
   logSupply();
+  logLight();
   answerUsbCommand();
 }
 

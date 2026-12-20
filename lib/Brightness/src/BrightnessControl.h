@@ -56,6 +56,15 @@ public:
   bool held() const { return _auto && _calc.held(); }   // holding right now
 
   float lux() const { return _calc.lux(); }   // smoothed reading, < 0 before the first one
+  // For the log, since the last take(): the light as read (not smoothed) and the percent shown.
+  struct Stats {
+    float    lux, luxMin, luxMax;       // latest, lowest, highest; < 0 = no usable reading
+    int      pctMin, pctMax;
+    uint32_t invalid;                   // readings left out
+    bool     held;                      // the hand hold was on at some time
+    LightSensor::Raw raw;               // the latest reading's counts and status
+  };
+  Stats take();                         // only with a sensor
   void save();                          // write the manual value and offset to flash
 
   // CoreS3 content level: hook(level) when it changes (set it and redraw); then contentShown().
@@ -93,4 +102,9 @@ private:
   static constexpr uint32_t LEVEL_GAP_MS = 5000;    // ... more or less light, at most every 5 s
   float          _cd = 0;
   void writeCode(uint8_t code);
+  // take()
+  float          _sLux = -1, _sLuxMin = -1, _sLuxMax = -1;
+  int            _sPctMin = MAX_PCT, _sPctMax = 0;
+  uint32_t       _sInvalid = 0;         // the sensor's count at the last take()
+  bool           _sHeld = false;
 };
