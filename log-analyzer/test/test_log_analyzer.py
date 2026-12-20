@@ -101,6 +101,9 @@ class Parse(unittest.TestCase):
         bl = [v for t, g, v, _x in self.log.events if g == "BL"]
         self.assertEqual((bl[0]["screen_auto"], bl[0]["screen_pct"], bl[0]["screen_pct_min"]), (1, 56, 15))
         self.assertEqual((bl[0]["light_lux"], bl[0]["light_invalid"], bl[0]["hand_hold"]), (20.1, 2, 1))
+        self.assertEqual([bl[0][k] for k in ("prox", "prox_min", "prox_max", "prox_overload", "prox_bad")],
+                         [31, 26, 2047, 3, 1])
+        self.assertEqual((bl[1]["prox"], bl[1]["prox_bad"], bl[1]["hand_hold"]), ("", "", 0))
         self.assertEqual((bl[1]["screen_auto"], bl[1]["light_lux"], bl[1]["screen_offset"]), (0, "", ""))
 
     def test_events(self):

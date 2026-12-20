@@ -53,11 +53,20 @@ void BrightnessControl::update() {
   if (held()) _sHeld = true;
   if (_auto && _calc.holdEnabled() && now - _lastProx >= PROX_MS) {
     _lastProx = now;
-    uint16_t c;
-    bool overloaded;
-    if (_sensor->readProximity(&c, &overloaded)) {
-      if (overloaded) _calc.proximityOverloaded(now);
-      else            _calc.proximity(now, c);
+    Proximity p;
+    if (_sensor->readProximity(&p)) {
+      _sProx.any = true;
+      if (p.kind == Proximity::Kind::Ok) {
+        _calc.proximity(now, p.counts);
+        _sProx.last = p.counts;
+        if (_sProx.min < 0 || p.counts < _sProx.min) _sProx.min = p.counts;
+        if (p.counts > _sProx.max) _sProx.max = p.counts;
+      } else if (p.kind == Proximity::Kind::Overloaded) {
+        _calc.proximityOverloaded(now);
+        _sProx.overloaded++;
+      } else {
+        _sProx.garbled++;                // left out, the next one comes in 50 ms
+      }
     }
   }
   if (now - _lastRead < READ_MS) return;
@@ -78,11 +87,12 @@ void BrightnessControl::update() {
 
 BrightnessControl::Stats BrightnessControl::take() {
   Stats s = {_sLux, _sLuxMin, _sLuxMax, _sPctMin, _sPctMax,
-             _sensor->invalidCount() - _sInvalid, _sHeld, _sensor->raw()};
+             _sensor->invalidCount() - _sInvalid, _sHeld, _sProx, _sensor->raw()};
   _sLux = _sLuxMin = _sLuxMax = -1;
   _sPctMin = _sPctMax = _pct;
   _sInvalid = _sensor->invalidCount();
   _sHeld = false;
+  _sProx = ProxStats();
   return s;
 }
 

@@ -8,6 +8,7 @@
 #include "BrightnessCalc.h"
 #include "BacklightMap.h"
 #include "LightGain.h"
+#include "Proximity.h"
 #include <cmath>
 #include <cstdio>
 #include <functional>
@@ -111,6 +112,17 @@ int main() {
     B d;
     d.light(0, 16000, 99);
     CHECK(d.light(500, 16000, 99) == 100, "the 100 %% limit is reached despite the hysteresis");
+  }
+
+  // --- Proximity registers ---
+  {
+    using K = Proximity::Kind;
+    const auto d = [](int low, int high) { return Proximity::decode((uint8_t)low, (uint8_t)high); };
+    CHECK(d(26, 0).kind == K::Ok && d(26, 0).counts == 26, "26: %u", d(26, 0).counts);
+    CHECK(d(0xFF, 0x07).kind == K::Ok && d(0xFF, 0x07).counts == 2047, "2047: %u", d(0xFF, 0x07).counts);
+    CHECK(d(0x12, 0x80).kind == K::Overloaded && d(0xFF, 0x87).kind == K::Overloaded, "bit 7: overloaded");
+    CHECK(d(0x1A, 0xFF).kind == K::Garbled && d(0xFF, 0xFF).kind == K::Garbled, "0xFF: garbled");
+    for (int bit = 3; bit <= 6; bit++) CHECK(d(26, 1 << bit).kind == K::Garbled, "reserved bit %d", bit);
   }
 
   // --- Hand hold ---

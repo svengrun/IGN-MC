@@ -16,6 +16,7 @@
 
 #include <stdint.h>
 #include "LightGain.h"
+#include "Proximity.h"
 
 class LightSensor {
 public:
@@ -23,9 +24,9 @@ public:
   bool  present() const { return _present; }
   bool  read(float* lux);            // latest reading; false on an I2C error or one to leave out (LightGain)
   bool  newLight();                  // a light reading not read yet (status bit 2)
-  // Latest reading; false on an I2C error. overloaded: the sensor couldn't measure (strong
-  // light; the datasheet promises proximity only up to 50,000 lux of sun), counts mean nothing.
-  bool  readProximity(uint16_t* counts, bool* overloaded);
+  // Latest reading; false on an I2C error. It can be overloaded: the datasheet promises
+  // proximity only up to 50,000 lux of sun.
+  bool  readProximity(Proximity* p);
   // For the log: the last reading as it came, and the invalid ones since power-on.
   struct Raw { uint16_t ch0, ch1; uint8_t status; };
   const Raw& raw() const { return _raw; }

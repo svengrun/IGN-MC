@@ -216,6 +216,10 @@ Columns starting `L_` are the left ignition and `R_` the right. Each side has th
 | `light_ch0`, `light_ch1` | count | the sensor's raw counts: visible + infrared, and infrared |
 | `light_gain` | x | the sensor's gain for that reading (1 in bright light, 96 in the dark) |
 | `light_invalid` | count | readings in those 10 s that were not valid: marked so by the sensor, or the sensor was overloaded |
+| `prox` | count | latest reading of the proximity sensor, more = closer; blank on Manual or with **Hold while hand is near** off |
+| `prox_min`, `prox_max` | count | lowest and highest in those 10 s |
+| `prox_overload` | count | proximity readings in those 10 s that were overloaded by strong light |
+| `prox_bad` | count | garbled proximity readings in those 10 s, left out by the unit |
 | `hand_hold` | 0/1 | 1 = brightness held because a hand was near |
 
 **Other:**
@@ -279,8 +283,8 @@ The summary is printed in the window and shown on the chart page. It covers the 
 - **Unit main loop**: average and longest pass, and when it was (marked STALL over 500 ms: the TD
   starts over then). Only in logs from firmware 2026-12-19 on.
 - **Vibration RMS by rpm**, in 400 rpm bands, with lost windows (CoreS3).
-- **Screen brightness** and light range, and how many light readings were unusable, with when
-  (CoreS3, firmware after fw-2026-12-19-1049).
+- **Screen brightness** and light range, and how many light readings were unusable, with when, and
+  when the hand detection was overloaded (CoreS3, firmware after fw-2026-12-19-1049).
 - **Damaged lines:** counts of damaged serial lines and of lines that are not IGN-MC log lines.
 
 ## 8. Notes and limits

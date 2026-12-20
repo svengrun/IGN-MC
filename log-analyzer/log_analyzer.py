@@ -113,6 +113,11 @@ COLUMNS += [
     ("light_ch1", "count", "BL", "light sensor: infrared as counted"),
     ("light_gain", "x", "BL", "light sensor: gain of that reading"),
     ("light_invalid", "count", "BL", "readings not valid in those 10 s: marked by the sensor, or overloaded"),
+    ("prox", "count", "BL", "proximity sensor: latest reading, more = closer (blank on Manual or with the hand hold off)"),
+    ("prox_min", "count", "BL", "lowest proximity reading in those 10 s"),
+    ("prox_max", "count", "BL", "highest proximity reading in those 10 s"),
+    ("prox_overload", "count", "BL", "proximity readings overloaded by strong light in those 10 s"),
+    ("prox_bad", "count", "BL", "garbled proximity readings in those 10 s (left out)"),
     ("hand_hold", "0/1", "BL", "1 = brightness held because a hand was near"),
 ]
 COL_NAMES = [c[0] for c in COLUMNS]
@@ -135,7 +140,8 @@ PW_RE = re.compile(r"^5V ([\d.]+) \(([\d.]+)\.\.([\d.]+)\)(?: ([\d.]+) A)?(?: US
 VB_RE = re.compile(r"^rpm (\d+) rms ([\d.]+) 1x (\S+) 2x (\S+) g(?: lost (\d+))?\s*$")
 BL_RE = re.compile(r"^(auto|manual) (\d+) % \((\d+)\.\.(\d+)\)(?: offset ([+-]\d+))? "
                    r"light (?:--|([\d.]+) lux \(([\d.]+)\.\.([\d.]+)\)) "
-                   r"counts (\d+)/(\d+) gain (\d+) invalid (\d+)( held)?\s*$")
+                   r"counts (\d+)/(\d+) gain (\d+) invalid (\d+)"
+                   r"(?: prox (?:--|(\d+) \((\d+)\.\.(\d+)\)) overload (\d+) bad (\d+))?( held)?\s*$")
 REPLY_RE = re.compile(r"^([a-z])([0-9A-F]{2}|[0-9A-F]{4})/?$")
 HEX_RE = re.compile(r"^[0-9A-F]+$")
 WRITE_RE = re.compile(r"^/([CDLMNT]-?\d+|W)\s*$")
@@ -302,7 +308,9 @@ def parse(name, text, t_from=None, t_to=None):
                  "light_lux": float(g[5]) if g[5] else "", "light_lux_min": float(g[6]) if g[6] else "",
                  "light_lux_max": float(g[7]) if g[7] else "",
                  "light_ch0": int(g[8]), "light_ch1": int(g[9]), "light_gain": int(g[10]),
-                 "light_invalid": int(g[11]), "hand_hold": 1 if g[12] else 0}
+                 "light_invalid": int(g[11]), "hand_hold": 1 if g[17] else 0}
+            for i, k in enumerate(("prox", "prox_min", "prox_max", "prox_overload", "prox_bad")):
+                v[k] = int(g[12 + i]) if g[12 + i] else ""
             log.events.append((t, "BL", v, None))
         else:   # FW, CF, SYS and anything new
             if typ == "FW":
@@ -658,6 +666,12 @@ def summarize(log, s):
         bad = [(t, n) for t, n in zip(*s["light_invalid"]) if n]
         if bad:
             line += f", {sum(n for _t, n in bad)} unusable light readings ({bad[0][0]:.0f} .. {bad[-1][0]:.0f} s)"
+        over = [(t, n) for t, n in zip(*s["prox_overload"]) if n]
+        if over:
+            line += f", hand detection overloaded {over[0][0]:.0f} .. {over[-1][0]:.0f} s"
+        garbled = sum(s["prox_bad"][1])
+        if garbled:
+            line += f", garbled proximity readings: {garbled}"
         add(line)
     if log.damaged:
         add(f"Damaged serial lines skipped: {log.damaged}")

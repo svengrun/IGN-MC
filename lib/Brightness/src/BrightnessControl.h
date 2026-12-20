@@ -56,12 +56,19 @@ public:
   bool held() const { return _auto && _calc.held(); }   // holding right now
 
   float lux() const { return _calc.lux(); }   // smoothed reading, < 0 before the first one
+  // Proximity, only read in Auto with the hand hold on.
+  struct ProxStats {
+    bool any = false;                   // it was read at all
+    int  last = -1, min = -1, max = -1; // counts, -1 = no usable reading
+    int  overloaded = 0, garbled = 0;   // readings that weren't usable
+  };
   // For the log, since the last take(): the light as read (not smoothed) and the percent shown.
   struct Stats {
     float    lux, luxMin, luxMax;       // latest, lowest, highest; < 0 = no usable reading
     int      pctMin, pctMax;
     uint32_t invalid;                   // readings left out
     bool     held;                      // the hand hold was on at some time
+    ProxStats prox;
     LightSensor::Raw raw;               // the latest reading's counts and status
   };
   Stats take();                         // only with a sensor
@@ -107,4 +114,5 @@ private:
   int            _sPctMin = MAX_PCT, _sPctMax = 0;
   uint32_t       _sInvalid = 0;         // the sensor's count at the last take()
   bool           _sHeld = false;
+  ProxStats      _sProx;
 };

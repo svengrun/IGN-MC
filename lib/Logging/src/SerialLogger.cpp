@@ -181,13 +181,13 @@ void SerialLogger::console(const char* fmt, ...) {
 }
 
 void SerialLogger::record(const char* tag, const char* fmt, ...) {
-  char msg[160];
+  char msg[200];   // the longest: a BL: line
   va_list ap;
   va_start(ap, fmt);
   vsnprintf(msg, sizeof(msg), fmt, ap);
   va_end(ap);
   const uint32_t ms = millis();
-  char out[190];
+  char out[230];
   const int len = snprintf(out, sizeof(out), "%s: %lu.%03lu %s\r\n", tag,
                            (unsigned long)(ms / 1000), (unsigned long)(ms % 1000), msg);
   if (len <= 0) return;

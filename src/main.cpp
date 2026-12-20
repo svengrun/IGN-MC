@@ -249,10 +249,12 @@ void logSupply() {
 }
 
 // Screen brightness and light sensor (CoreS3), every LIGHT_LOG_MS:
-//   BL: 12.345 auto 56 % (54..58) offset +0 light 20.1 lux (18.0..23.4) counts 1234/567 gain 48 invalid 0
+//   BL: 12.345 auto 56 % (54..58) offset +0 light 20.1 lux (18.0..23.4) counts 1234/567 gain 48 invalid 0 prox 26 (25..31) overload 0 bad 0
 // % = shown now (lowest..highest since the last line), light = the latest reading, not smoothed
 // ("--" = none usable), counts = the sensor's two channels as read (visible + infrared /
-// infrared), invalid = readings left out; " held" at the end = the hand hold was on.
+// infrared), invalid = readings left out; prox = the proximity counts (latest, lowest..highest), how many
+// readings were overloaded by strong light and how many garbled, only in Auto with the hand hold
+// on; " held" at the end = the hand hold was on.
 void logLight() {
   static uint32_t last = 0;
   if (!brightness.hasSensor() || millis() - last < LIGHT_LOG_MS) return;
@@ -261,12 +263,15 @@ void logLight() {
   char offset[16] = "", light[48] = "--";
   if (brightness.autoMode()) snprintf(offset, sizeof(offset), " offset %+d", brightness.offset());
   if (s.lux >= 0) snprintf(light, sizeof(light), "%.1f lux (%.1f..%.1f)", s.lux, s.luxMin, s.luxMax);
+  char prox[56] = "", counts[24] = "--";
+  if (s.prox.last >= 0) snprintf(counts, sizeof(counts), "%d (%d..%d)", s.prox.last, s.prox.min, s.prox.max);
+  if (s.prox.any) snprintf(prox, sizeof(prox), " prox %s overload %d bad %d", counts, s.prox.overloaded, s.prox.garbled);
   float gain = 0;                  // a reserved code (not seen so far) shows as 0
   for (int i = 0; i < LightGain::GAINS; i++)
     if (LightGain::code(i) == (s.raw.status >> 4 & 0x07)) gain = LightGain::times(i);
-  serialLog.record("BL", "%s %d %% (%d..%d)%s light %s counts %u/%u gain %.0f invalid %lu%s",
+  serialLog.record("BL", "%s %d %% (%d..%d)%s light %s counts %u/%u gain %.0f invalid %lu%s%s",
                    brightness.autoMode() ? "auto" : "manual", brightness.percent(), s.pctMin, s.pctMax, offset,
-                   light, s.raw.ch0, s.raw.ch1, gain, (unsigned long)s.invalid, s.held ? " held" : "");
+                   light, s.raw.ch0, s.raw.ch1, gain, (unsigned long)s.invalid, prox, s.held ? " held" : "");
 }
 
 // One line per TACH_LOG_MS while a tach turns (and one with 0 rpm after it
