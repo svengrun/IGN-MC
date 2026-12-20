@@ -8,11 +8,11 @@ namespace {
 constexpr uint8_t  ADDR       = 0x23;
 constexpr uint32_t FREQ       = 400000;
 constexpr uint8_t  ALS_CONTR  = 0x80;   // bits 4..2 gain, bit 0 active
-constexpr uint8_t  PS_CONTR   = 0x81;   // bits 1..0 = 0b11: active
+constexpr uint8_t  PS_CONTR   = 0x81;   // bits 1..0 = 0b11: active, bit 5: overload flag in PS_DATA on
 constexpr uint8_t  PS_LED     = 0x82;   // LED pulse frequency / duty / current
 constexpr uint8_t  PS_PULSES  = 0x83;   // LED pulses per reading
 constexpr uint8_t  PS_MEAS    = 0x84;   // repeat rate
-constexpr uint8_t  PS_DATA    = 0x8D;   // low byte, then bits 2..0 high + bit 7 saturated
+constexpr uint8_t  PS_DATA    = 0x8D;   // low byte, then bits 2..0 high + bit 7 overloaded (only if on in PS_CONTR)
 constexpr uint8_t  ALS_MEAS   = 0x85;   // integration time / repeat rate
 constexpr uint8_t  PART_ID    = 0x86;   // 0x92 (part 9, revision 2)
 constexpr uint8_t  MANUFAC_ID = 0x87;   // 0x05
@@ -33,7 +33,7 @@ bool LightSensor::begin() {
   M5.In_I2C.writeRegister8(ADDR, PS_LED, 0x7B, FREQ);
   M5.In_I2C.writeRegister8(ADDR, PS_PULSES, 4, FREQ);
   M5.In_I2C.writeRegister8(ADDR, PS_MEAS, 0x00, FREQ);
-  M5.In_I2C.writeRegister8(ADDR, PS_CONTR, 0x03, FREQ);
+  M5.In_I2C.writeRegister8(ADDR, PS_CONTR, 0x23, FREQ);
   _present = true;
   return true;
 }
@@ -42,11 +42,12 @@ bool LightSensor::newLight() {
   return _present && (M5.In_I2C.readRegister8(ADDR, ALS_STATUS, FREQ) & 0x04);
 }
 
-bool LightSensor::readProximity(uint16_t* counts) {
+bool LightSensor::readProximity(uint16_t* counts, bool* overloaded) {
   if (!_present) return false;
   uint8_t d[2];
   if (!M5.In_I2C.readRegister(ADDR, PS_DATA, d, sizeof(d), FREQ)) return false;
-  *counts = (d[1] & 0x80) ? 2047 : (uint16_t)(d[0] | (d[1] & 0x07) << 8);   // saturated = closest
+  *counts = (uint16_t)(d[0] | (d[1] & 0x07) << 8);
+  *overloaded = d[1] & 0x80;
   return true;
 }
 

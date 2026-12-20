@@ -12,6 +12,8 @@
 // nothing is near). Near = more than 120 counts above it, gone again below 70. While near
 // and for 2 s after, light readings are skipped (a hand's shadow). Near for more than 30 s
 // becomes the new baseline (part of the mounting): the hold ends.
+// Proximity overloaded by strong light: counts as no hand, and the baseline stays as it is, so
+// sun on the sensor can't freeze the brightness.
 // Times are in ms from any monotonic clock (wraps are fine).
 
 #include <stdint.h>
@@ -43,6 +45,7 @@ public:
   int light(uint32_t now, float lux, int shown);
   // A proximity reading (counts, more = closer).
   void proximity(uint32_t now, uint16_t counts);
+  void proximityOverloaded(uint32_t now);   // instead, when the sensor couldn't measure
 
   int   target() const;                  // percent for the smoothed light (no hysteresis)
   float lux() const { return _lux; }     // smoothed, < 0 before the first reading
@@ -51,6 +54,7 @@ public:
 
 private:
   static int percentForLog(float logLux, int offset);
+  void updateHold(uint32_t now);         // after _near changed or stayed
 
   int      _offset = 0;
   float    _logLux = 0;                  // smoothed log10(lux)

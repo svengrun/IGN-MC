@@ -30,7 +30,10 @@ struct Sim {
     const uint32_t end = t + ms;
     while (t != end) {
       t += 50;
-      if (b.holdEnabled()) b.proximity(t, (uint16_t)prox(t));
+      if (b.holdEnabled()) {
+        const int p = prox(t);   // < 0: overloaded
+        if (p < 0) b.proximityOverloaded(t); else b.proximity(t, (uint16_t)p);
+      }
       if (t % 500 == 0) { const int p = b.light(t, lux(t), shown); if (p >= 0) shown = p; }
       if (check) check(t);
     }
@@ -194,6 +197,39 @@ int main() {
     n.prox = [](uint32_t) { return 300; };
     n.run(20000);
     CHECK(fabsf(n.b.baseline() - 20) < 0.01f, "baseline rose while near: %f", n.b.baseline());
+  }
+  {
+    // Proximity overloaded by strong light (prox < 0 here): no hold, the light is followed, the
+    // baseline stays, and a hand counts again afterwards.
+    Sim s;
+    s.run(5000);
+    s.prox = [](uint32_t) { return -1; };
+    s.lux = [](uint32_t) { return 16000.0f; };
+    s.run(20000, [&](uint32_t t) { CHECK(!s.b.held(), "held while overloaded at %u", t); });
+    CHECK(s.shown == 100, "bright while overloaded: %d", s.shown);
+    CHECK(fabsf(s.b.baseline() - 20) < 0.01f, "baseline after the overload: %f", s.b.baseline());
+    s.prox = [](uint32_t) { return 20; };
+    s.run(1000);
+    CHECK(!s.b.held(), "held after the overload");
+    s.prox = [](uint32_t) { return 300; };
+    s.run(100);
+    CHECK(s.b.held(), "a hand after the overload");
+  }
+  {
+    // Overloaded while held (sun coming up looks like a hand first): free after 2 s, not 30 s.
+    Sim s;
+    s.run(5000);
+    s.prox = [](uint32_t t) { return t < 6000 ? 300 : -1; };
+    uint32_t freeAt = 0;
+    s.run(10000, [&](uint32_t t) { if (t > 5050 && !s.b.held() && !freeAt) freeAt = t; });
+    CHECK(freeAt == 8000, "free at %u, want 8000 (2 s after the overload)", freeAt);
+  }
+  {
+    // Overloaded from the very first reading: the first real one becomes the baseline.
+    Sim s;
+    s.prox = [](uint32_t t) { return t < 1000 ? -1 : 200; };
+    s.run(2000);
+    CHECK(!s.b.held() && fabsf(s.b.baseline() - 200) < 0.01f, "held %d, baseline %f", s.b.held(), s.b.baseline());
   }
   {
     // A gap in the proximity readings (I2C error) doesn't jump the baseline.

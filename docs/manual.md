@@ -321,7 +321,8 @@ change it by 5.
 sensor, for example reaching for the screen, the brightness stays where it is
 until 2 seconds after the hand is gone, so the hand's shadow doesn't dim the
 screen. Something that stays close for more than 30 seconds (a mounting part)
-counts as normal and no longer holds it.
+counts as normal and no longer holds it. In very strong sun the sensor may not be able
+to detect a hand; the brightness then follows the light as if none was there.
 
 In Auto the line below the slider shows the brightness, the screen's light and the
 light the sensor reads: "Screen 60 % (62 cd/m2), light 33 lux". While a hand holds

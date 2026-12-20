@@ -54,7 +54,11 @@ void BrightnessControl::update() {
   if (_auto && _calc.holdEnabled() && now - _lastProx >= PROX_MS) {
     _lastProx = now;
     uint16_t c;
-    if (_sensor->readProximity(&c)) _calc.proximity(now, c);
+    bool overloaded;
+    if (_sensor->readProximity(&c, &overloaded)) {
+      if (overloaded) _calc.proximityOverloaded(now);
+      else            _calc.proximity(now, c);
+    }
   }
   if (now - _lastRead < READ_MS) return;
   _lastRead = now;
