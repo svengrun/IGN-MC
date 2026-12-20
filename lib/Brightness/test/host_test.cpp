@@ -237,6 +237,24 @@ int main() {
     CHECK(freeAt == 8000, "free at %u, want 8000 (2 s after the overload)", freeAt);
   }
   {
+    // Sun at the sensor's limit: overloaded and high readings in turn are one hold of 30 s, then
+    // the high ones are the baseline. A real hand later gets its full 30 s again.
+    for (int every = 2; every <= 20; every += 6) {
+      Sim s;
+      s.run(5000);
+      s.prox = [every](uint32_t t) { return t / 50 % every == 0 ? 400 : -1; };
+      uint32_t freeAt = 0;
+      s.run(60000, [&](uint32_t t) { if (t > 6100 && !s.b.held() && !freeAt) freeAt = t; });
+      CHECK(freeAt >= 37000 && freeAt <= 38100, "one high reading in %d: free at %u, want ~37000", every, freeAt);
+      CHECK(!s.b.held(), "one high reading in %d: held again", every);
+      s.prox = [](uint32_t) { return 20; };
+      s.run(5000);
+      s.prox = [](uint32_t) { return 300; };
+      s.run(29000);
+      CHECK(s.b.held(), "a hand after the sun: not held for its 30 s");
+    }
+  }
+  {
     // Overloaded from the very first reading: the first real one becomes the baseline.
     Sim s;
     s.prox = [](uint32_t t) { return t < 1000 ? -1 : 200; };
@@ -348,9 +366,34 @@ int main() {
       }
       CHECK(bright > 40, "mixed overload, a zero every %d: bright only %d times", every, bright);
     }
-    // Marked zeros even at the highest gain: not believed as darkness.
+    // Dark after strong light, readings still marked: never "very bright", at any gain and level.
+    for (int counts : {0, 2, 19, 100, 5000}) {
+      g = LightGain();
+      idx = 1;
+      for (n = 0; n < 60; n++) {
+        r = g.take(counts / 2, counts, st(idx, true), idx);
+        idx = r.next;
+        CHECK(!r.ok && r.invalid, "marked %d counts: ok %d, %.0f lux", counts, r.ok, r.lux);
+      }
+      r = g.take(0, 2, st(5), 5);
+      CHECK(r.ok && r.lux < 1, "dark once no longer marked: ok %d, %.1f lux", r.ok, r.lux);
+    }
+    // Marked dark readings between overloads don't count as overloads either.
     g = LightGain();
-    for (n = 0; n < 6; n++) { r = g.take(0, 0, st(5, true), 5); if (r.ok) CHECK(r.lux == LightGain::MAX_LUX, "marked zeros read as %.1f lux", r.lux); }
+    for (n = 0; n < 5; n++) CHECK(!g.take(65525, 65527, st(0, true), 0).ok, "overload %d", n + 1);
+    for (n = 0; n < 5; n++) CHECK(!g.take(0, 2, st(5, true), 5).ok, "marked dark after overloads");
+    // The start: at 96x the first reading is believed in the dark and in a lit room; one that is
+    // left out still tells very bright from dark.
+    CHECK(LightGain::START == LightGain::GAINS - 1, "starts at gain %d", LightGain::START);
+    g = LightGain();
+    r = g.take(60, 70, st(LightGain::START), LightGain::START);
+    CHECK(r.ok && r.lux < 10, "dark cockpit, first reading: ok %d, %.1f lux", r.ok, r.lux);
+    g = LightGain();
+    r = g.take(967, 759, st(LightGain::START), LightGain::START);
+    CHECK(r.ok && fabsf(r.lux - 55.8f) < 0.5f, "lit room, first reading: ok %d, %.1f lux", r.ok, r.lux);
+    CHECK(LightGain::guess(65330, 65404) == LightGain::MAX_LUX && LightGain::guess(0, 65488) == LightGain::MAX_LUX
+          && LightGain::guess(0, 2) == 0, "guess for a first reading that is left out");
+    g = LightGain();
     r = g.take(5000, 2000, st(0), 0);
     CHECK(r.ok && r.lux < LightGain::MAX_LUX + 1 && r.lux > 1000, "valid again: %.0f lux", r.lux);
     r = g.take(65531, 26000, st(0, true), 0);

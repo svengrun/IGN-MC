@@ -11,10 +11,13 @@
 //  - Covered right after strong light: next to no counts, for many readings on end also marked
 //    invalid at 1x / 2x, although it is dark.
 // So:
-//  - nearly full or marked readings are left out, and the gain goes down a step;
-//  - next to no counts (marked or not) are only believed at the highest gain: below it the reading
+//  - nearly full readings (or marked ones with high counts) are overloads: left out, and the gain
+//    goes down a step;
+//  - next to no counts are only believed at the highest gain and not marked: below it the reading
 //    is left out and the gain goes up a step. Real darkness gets there in a few readings;
 //    an overloaded sensor shows itself on the way;
+//  - other marked readings are left out but are no overload: every overload seen was nearly full,
+//    and darkness must never add up to "very bright";
 //  - OVERLOAD_MAX overloads without a usable reading between them (one more than the steps from
 //    the highest gain to the lowest): taken as very bright (a readable screen, never a dark one).
 
@@ -27,7 +30,7 @@ class LightGain {
 public:
   static constexpr float   MAX_LUX = 16000.0f;   // saturated (bright sun) reads as this
   static constexpr int     GAINS = 6;
-  static constexpr int     START = 2;            // 4x
+  static constexpr int     START = GAINS - 1;    // 96x: darkness is believed from the first reading
   static constexpr int     OVERLOAD_MAX = 6;
   static constexpr uint16_t NEAR_FULL = 60000;   // seen while overloaded: 61359..65535
   static constexpr uint16_t NO_COUNTS = 20;      // below: dark, or overloaded
@@ -38,11 +41,13 @@ public:
   struct Result {
     bool  ok;        // lux is usable
     float lux;
-    bool  invalid;   // overloaded: marked invalid or nearly full
+    bool  invalid;   // marked invalid or nearly full
     int   next;      // gain index to set now (the same: leave it)
   };
   // ch0 / ch1: counts (100 ms); status: register 0x8C read with them; set: the gain index set now.
   Result take(uint16_t ch0, uint16_t ch1, uint8_t status, int set);
+  // For the start, when the first reading (at START) is left out: very bright or dark, from its counts.
+  static float guess(uint16_t ch0, uint16_t ch1);
 
 private:
   int _overloads = 0;    // since the last usable reading

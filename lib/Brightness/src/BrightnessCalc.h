@@ -13,7 +13,7 @@
 // and for 2 s after, light readings are skipped (a hand's shadow). Near for more than 30 s
 // becomes the new baseline (part of the mounting): the hold ends.
 // Proximity overloaded by strong light: counts as no hand, and the baseline stays as it is, so
-// sun on the sensor can't freeze the brightness.
+// sun on the sensor can't freeze the brightness. Overloads in between don't restart the 30 s.
 // Times are in ms from any monotonic clock (wraps are fine).
 
 #include <stdint.h>
@@ -67,6 +67,7 @@ private:
   float    _proxBase = -1;
   bool     _near = false;
   uint32_t _nearSince = 0;
+  bool     _nearPaused = false;          // near until an overload, the hold not over yet
   bool     _holding = false;
   bool     _holdForever = false;         // near right now: no end time yet
   uint32_t _heldUntil = 0;               // otherwise: hold until this time

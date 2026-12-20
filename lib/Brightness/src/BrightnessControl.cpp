@@ -30,19 +30,23 @@ void BrightnessControl::begin() {
   // Auto: start from the sensor's first real reading. Right after begin() its data registers
   // still hold 0 (first integration takes ~110 ms), which would start the screen at 5 % and
   // let the smoothing climb from there. Without a reading in time, the manual level until
-  // update() takes one (the first reading is taken as it is, not smoothed).
-  bool got = false;
+  // update() takes one (the first reading is taken as it is, not smoothed). A reading that is
+  // left out still tells dark from very bright: never the manual level in a dark cockpit.
+  int start = _manual;
   if (_auto) {
     for (const uint32_t t0 = millis(); millis() - t0 < FIRST_READ_MS; delay(10)) {
       float lux;
       if (_sensor->newLight()) {
-        if (_sensor->read(&lux)) { _calc.light(millis(), lux, _pct); got = true; }
+        const uint32_t before = _sensor->invalidCount();
+        if (_sensor->read(&lux)) { _calc.light(millis(), lux, _pct); start = _calc.target(); }
+        else if (_sensor->invalidCount() != before)   // not an I2C error
+          start = BrightnessCalc::percentFor(LightGain::guess(_sensor->raw().ch0, _sensor->raw().ch1), _calc.offset());
         break;
       }
     }
     _lastRead = millis();
   }
-  apply(got ? _calc.target() : _manual);
+  apply(start);
 }
 
 void BrightnessControl::update() {

@@ -38,7 +38,7 @@ void BrightnessCalc::setOffset(int points) { _offset = clampInt(points, MIN_OFFS
 void BrightnessCalc::setHoldEnabled(bool on) {
   if (on == _holdOn) return;
   _holdOn = on;
-  _near = false;
+  _near = _nearPaused = false;
   _holding = false;
   _holdForever = false;
   _haveProx = false;
@@ -65,8 +65,12 @@ void BrightnessCalc::proximity(uint32_t now, uint16_t counts) {
   const float c = counts;
   if (_proxBase < 0 || c < _proxBase) _proxBase = c;
   const float above = c - _proxBase;
-  if (!_near && above > NEAR_COUNTS) { _near = true; _nearSince = now; }
-  else if (_near && above < FAR_COUNTS) _near = false;
+  if (!_near && above > NEAR_COUNTS) {
+    _near = true;
+    if (!_nearPaused) _nearSince = now;  // back after an overload: the 30 s go on
+    _nearPaused = false;
+  }
+  if (above < FAR_COUNTS) _near = _nearPaused = false;
   else if (_near && now - _nearSince > NEAR_MAX_MS) { _proxBase = c; _near = false; }
   if (!_near && dt < 1) _proxBase += (c - _proxBase) * dt / BASE_RISE_S;   // never while near
   updateHold(now);
@@ -75,6 +79,7 @@ void BrightnessCalc::proximity(uint32_t now, uint16_t counts) {
 void BrightnessCalc::proximityOverloaded(uint32_t now) {
   if (!_holdOn) return;
   _lastProx = now;
+  if (_near) _nearPaused = true;
   _near = false;
   updateHold(now);
 }
@@ -82,5 +87,5 @@ void BrightnessCalc::proximityOverloaded(uint32_t now) {
 void BrightnessCalc::updateHold(uint32_t now) {
   if (_near) { _holding = true; _holdForever = true; }
   else if (_holdForever) { _holdForever = false; _heldUntil = now + HOLD_AFTER_MS; }
-  else if (_holding && (int32_t)(now - _heldUntil) >= 0) _holding = false;
+  else if (_holding && (int32_t)(now - _heldUntil) >= 0) _holding = _nearPaused = false;
 }

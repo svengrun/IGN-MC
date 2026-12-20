@@ -5,7 +5,7 @@
 // Ambient light sensor LTR-553ALS (CoreS3, bezel below the screen, slightly right of center; I2C 0x23 on the internal
 // bus). The Core2 has none, and on a sensor fault begin() returns false too.
 // Light: 100 ms integration, a new reading every 500 ms; the gain follows the light (96x in
-// the dark, about 0.03 lux per count, down to 1x in sun), one step per reading, and each
+// the dark, about 0.03 lux per count, down to 1x in sun), one step per reading (from 96x at the start), and each
 // reading is scaled by the gain it was taken with (status register). Lux from channel 0
 // (visible + IR) alone, lux = 2.9 x c^0.80 with c = its counts at 4x: fitted on the CoreS3
 // to a light meter, LED light, 2.2 / 120 / 640 / 900 lux, each within 3 screen points
