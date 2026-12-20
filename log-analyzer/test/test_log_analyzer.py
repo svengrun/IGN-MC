@@ -97,6 +97,12 @@ class Parse(unittest.TestCase):
         self.assertEqual(vb[0]["vib_2x_g"], 0.032)
         self.assertEqual((vb[1]["vib_1x_g"], vb[1]["vib_lost"]), ("", 3))
 
+    def test_bl(self):
+        bl = [v for t, g, v, _x in self.log.events if g == "BL"]
+        self.assertEqual((bl[0]["screen_auto"], bl[0]["screen_pct"], bl[0]["screen_pct_min"]), (1, 56, 15))
+        self.assertEqual((bl[0]["light_lux"], bl[0]["light_invalid"], bl[0]["hand_hold"]), (20.1, 2, 1))
+        self.assertEqual((bl[1]["screen_auto"], bl[1]["light_lux"], bl[1]["screen_offset"]), (0, "", ""))
+
     def test_events(self):
         ev = [x for t, g, v, x in self.log.events if g == "event"]
         self.assertIn("Left write /N21", ev)

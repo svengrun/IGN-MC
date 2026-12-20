@@ -58,7 +58,7 @@ LED_MODES = {0: "Kill", 1: "Mode", 2: "Diag", 3: "Sens"}
 
 # How long a value stays valid in the carried-forward CSV after its last line (s).
 LOOP_STALL_MS = 500        # a longer pass of the unit's loop restarts the TD
-STALE_S = {"L": 3.0, "R": 3.0, "TD": 3.0, "PW": 15.0, "VB": 15.0}
+STALE_S = {"L": 3.0, "R": 3.0, "TD": 3.0, "PW": 15.0, "VB": 15.0, "BL": 15.0}
 
 # ----------------------------------------------------------------------------------------------
 # Columns: name, unit, group, description. The order is the CSV order.
@@ -101,6 +101,19 @@ COLUMNS += [
     ("vib_1x_g", "g", "VB", "vibration at crank speed (1x)"),
     ("vib_2x_g", "g", "VB", "vibration at twice crank speed (2x)"),
     ("vib_lost", "count", "VB", "vibration windows lost since the last line"),
+    ("screen_auto", "0/1", "BL", "1 = screen brightness on Auto, 0 = Manual (CoreS3 only)"),
+    ("screen_pct", "%", "BL", "screen brightness"),
+    ("screen_pct_min", "%", "BL", "lowest screen brightness in those 10 s"),
+    ("screen_pct_max", "%", "BL", "highest screen brightness in those 10 s"),
+    ("screen_offset", "points", "BL", "Auto offset (blank on Manual)"),
+    ("light_lux", "lux", "BL", "light sensor: latest reading (blank = none usable)"),
+    ("light_lux_min", "lux", "BL", "lowest reading in those 10 s"),
+    ("light_lux_max", "lux", "BL", "highest reading in those 10 s"),
+    ("light_ch0", "count", "BL", "light sensor: visible + infrared as counted"),
+    ("light_ch1", "count", "BL", "light sensor: infrared as counted"),
+    ("light_gain", "x", "BL", "light sensor: gain of that reading"),
+    ("light_invalid", "count", "BL", "readings not valid in those 10 s: marked by the sensor, or overloaded"),
+    ("hand_hold", "0/1", "BL", "1 = brightness held because a hand was near"),
 ]
 COL_NAMES = [c[0] for c in COLUMNS]
 
@@ -120,6 +133,9 @@ PW_RE = re.compile(r"^5V ([\d.]+) \(([\d.]+)\.\.([\d.]+)\)(?: ([\d.]+) A)?(?: US
                    r"chip (-?[\d.]+) C bus ([\d.]+) V(?: \(([\d.]+)\.\.([\d.]+)\))?"
                    r"(?: loop ([\d.]+) max ([\d.]+) ms)?\s*$")
 VB_RE = re.compile(r"^rpm (\d+) rms ([\d.]+) 1x (\S+) 2x (\S+) g(?: lost (\d+))?\s*$")
+BL_RE = re.compile(r"^(auto|manual) (\d+) % \((\d+)\.\.(\d+)\)(?: offset ([+-]\d+))? "
+                   r"light (?:--|([\d.]+) lux \(([\d.]+)\.\.([\d.]+)\)) "
+                   r"counts (\d+)/(\d+) gain (\d+) invalid (\d+)( held)?\s*$")
 REPLY_RE = re.compile(r"^([a-z])([0-9A-F]{2}|[0-9A-F]{4})/?$")
 HEX_RE = re.compile(r"^[0-9A-F]+$")
 WRITE_RE = re.compile(r"^/([CDLMNT]-?\d+|W)\s*$")
@@ -274,6 +290,20 @@ def parse(name, text, t_from=None, t_to=None):
                  "vib_1x_g": float(x1) if x1 != "--" else "", "vib_2x_g": float(x2) if x2 != "--" else "",
                  "vib_lost": int(lost) if lost else 0}
             log.events.append((t, "VB", v, None))
+        elif typ == "BL":
+            m = BL_RE.match(rest)
+            if not m:
+                log.events.append((t, "event", None, f"BL: {rest}"))
+                continue
+            g = m.groups()
+            v = {"screen_auto": 1 if g[0] == "auto" else 0, "screen_pct": int(g[1]),
+                 "screen_pct_min": int(g[2]), "screen_pct_max": int(g[3]),
+                 "screen_offset": int(g[4]) if g[4] else "",
+                 "light_lux": float(g[5]) if g[5] else "", "light_lux_min": float(g[6]) if g[6] else "",
+                 "light_lux_max": float(g[7]) if g[7] else "",
+                 "light_ch0": int(g[8]), "light_ch1": int(g[9]), "light_gain": int(g[10]),
+                 "light_invalid": int(g[11]), "hand_hold": 1 if g[12] else 0}
+            log.events.append((t, "BL", v, None))
         else:   # FW, CF, SYS and anything new
             if typ == "FW":
                 m = RUN_RE.search(rest)
@@ -621,6 +651,14 @@ def summarize(log, s):
             add("Vibration RMS by rpm: " + ", ".join(f"{b}+ {statistics.median(v):.2f} g"
                                                      for b, v in sorted(bands.items()))
                 + (f", {lost} windows lost" if lost else ""))
+    if s["screen_pct"][1]:
+        line = f"Screen brightness: {min(s['screen_pct_min'][1])} .. {max(s['screen_pct_max'][1])} %"
+        if s["light_lux"][1]:
+            line += f", light {min(s['light_lux_min'][1]):.0f} .. {max(s['light_lux_max'][1]):.0f} lux"
+        bad = [(t, n) for t, n in zip(*s["light_invalid"]) if n]
+        if bad:
+            line += f", {sum(n for _t, n in bad)} unusable light readings ({bad[0][0]:.0f} .. {bad[-1][0]:.0f} s)"
+        add(line)
     if log.damaged:
         add(f"Damaged serial lines skipped: {log.damaged}")
     if log.unknown:
@@ -732,7 +770,7 @@ def read_inputs(paths):
 def list_columns():
     print("CSV columns (L_ = left ignition, R_ = right):\n")
     print(f"  {'time_s':16} {'s':6} seconds since the unit was switched on")
-    print(f"  {'source':16} {'':6} which log line the row comes from: L, R (ignition data), TD, PW, VB, event")
+    print(f"  {'source':16} {'':6} which log line the row comes from: L, R (ignition data), TD, PW, VB, BL, event")
     for name, unit, _g, desc in COLUMNS:
         print(f"  {name:16} {unit:6} {desc}")
     print(f"  {'event':16} {'':6} firmware, settings and other messages")

@@ -136,6 +136,11 @@ const LOOK = {
   L_temp_C: ["--left", "", "Left P-Mag"], R_temp_C: ["--right", "", "Right P-Mag"],
   chip_C: ["--neutral", "", "Unit power chip"],
   loop_ms: ["--neutral", "", "Average pass"], loop_max_ms: ["--purple", "", "Longest pass (10 s)"],
+  screen_pct: ["--neutral", "", "Screen"], screen_pct_min: ["--neutral", "dot", "Lowest (10 s)"],
+  screen_pct_max: ["--neutral", "dot", "Highest (10 s)"],
+  light_lux: ["--teal", "", "Light"], light_lux_min: ["--teal", "dot", "Lowest (10 s)"],
+  light_lux_max: ["--teal", "dot", "Highest (10 s)"],
+  light_invalid: ["--purple", "", "Unusable readings"],
   L_byte3: ["--left", "", "Left"], R_byte3: ["--right", "", "Right"],
   vib_rms_g: ["--neutral", "", "Total RMS"], vib_1x_g: ["--purple", "", "1x crank"], vib_2x_g: ["--teal", "", "2x crank"],
   glitches_L: ["--left", "", "Left"], glitches_R: ["--right", "", "Right"], vib_lost: ["--neutral", "", "Vibration lost"],
@@ -153,12 +158,15 @@ const PANELS = [
   ["unit", "Unit 5 V input", "V", ["supply_5V", "supply_5V_min", "supply_5V_max", "usb_V"]],
   ["amp", "Unit current", "A", ["supply_A"]],
   ["loop", "Unit main loop", "ms", ["loop_ms", "loop_max_ms"]],
+  ["screen", "Screen brightness", "%", ["screen_pct", "screen_pct_min", "screen_pct_max"]],
+  ["light", "Light at the unit", "lux", ["light_lux", "light_lux_min", "light_lux_max"]],
+  ["lightbad", "Unusable light readings (10 s)", "count", ["light_invalid"]],
   ["vib", "Vibration", "g", ["vib_rms_g", "vib_1x_g", "vib_2x_g"]],
   ["glitch", "Tach glitches since power-on", "count", ["glitches_L", "glitches_R", "vib_lost"]],
   ["off", "Ignition switched off", "0/1", ["L_off", "R_off"]],
 ];
 const GAP = { vib_rpm: 15, vib_rms_g: 15, vib_1x_g: 15, vib_2x_g: 15, vib_lost: 15 };
-for (const k of Object.keys(S)) if (/^(supply|usb|chip|bus|loop)/.test(k)) GAP[k] = 15;
+for (const k of Object.keys(S)) if (/^(supply|usb|chip|bus|loop|screen|light)/.test(k)) GAP[k] = 15;
 const PRESETS = [
   ["Mag check", ["L_rpm_tach", "R_rpm_tach", "td_deg", "L_adv_deg", "R_adv_deg"]],
   ["Timing", ["td_deg", "L_rpm_tach", "R_rpm_tach"]],
@@ -166,6 +174,7 @@ const PRESETS = [
   ["Coils", ["L_coil12", "L_coil34", "R_coil12", "R_coil34", "L_rpm_tach", "R_rpm_tach"]],
   ["Tach check", ["L_rpm_tach", "L_rpm_stream", "R_rpm_tach", "R_rpm_stream", "glitches_L", "glitches_R"]],
   ["Aircraft power", ["bus_V", "bus_V_min", "bus_V_max", "supply_5V", "supply_5V_min", "chip_C"]],
+  ["Screen", ["screen_pct", "screen_pct_min", "screen_pct_max", "light_lux", "light_invalid"]],
   ["Vibration", ["vib_rms_g", "vib_1x_g", "vib_2x_g", "vib_rpm"]],
 ];
 

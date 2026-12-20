@@ -145,6 +145,7 @@ The page follows the computer's light or dark mode.
   | `TD` | tach and timing divergence | once a second while a tach turns |
   | `PW` | unit power | every 10 s |
   | `VB` | vibration (CoreS3) | once a second while a tach turns, every 10 s when stopped |
+  | `BL` | screen brightness and light | every 10 s (CoreS3) |
   | `event` | firmware, settings writes, other messages | when they happen |
 
 - By default each row also shows the **latest value of every other column**, until that value is
@@ -201,6 +202,21 @@ Columns starting `L_` are the left ignition and `R_` the right. Each side has th
 | `vib_1x_g` | g | vibration at crank speed |
 | `vib_2x_g` | g | vibration at twice crank speed |
 | `vib_lost` | count | vibration windows lost since the last line |
+
+**Screen brightness and light** (`BL` lines, every 10 s, CoreS3 only, not the SE; firmware after fw-2026-12-19-1049):
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `screen_auto` | 0/1 | 1 = Auto, 0 = Manual |
+| `screen_pct` | % | screen brightness |
+| `screen_pct_min`, `screen_pct_max` | % | lowest and highest in those 10 s |
+| `screen_offset` | points | Auto offset, blank on Manual |
+| `light_lux` | lux | latest reading of the light sensor, blank if none was usable |
+| `light_lux_min`, `light_lux_max` | lux | lowest and highest reading in those 10 s |
+| `light_ch0`, `light_ch1` | count | the sensor's raw counts: visible + infrared, and infrared |
+| `light_gain` | x | the sensor's gain for that reading (1 in bright light, 96 in the dark) |
+| `light_invalid` | count | readings in those 10 s that were not valid: marked so by the sensor, or the sensor was overloaded |
+| `hand_hold` | 0/1 | 1 = brightness held because a hand was near |
 
 **Other:**
 
@@ -263,6 +279,8 @@ The summary is printed in the window and shown on the chart page. It covers the 
 - **Unit main loop**: average and longest pass, and when it was (marked STALL over 500 ms: the TD
   starts over then). Only in logs from firmware 2026-12-19 on.
 - **Vibration RMS by rpm**, in 400 rpm bands, with lost windows (CoreS3).
+- **Screen brightness** and light range, and how many light readings were unusable, with when
+  (CoreS3, firmware after fw-2026-12-19-1049).
 - **Damaged lines:** counts of damaged serial lines and of lines that are not IGN-MC log lines.
 
 ## 8. Notes and limits

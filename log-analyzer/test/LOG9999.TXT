@@ -35,6 +35,8 @@ VB: 7.300 rpm 1325 rms 0.267 1x 0.010 2x 0.032 g
 VB: 7.400 rpm 0 rms 0.004 1x -- 2x -- g lost 3
 PW: 10.000 5V 4.96 (4.96..4.98) 0.15 A USB 0.01 V chip 18.0 C bus 13.2 V
 PW: 20.000 5V 4.92 (4.91..4.93) chip 25.5 C bus 13.8 V (13.6..13.9) loop 3.0 max 612 ms
+BL: 20.100 auto 56 % (15..58) offset +0 light 20.1 lux (18.0..23.4) counts 1234/567 gain 48 invalid 2 held
+BL: 30.100 manual 80 % (80..80) light -- counts 0/0 gain 1 invalid 20
 LR: 20.500 ZZZ
 CF: 21.000 Left settings as stored by IGN-MC write 3 (same)
 this is not a log line
