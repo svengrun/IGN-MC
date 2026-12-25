@@ -403,6 +403,53 @@ int main() {
     CHECK(r.ok && r.next == 4, "old gain's reading: gain %d, want 4", r.next);
     r = g.take(0, 0, st(5, true), 4);
     CHECK(!r.ok && r.next == 4, "old gain's invalid reading: gain %d, want 4", r.next);
+    // Half wrapped readings from a flight in direct sun (LOG0036, 2026-12-24), not marked: left
+    // out, gain down. The ordinary ones around them, and a finger on the sensor, still count.
+    struct Seen { uint16_t ch0, ch1; uint8_t status; int gain; bool ok; };
+    const Seen SUN[] = {
+      {4499, 5784, 0x31, 3, true},   {4128, 18892, 0x31, 3, false}, {1448, 23301, 0x31, 3, false},
+      {5392, 7638, 0x31, 3, true},   {0, 47346, 0xB5, 3, false},    {1628, 8774, 0x35, 3, false},
+      {1388, 1783, 0x25, 2, true},   {23, 18858, 0x21, 2, false},   {235, 20216, 0x21, 2, false},
+      {1430, 1641, 0x25, 2, true},   {2575, 6269, 0x25, 2, true},   {27931, 33046, 0x21, 2, true},
+      {322, 1077, 0x15, 1, true},    {53, 178, 0x15, 1, true},      {24899, 9586, 0x01, 0, true},
+    };
+    g = LightGain();
+    for (const Seen& s : SUN) {
+      r = g.take(s.ch0, s.ch1, s.status, s.gain);
+      CHECK(r.ok == s.ok && r.invalid == !s.ok, "%u / %u: ok %d", s.ch0, s.ch1, r.ok);
+      if (!s.ok) CHECK(r.next == s.gain - 1, "%u / %u: gain %d", s.ch0, s.ch1, r.next);
+    }
+    CHECK(LightGain::guess(23, 18858) == LightGain::MAX_LUX, "guess for a half wrapped first reading");
+    // Half wrapped for good: very bright, never dark.
+    g = LightGain();
+    idx = 2;
+    for (n = 0; n < 20; n++) {
+      r = g.take(23, 18858, st(idx), idx);
+      idx = r.next;
+      if (r.ok) break;
+    }
+    CHECK(r.ok && r.lux == LightGain::MAX_LUX && n == LightGain::OVERLOAD_MAX - 1, "half wrapped: %.0f lux after %d", r.lux, n + 1);
+    // A steady infrared source (ch1 = 10 x ch0) is read once the gain is down, and then stays read.
+    g = LightGain();
+    idx = LightGain::START;
+    int read = 0;
+    for (n = 0; n < 40; n++) {
+      const float x = LightGain::times(idx);
+      r = g.take(uint16_t(5 * x), uint16_t(50 * x), st(idx), idx);   // below 5000 at 96x: read at once
+      if (r.ok) read++;
+      idx = r.next;
+    }
+    CHECK(read == 40, "weak infrared source: read %d of 40", read);
+    g = LightGain();
+    idx = 3;
+    read = 0;
+    for (n = 0; n < 40; n++) {
+      const float x = LightGain::times(idx);
+      r = g.take(uint16_t(100 * x), uint16_t(1000 * x), st(idx), idx);
+      if (r.ok) { read++; CHECK(r.lux < 1000, "infrared source read as %.0f lux", r.lux); }
+      idx = r.next;
+    }
+    CHECK(read >= 38, "infrared source: read %d of 40", read);
     r = g.take(10, 10, 0x40, 2);
     CHECK(!r.ok && r.next == 2, "reserved gain code");
   }

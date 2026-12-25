@@ -19,7 +19,9 @@ constexpr float   COUNT_LOW  = 300;     // below: one step up, if the next gain 
 
 uint8_t LightGain::code(int idx) { return GAIN_CODE[idx]; }
 float   LightGain::times(int idx) { return GAIN_X[idx]; }
-float   LightGain::guess(uint16_t ch0, uint16_t ch1) { return ch0 > COUNT_HIGH || ch1 > COUNT_HIGH ? MAX_LUX : 0; }
+float   LightGain::guess(uint16_t ch0, uint16_t ch1) {
+  return ch0 > COUNT_HIGH || ch1 > COUNT_HIGH || halfWrapped(ch0, ch1) ? MAX_LUX : 0;
+}
 
 LightGain::Result LightGain::take(uint16_t ch0, uint16_t ch1, uint8_t status, int set) {
   Result r = {false, 0, false, set};
@@ -36,7 +38,7 @@ LightGain::Result LightGain::take(uint16_t ch0, uint16_t ch1, uint8_t status, in
     return r;
   }
   const bool marked = status & INVALID;
-  if (top >= NEAR_FULL || (marked && top > COUNT_HIGH)) {
+  if (top >= NEAR_FULL || (marked && top > COUNT_HIGH) || halfWrapped(ch0, ch1)) {
     r.invalid = true;
     if (current && at > 0) r.next = at - 1;
     if (_overloads < OVERLOAD_MAX) _overloads++;
