@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 345" width="1160" height="345" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="Bus voltage reading: divider R4 / R5, filter C8 and protection diodes D4">
+<rect width="1160" height="345" fill="#fff"/>
+<circle cx="60" cy="150" r="7" fill="#fff" stroke="#222" stroke-width="2.5"/>
+<text x="44" y="104" font-size="18" fill="#222" text-anchor="start" font-weight="700">From the inputs</text>
+<text x="44" y="126" font-size="16" fill="#666" text-anchor="start" font-weight="400">VIN_PROT</text>
+<path d="M67 150H230" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M230 150l6 -13 l12 26 l12 -26 l12 26 l12 -26 l12 26 l6 -13" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="266" y="104" font-size="17" fill="#222" text-anchor="middle" font-weight="700">R4</text>
+<text x="266" y="125" font-size="16" fill="#222" text-anchor="middle" font-weight="400">100k</text>
+<path d="M302 150H1093" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="400" cy="150" r="5" fill="#222"/>
+<path d="M400 150V178l12 5l-24 10l24 10l-24 10l24 10l-24 10l12 5V266" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M400 266V280M384 280H416M390 287H410M396 294H404" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="424" y="206" font-size="17" fill="#222" text-anchor="start" font-weight="700">R5</text>
+<text x="424" y="227" font-size="16" fill="#222" text-anchor="start" font-weight="400">15k</text>
+<text x="400" y="322" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">scales to 13 %</text>
+<circle cx="560" cy="150" r="5" fill="#222"/>
+<path d="M560 150V202M540 202H580M540 214H580M560 214V266" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M560 266V280M544 280H576M550 287H570M556 294H564" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="588" y="206" font-size="17" fill="#222" text-anchor="start" font-weight="700">C8</text>
+<text x="588" y="227" font-size="16" fill="#222" text-anchor="start" font-weight="400">100 nF</text>
+<text x="560" y="322" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">removes noise</text>
+<circle cx="780" cy="150" r="5" fill="#222"/>
+<path d="M780 82V104M780 128V150" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M766 128H794L780 104Z" stroke="#222" stroke-width="2.5" fill="#fff" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M766 104H794" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M780 150V196M780 220V266" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M766 220H794L780 196Z" stroke="#222" stroke-width="2.5" fill="#fff" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M766 196H794" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M780 266V280M764 280H796M770 287H790M776 294H784" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M766 82H794" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="780" y="73" font-size="16" fill="#222" text-anchor="middle" font-weight="400">3.3 V</text>
+<text x="810" y="206" font-size="17" fill="#222" text-anchor="start" font-weight="700">D4</text>
+<text x="810" y="227" font-size="16" fill="#222" text-anchor="start" font-weight="400">BAT54S</text>
+<text x="780" y="322" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">keeps the unit's pin in range</text>
+<path d="M910 150V116" stroke="#0b57d0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="910" cy="109" r="7" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="910" y="94" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">VSNS</text>
+<circle cx="1100" cy="150" r="7" fill="#fff" stroke="#222" stroke-width="2.5"/>
+<text x="1116" y="104" font-size="18" fill="#222" text-anchor="end" font-weight="700">To the unit</text>
+<text x="1116" y="126" font-size="16" fill="#666" text-anchor="end" font-weight="400">M-Bus 2</text>
+</svg>

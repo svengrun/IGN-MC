@@ -28,6 +28,50 @@ def rows(path):
         return list(csv.DictReader(f))
 
 
+REVB = """FW: 0.900 Running 2026-12-13-1029 on CoreS3 (slot app0)
+FW: 0.910 Adapter: rev B
+PW: 10.000 5V 5.01 (5.00..5.02) chip 30.0 C bus 13.8 V (13.7..13.9) dim 6.0 V loop 3.0 max 51 ms
+BR: 10.500 Lighting bus in control: 6.0 V, screen 53 %
+BL: 11.000 lighting-bus 53 % (40..53) offset +5 light 20.1 lux (18.0..23.4) counts 1234/567 gain 48 invalid 0
+SO: 12.000 Discrete alert output on: TD alarm
+SO: 14.000 Discrete alert output off: TD alarm cleared
+SO: 15.000 Discrete alert output on: test from the web page (5 s)
+SO: 16.000 Discrete alert output on: not on BASE
+SO: 18.000 Discrete alert output off: not on BASE cleared
+PW: 20.000 5V 5.00 (4.99..5.02) chip 30.5 C bus 13.9 V (13.8..14.0) dim 0.4 V loop 2.8 max 44 ms
+"""
+
+
+class RevB(unittest.TestCase):
+    def setUp(self):
+        self.log = la.parse("LOG9998.TXT", REVB)
+
+    def test_pw_dim(self):
+        pw = [v for t, g, v, _x in self.log.events if g == "PW"]
+        self.assertEqual([p["dim_V"] for p in pw], [6.0, 0.4])
+        self.assertEqual(pw[0]["bus_V_max"], 13.9)
+        self.assertEqual((pw[0]["loop_ms"], pw[0]["loop_max_ms"]), (3.0, 51.0))
+
+    def test_summary(self):
+        self.assertEqual(self.log.adapter, "B")
+        out = la.summarize(self.log, la.series(self.log))
+        self.assertIn("adapter rev B", out[0])
+        self.assertIn("Lighting bus: 0.4 .. 6.0 V", out)
+        self.assertIn("Discrete alert output switched on: 1 x TD alarm, 1 x not on BASE, 1 x test", out)
+        self.assertTrue(any(x.startswith("Aircraft bus: 13.7") for x in out))
+
+    def test_bl_lighting_bus(self):
+        bl = [v for t, g, v, _x in self.log.events if g == "BL"]
+        self.assertEqual((bl[0]["screen_auto"], bl[0]["screen_lbus"], bl[0]["screen_pct"], bl[0]["screen_offset"]),
+                         (0, 1, 53, 5))
+        self.assertTrue(all(v["screen_lbus"] == 0 for t, g, v, _x in load().events if g == "BL"))
+
+    def test_rev_a_no_dim(self):
+        log = load()
+        self.assertEqual(log.adapter, "")
+        self.assertFalse(any(v and "dim_V" in v for t, g, v, _x in log.events))
+
+
 class Parse(unittest.TestCase):
     def setUp(self):
         self.log = load()

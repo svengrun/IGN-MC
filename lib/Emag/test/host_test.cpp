@@ -3,6 +3,7 @@
 
 // Host test for EmagProtocol (no Arduino needed):
 //   c++ -std=c++17 -Ilib/Emag/src lib/Emag/test/host_test.cpp lib/Emag/src/EmagProtocol.cpp -o /tmp/emag_test && /tmp/emag_test
+#include "CoilWatch.h"
 #include "EmagProtocol.h"
 #include "RpmFilter.h"
 #include <cassert>
@@ -144,6 +145,35 @@ int main() {
     RpmFilter r;
     r.add(2000, 1000);
     assert(r.add(1200, 5000) == 1200);                                      // after a gap
+  }
+
+  // Coil watch: frozen after 30 equal frames, ended by any change
+  {
+    CoilWatch w;
+    uint32_t ms = 0;
+    auto feed = [&](int n, int c1, int c2, int rpm = 2400, bool off = false, uint32_t step = 1000) {
+      for (int i = 0; i < n; i++) w.add((uint8_t)c1, (uint8_t)c2, (uint16_t)rpm, off, ms += step);
+      return w.frozen();
+    };
+    for (int i = 0; i < 100; i++) assert(!feed(9, 0x28 + i % 2, 0x2A));     // healthy: at most 9 the same
+    assert(!feed(29, 0x20, 0x2A) && feed(1, 0x20, 0x2A));
+    assert(w.sinceMs() == ms - 29000 && w.coil1() == 0x20 && w.coil2() == 0x2A);
+    assert(feed(3, 0x20, 0x2A, 0) && feed(3, 0x20, 0x2A, 1100, true));      // stop, mag check: still the old values
+    ms += 60000;
+    assert(feed(1, 0x20, 0x2A));                                            // and after a gap
+    assert(!feed(1, 0x20, 0x2B));                                           // one byte is enough to end it
+    assert(!feed(200, 0x22, 0x22, 0));                                      // engine stopped
+    assert(!feed(29, 0x22, 0x22));                                          // not counted from before the start
+    assert(!feed(1, 0x22, 0x22, 0) && !feed(29, 0x22, 0x22));               // a stop starts over
+    assert(!feed(20, 0x23, 0x24, 1900, true) && !feed(29, 0x23, 0x24) && feed(1, 0x23, 0x24));   // off frames don't count
+    assert(w.sinceMs() == ms - 49000);                                      // but the values are that old
+    assert(!feed(200, 0, 0));                                               // no coil current is a reading
+    assert(!feed(20, 5, 6));
+    ms += 5000;
+    assert(!feed(29, 5, 6) && feed(1, 5, 6));                               // a gap starts the count over
+    assert(!feed(120, 7, 8, 2400, false, 200) && feed(10, 7, 8, 2400, false, 200));   // 5 frames/s: 25 s at least
+    ms = 0xFFFFFFFFu - 15000;                                               // millis() wrap
+    assert(!feed(29, 9, 9) && feed(1, 9, 9));
   }
 
   printf("all tests passed\n");

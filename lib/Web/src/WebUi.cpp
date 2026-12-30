@@ -49,12 +49,14 @@ void WebUi::begin() {
   };
   _server.on("/", HTTP_GET, guarded(&WebUi::handlePage));
   _server.on("/api/state", HTTP_GET, guarded(&WebUi::handleState));
-  _server.on("/api/config", HTTP_POST, guarded(&WebUi::handleConfig));
-  _server.on("/api/stored", HTTP_POST, guarded(&WebUi::handleStored));
+  _server.on("/api/base", HTTP_POST, guarded(&WebUi::handleBase));
   _server.on("/api/log", HTTP_GET, guarded(&WebUi::handleLog));
   _server.on("/api/wifi", HTTP_POST, guarded(&WebUi::handleWifi));
   _server.on("/api/display", HTTP_POST, guarded(&WebUi::handleDisplay));
+  _server.on("/api/presets", HTTP_POST, guarded(&WebUi::handlePresets));
   _server.on("/api/reset", HTTP_POST, guarded(&WebUi::handleReset));
+  _server.on("/api/status", HTTP_POST, guarded(&WebUi::handleStatus));
+  _server.on("/api/dimmer", HTTP_POST, guarded(&WebUi::handleDimmer));
   _server.on("/api/logs", HTTP_GET, guarded(&WebUi::handleLogs));
   _server.on("/api/logfile", HTTP_GET, guarded(&WebUi::handleLogFile));
   _server.on("/api/update", HTTP_POST, [this] { finishUpload(); }, [this] { handleUpload(); });
@@ -135,7 +137,7 @@ void WebUi::sendError(int code, const char* msg) {
 
 void WebUi::handleState() {
   String j;
-  j.reserve(1200);
+  j.reserve(1500);
   j += "{\"fw\":";
   jsonStr(j, _version);
   j += ",\"locked\":";
@@ -143,7 +145,7 @@ void WebUi::handleState() {
   j += ",\"lockRpm\":";
   j += (int)_lock.rpm();
   if (_hooks.statusExtra) _hooks.statusExtra(j);
-  // Configuration card: "disp":{coil,vm,vr,rs,rc,bmin}, "rst":{wait,msg}
+  // Configuration card: "disp":{coil,vm,vr,rs,so,rc,fit,bmin}, "rst":{wait,msg}
   const DisplaySettings::Values& d = DisplaySettings::get();
   j += ",\"disp\":{\"coil\":";
   j += d.coilAllRpm ? 1 : 0;
@@ -153,8 +155,12 @@ void WebUi::handleState() {
   j += (int)d.voltRpm;
   j += ",\"rs\":";
   j += (int)d.rpmSrc;
+  j += ",\"so\":";
+  j += (int)d.status;
   j += ",\"rc\":";
   j += (int)d.cutRpm;
+  j += ",\"fit\":";
+  j += (int)d.fitted;
   if (_hooks.lowestBrightness) {
     j += ",\"bmin\":";
     j += _hooks.lowestBrightness();
@@ -165,8 +171,34 @@ void WebUi::handleState() {
   jsonStr(j, _rstMsg);
   j += "}";
 
+  // BASE (null = none stored) and the timing presets: ok = it fits BASE, nr = one may run unseen
+  auto settingsJson = [&](const BaseConfig::Values& v) {
+    j += "{\"c\":" + String((int)v.s.shift) + ",\"n\":" + String(v.s.maxAdv) + ",\"m\":" + String(v.s.maxRpm) +
+         ",\"d\":" + String(v.s.delay) + ",\"t\":" + String(v.s.ppr) + ",\"l\":" + String(v.led) + "}";
+  };
+  j += ",\"base\":";
+  if (_base.have()) settingsJson(_base.base()); else j += "null";
+  j += ",\"tp\":{\"on\":" + String(_base.enabled() ? 1 : 0) + ",\"nr\":" + String(_base.mayRunPreset() ? 1 : 0) +
+       ",\"max\":" + String(PresetSwitch::MAX_DIFF) + ",\"p\":[";
+  for (int i = 0; i < 2; i++) {
+    const BaseConfig::Preset& p = _base.preset(i);
+    if (i) j += ',';
+    if (!p.used) { j += "null"; continue; }
+    j += "{\"name\":";
+    jsonStr(j, p.name);
+    j += ",\"n\":" + String(p.timing.maxAdv) + ",\"c\":" + String((int)p.timing.shift) + ",\"k\":" + String(p.color) +
+         ",\"ok\":" + String(_base.usable(i) ? 1 : 0) + "}";
+  }
+  j += "]}";
+
   j += ",\"cfg\":{\"wn\":";
   j += _poller.writeCount();
+  j += ",\"bn\":";
+  j += (int)_base.number();
+  j += ",\"tw\":";   // sides to write BASE to, eq = both the same and complete
+  j += (int)_base.toWrite();
+  j += ",\"eq\":";
+  j += _base.sidesEqual() ? "true" : "false";
   j += ",\"on\":";
   j += _poller.running() ? "true" : "false";
   j += ",\"w\":\"";
@@ -180,9 +212,15 @@ void WebUi::handleState() {
     j += "{\"live\":";
     j += _poller.live(s) ? "true" : "false";
     j += ",\"fresh\":";
-    j += _poller.writable(s) ? "true" : "false";
+    const char* why = "";
+    const bool fresh = _base.canTake(s, &why);
+    j += fresh ? "true" : "false";   // could become BASE
+    j += ",\"no\":";   // all read, but it can't: why
+    j += fresh || !_poller.complete(s) ? String("null") : "\"" + String(why) + "\"";
     j += ",\"ts\":";   // a write of this side failed: not stored (yet)
     j += _poller.toStore(s) ? "true" : "false";
+    j += ",\"un\":";   // not read since BASE was changed
+    j += _base.unread(s) ? "true" : "false";
     for (int f = 0; f < ConfigPoller::FIELDS; f++) {
       j += ",\"";
       j += KEY[f];
@@ -195,36 +233,21 @@ void WebUi::handleState() {
       else if (f == ConfigPoller::PROP) j += String(Emag::propAngleDeg(v), 1);
       else                              j += (int)v;
     }
-    // Stored check: were IGN-MC's last written values still there after power-up?
-    // w = the written values (as above), x = the keys that differed at the check.
-    static constexpr const char* RES[] = {"none", "wait", "same", "differs", "written"};
-    j += ",\"st\":{\"r\":\"";
-    j += RES[(int)_stored.result(s)];
-    j += "\",\"n\":";
-    j += (int)_stored.writeNo(s);
-    j += ",\"t\":";
-    j += _stored.writeTime(s);
-    j += ",\"fw\":";
-    jsonStr(j, _stored.writeFw(s));
-    j += ",\"k\":";
-    j += _stored.accepted(s) ? 1 : 0;
-    if (_stored.writeNo(s)) {
-      const StoredCheck::Values& w = _stored.written(s);
-      j += ",\"w\":{\"c\":" + String((int)w.shift) + ",\"n\":" + String(w.maxAdv) + ",\"m\":" +
-           String(w.maxRpm) + ",\"d\":" + String(w.delay) + ",\"t\":" + String(w.ppr) + ",\"l\":" +
-           String(w.led) + "}";
-    }
-    j += ",\"x\":[";
+    // What it runs, compared with BASE and the presets; x = the keys that aren't BASE's.
+    static constexpr const char* RUN[] = {"base", "p1", "p2", "other", "none"};
+    j += ",\"run\":\"";
+    j += RUN[(int)_base.run(s)];
+    j += "\",\"x\":[";
     bool first = true;
     for (int f = 0; f < ConfigPoller::FIELDS; f++) {
-      if (!((_stored.diffMask(s) >> f) & 1)) continue;
+      if (!(_base.diffMask(s) >> f & 1)) continue;
       if (!first) j += ',';
       first = false;
       j += '"';
       j += KEY[f];
       j += '"';
     }
-    j += "]}}";
+    j += "]}";
   }
   j += "]},\"upd\":{\"wait\":";
   j += _wait == Wait::Install ? "true" : "false";
@@ -241,18 +264,24 @@ void WebUi::handleState() {
   _server.send(200, "application/json", j);
 }
 
-bool WebUi::readSide(char prefix, ConfigPoller::Settings& s) {
-  char k[3] = {prefix, 0, 0};
-  auto get = [&](char c, long& out) {
-    k[1] = c;
+// The settings that were sent; given: which (the rest is filled in by BaseConfig::set()).
+bool WebUi::readSettings(ConfigPoller::Settings& s, uint8_t& given) {
+  auto get = [&](const char* k, long& out) {
     String a = _server.arg(k);
     if (a.length() == 0) return false;
     char* end;
     out = strtol(a.c_str(), &end, 10);
     return *end == 0;
   };
-  long c, n, m, d, t;
-  if (!get('c', c) || !get('n', n) || !get('m', m) || !get('d', d) || !get('t', t)) return false;
+  long c = 0, n = 0, m = 0, d = 0, t = 0;
+  given = 0;
+  auto field = [&](const char* k, long& out, int f) {
+    if (!_server.hasArg(k)) return true;
+    given |= 1 << f;
+    return get(k, out);
+  };
+  if (!field("c", c, ConfigPoller::SHIFT) || !field("n", n, ConfigPoller::MAX_ADV) || !field("m", m, ConfigPoller::MAX_RPM) ||
+      !field("d", d, ConfigPoller::DELAY) || !field("t", t, ConfigPoller::PPR) || !given) return false;
   if (c < -128 || c > 127 || n < 0 || n > 255 || m < 0 || m > 255 || d < 0 || d > 255 || t < 0 || t > 255)
     return false;
   s = {(int8_t)c, (uint8_t)n, (uint8_t)m, (uint8_t)d, (uint8_t)t};
@@ -265,38 +294,48 @@ bool WebUi::settingsRefused() {
   return true;
 }
 
-void WebUi::handleConfig() {
+// Everything that changes BASE, or an ignition to match it.
+void WebUi::handleBase() {
   if (!fromPage()) return sendError(403, "Missing X-IGN-MC header");
   if (settingsRefused()) return;
   // Confirming those restarts the unit, maybe in the middle of the write.
   if (waiting()) return sendError(409, waitingText());
-  ConfigPoller::Settings l, r;
-  const bool wl = _server.hasArg("l"), wr = _server.hasArg("r");
-  if ((wl && !readSide('l', l)) || (wr && !readSide('r', r))) return sendError(400, "Bad values");
-  // The page's values are older than the last write (another browser): it would undo that one.
-  if (_server.hasArg("wn") && strtoul(_server.arg("wn").c_str(), nullptr, 10) != _poller.writeCount())
-    return sendError(409, "Settings were written meanwhile: check the values and write again");
-  const char* why = "";
-  _stored.setWriteTime(_server.hasArg("time") ? strtoul(_server.arg("time").c_str(), nullptr, 10) : 0);
-  if (!_poller.write(wl ? &l : nullptr, wr ? &r : nullptr, &why)) return sendError(409, why);
-  _server.send(200, "text/plain", String(_poller.writeCount()));   // cfg.wn of this write
-}
-
-// Accept (the values read now become the reference) or forget (no reference) one
-// side's stored-check record, after a deliberate change made with another tool.
-void WebUi::handleStored() {
-  if (!fromPage()) return sendError(403, "Missing X-IGN-MC header");
-  if (settingsRefused()) return;
-  const String side = _server.arg("side"), act = _server.arg("act");
-  if ((side != "0" && side != "1") || (act != "accept" && act != "forget")) return sendError(400, "Bad request");
   if (!_poller.running()) return sendError(409, "Open the Config page on the device first");
-  const int s = side.toInt();
+  const String act = _server.arg("act");
   const char* why = "";
-  const bool ok = act == "accept"
-      ? _stored.accept(s, _server.hasArg("time") ? strtoul(_server.arg("time").c_str(), nullptr, 10) : 0, &why)
-      : _stored.forget(s, &why);
-  if (!ok) return sendError(409, why);
-  _server.send(204);
+  if (act == "back") {
+    if (!_base.backToBase(&why)) return sendError(409, why);
+    return _server.send(200, "text/plain", String(_poller.writeCount()));
+  }
+  // The page's BASE is an older one (another browser, or the unit's own button).
+  if (_server.hasArg("bn") && strtoul(_server.arg("bn").c_str(), nullptr, 10) != _base.number())
+    return sendError(409, "BASE was changed meanwhile: check the values and try again");
+  if (act == "take") {
+    const String side = _server.arg("side");
+    if (side != "0" && side != "1") return sendError(400, "Bad request");
+    if (!_base.take(side.toInt(), &why)) return sendError(409, why);
+    return _server.send(204);
+  }
+  uint8_t sides = 0;
+  if (act == "save") {
+    ConfigPoller::Settings s;
+    uint8_t given;
+    if (!readSettings(s, given)) return sendError(400, "Bad values");
+    for (int i = 0; i < 2; i++) if (_poller.live(i)) sides |= 1 << i;
+    if (!sides) return sendError(409, "No answer from the ignitions");
+    // The user was asked about these sides: not more, not fewer.
+    if (_server.hasArg("sides") && _server.arg("sides").toInt() != sides)
+      return sendError(409, "An ignition stopped or started answering: try again");
+    if (!_base.set(s, &why, given)) return sendError(409, why);   // stored first: an unfinished write then shows
+  } else if (act == "write") {
+    const long n = _server.arg("sides").toInt();
+    if (n < 1 || n > 3) return sendError(400, "Bad request");
+    sides = (uint8_t)n;
+  } else {
+    return sendError(400, "Nothing to do");
+  }
+  if (!_base.write(sides, &why)) return sendError(409, why);
+  _server.send(200, "text/plain", String(_poller.writeCount()));   // cfg.wn of this write
 }
 
 void WebUi::handleLog() {
@@ -331,8 +370,8 @@ void WebUi::handleWifi() {
   _server.send(204);
 }
 
-// E-Mag page options (Configuration card). Allowed with the engine running (user's
-// choice): they only change how the E-Mag page draws; the NVS write is like the
+// E-Mag page options (Configuration card). Allowed with the engine running:
+// they only change how the E-Mag page draws; the NVS write is like the
 // Brightness page's.
 void WebUi::handleDisplay() {
   if (!fromPage()) return sendError(403, "Missing X-IGN-MC header");
@@ -343,8 +382,18 @@ void WebUi::handleDisplay() {
   // rs missing (a page loaded before this option existed): keep the current source
   v.rpmSrc = _server.hasArg("rs") ? (DisplaySettings::RpmSrc)_server.arg("rs").toInt()
                                   : DisplaySettings::get().rpmSrc;
+  // so missing (older page): keep the discrete alert output setting
+  v.status = _server.hasArg("so") ? (DisplaySettings::Status)_server.arg("so").toInt() : DisplaySettings::get().status;
   // rc missing (an older page): keep the cutover
   v.cutRpm = _server.hasArg("rc") ? (uint16_t)_server.arg("rc").toInt() : DisplaySettings::get().cutRpm;
+  // fit missing (an older page): keep the ignitions fitted
+  const uint8_t was = DisplaySettings::get().fitted;
+  const long fit = _server.hasArg("fit") ? _server.arg("fit").toInt() : was;
+  v.fitted = fit < 0 || fit > 3 ? 0 : (uint8_t)fit;   // 0 = refused below
+  if (v.fitted != was && _lock.locked()) return sendError(423, "Engine turning: the ignitions fitted can't be changed");
+  if (v.fitted != was && _poller.writing()) return sendError(409, "A settings write is running: try again");
+  if (v.fitted != was && _hooks.timingSwitching && _hooks.timingSwitching())
+    return sendError(409, "A timing switch is running: try again");
   // bmin missing (a page loaded before this option existed): keep the lowest brightness
   const bool hasLowest = _server.hasArg("bmin") && _hooks.setLowestBrightness;
   const int lowest = hasLowest ? _server.arg("bmin").toInt() : -1;
@@ -352,6 +401,7 @@ void WebUi::handleDisplay() {
       || (hasLowest && !_hooks.setLowestBrightness(lowest)))
     return sendError(400, "Values out of range");
   DisplaySettings::set(v);
+  _base.setFitted(v.fitted);
   char volt[24];
   if (v.volt == DisplaySettings::Volt::Below) snprintf(volt, sizeof(volt), "below %u rpm", v.voltRpm);
   else snprintf(volt, sizeof(volt), "%s", v.volt == DisplaySettings::Volt::Always ? "always" : "never");
@@ -362,8 +412,80 @@ void WebUi::handleDisplay() {
     snprintf(src, sizeof(src), "hybrid (ignition data below %u rpm)", v.cutRpm);
   else snprintf(src, sizeof(src), "%s", v.rpmSrc == DisplaySettings::RpmSrc::Stream
                                           ? "ignition data (no tach wires)" : "tach pulses");
-  _log.console("Display options set on the web page: coil bars %s, voltage row %s, rpm from %s%s",
-               v.coilAllRpm ? "at all rpm" : "hidden above 2000 rpm", volt, src, low);
+  _log.console("Display options set on the web page: coil bars %s, voltage row %s, rpm from %s%s, "
+               "discrete alert output %s, ignitions fitted: %s",
+               v.coilAllRpm ? "at all rpm" : "hidden above 2000 rpm", volt, src, low,
+               v.status == DisplaySettings::Status::Never ? "never on" : v.status == DisplaySettings::Status::Alarm ? "TD alarm" : "TD alarm or not on BASE", v.fitted == 3 ? "both" : v.fitted == 1 ? "left" : "right");
+  _server.send(204);
+}
+
+// Discrete alert output test (rev B): on for StatusOutput::TEST_MS; again = the time starts over.
+// Allowed with the engine running: it only switches the light.
+void WebUi::handleStatus() {
+  if (!fromPage()) return sendError(403, "Missing X-IGN-MC header");
+  if (_server.arg("test") != "1") return sendError(400, "Nothing to do");
+  if (!_hooks.statusTest || !_hooks.statusTest())
+    return sendError(409, "No discrete alert output on this adapter board");
+  _server.send(204);
+}
+
+// Lighting bus (rev B): calibration preview, save, switch. Allowed with the engine running: it
+// only changes the screen's brightness, like the Brightness page.
+void WebUi::handleDimmer() {
+  if (!fromPage()) return sendError(403, "Missing X-IGN-MC header");
+  if (!_hooks.dimmerPreview) return sendError(409, "No lighting bus input on this adapter board");
+  const String act = _server.arg("act");
+  char err[112] = "";
+  if (act == "preview") {
+    if (!_hooks.dimmerPreview(_server.arg("pct").toInt()))
+      return sendError(409, "No lighting bus input on this adapter board");
+  } else if (act == "end") {
+    _hooks.dimmerEndPreview();
+  } else if (act == "save") {
+    if (!_hooks.dimmerSave(_server.arg("pts").c_str(), _server.arg("on") == "1", err, sizeof(err)))
+      return sendError(err[0] ? 400 : 409, err[0] ? err : "Not saved");
+  } else if (act == "lb") {
+    if (!_hooks.dimmerSwitch(_server.arg("on") == "1", err, sizeof(err)))
+      return sendError(409, err[0] ? err : "Not switched");
+  } else {
+    return sendError(400, "Nothing to do");
+  }
+  _server.send(204);
+}
+
+// The timing presets: kept on this unit, nothing is sent to the ignitions.
+void WebUi::handlePresets() {
+  if (!fromPage()) return sendError(403, "Missing X-IGN-MC header");
+  if (settingsRefused()) return;
+  if (waiting()) return sendError(409, waitingText());
+  BaseConfig::Preset p[2];
+  for (int i = 0; i < 2; i++) {
+    const String k(i + 1);
+    p[i].color = _base.preset(i).color;   // an older page sends none: kept
+    if (_server.hasArg("k" + k)) {
+      const String a = _server.arg("k" + k);
+      char* end;
+      const long c = strtol(a.c_str(), &end, 10);
+      if (!a.length() || *end || c < 0 || c >= BaseConfig::COLORS) return sendError(400, "Bad colour");
+      p[i].color = (uint8_t)c;
+    }
+    if (!_server.hasArg("n" + k)) continue;
+    long v[2];
+    for (int f = 0; f < 2; f++) {
+      const String a = _server.arg((f ? "s" : "a") + k);
+      char* end;
+      v[f] = strtol(a.c_str(), &end, 10);
+      if (!a.length() || *end || v[f] < -128 || v[f] > 127) return sendError(400, "Bad values");
+    }
+    if (v[0] < 0) return sendError(400, "Bad values");
+    const String name = _server.arg("n" + k);
+    if (name.length() > BaseConfig::NAME_LEN) return sendError(400, "Name too long: 8 characters at most");
+    p[i].used = true;
+    p[i].timing = {(uint8_t)v[0], (int8_t)v[1]};
+    strcpy(p[i].name, name.c_str());
+  }
+  const char* why = "";
+  if (!_base.savePresets(p, _server.arg("on") == "1", &why)) return sendError(409, why);
   _server.send(204);
 }
 
@@ -379,7 +501,7 @@ void WebUi::handleReset() {
   _rstMsg[0] = 0;
   _log.record("FW", "Factory reset%s asked from %s: waiting for the device", _rstWifi ? " with Wi-Fi" : "",
               _server.client().remoteIP().toString().c_str());
-  if (_hooks.resetAsk) _hooks.resetAsk(_rstWifi);
+  if (_hooks.resetAsk) _hooks.resetAsk(_rstWifi, _base.mayRunPreset());
   _server.send(204);
 }
 
@@ -438,9 +560,7 @@ void WebUi::handleUpload() {
   // The server also calls this for a POST with a plain (non-multipart) body, in
   // its "raw" mode, where there is no upload object: upload() would crash.
   // Such a request has no file part; finishUpload() refuses it.
-  String type = _server.header("Content-Type");
-  type.toLowerCase();
-  if (!type.startsWith("multipart/form-data")) return;
+  if (!_server.header("Content-Type").startsWith("multipart/form-data")) return;
   HTTPUpload& up = _server.upload();
   switch (up.status) {
     case UPLOAD_FILE_START: {

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Sven Gruenitz
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Rev 21 (= rev 20 with a 1.0 mm fillet on the frame's outer top edge, as the user drew it in Shapr3D;
+"""Rev 21 (= rev 20 with a 1.0 mm fillet on the frame's outer top edge;
     the fillet needs the fused solid, so it is only in the _print files, made by union_step.py).
 Rev 20 (= rev 19 with the panel insert holes enlarged from d4.0 to d4.5 for the press nuts).
 Rev 19 (= rev 18 without the H11L1 opto pockets; 5.2 mm parts space behind the board is enough).

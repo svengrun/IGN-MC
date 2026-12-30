@@ -1,15 +1,27 @@
 /* Style for the HTML / PDF manual built by tools/build_manual.sh */
-@page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+@page { size: A4; margin: 16mm 16mm 18mm 16mm;
+  @bottom-left { content: "IGN-MC"; font: 8pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: #777; }
+  @bottom-right { content: counter(page); font: 8pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: #777; } }
+@page :first { @bottom-left { content: none; } @bottom-right { content: none; } }
 html { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 10.5pt; color: #222; }
 body { max-width: 180mm; margin: 0 auto; line-height: 1.45; background: #fff; }
-header#title-block-header { text-align: center; margin: 30mm 0 12mm; }
+header#title-block-header { text-align: center; margin: 14mm 0 8mm; }
 h1.title { font-size: 26pt; margin-bottom: 4pt; }
 p.subtitle { font-size: 13pt; color: #555; margin-top: 0; }
 p.date { color: #777; }
 nav#TOC { page-break-after: always; }
-nav#TOC ul { list-style: none; padding-left: 1.2em; }
+nav#TOC > ul { columns: 2; column-gap: 10mm; }
+nav#TOC > ul > li { break-inside: avoid; }
+nav#TOC ul { list-style: none; padding-left: 1.2em; font-size: 9.5pt; }
+nav#TOC ul ul { font-size: 9pt; }
 nav#TOC > ul { padding-left: 0; }
 nav#TOC a { color: #222; text-decoration: none; }
+/* Page numbers in the contents: put in by tools/build_manual.sh */
+nav#TOC li > a { display: flex; }
+nav#TOC .toc-page { margin-left: auto; color: #777; }
+nav#TOC > ul > li { margin-top: 3pt; }
+nav#TOC > ul > li > a { font-weight: bold; }
+main a[href^="#"], p a, li a, td a { color: #1f6fb4; text-decoration: none; }
 h1 { font-size: 17pt; border-bottom: 2px solid #1f6fb4; padding-bottom: 3pt; margin-top: 0; page-break-before: always; }
 h2 { font-size: 13pt; margin-top: 16pt; color: #1f6fb4; }
 h3 { font-size: 11pt; margin-top: 12pt; }
@@ -26,9 +38,12 @@ th, td { border: 1px solid #ccc; padding: 4pt 6pt; text-align: left; vertical-al
 th { background: #eef2f6; }
 figure { margin: 10pt 0; text-align: center; page-break-inside: avoid; }
 figure img { max-width: 100%; max-height: 85mm; }
-img[src$=".png"] { border: 1px solid #999; width: 100mm; image-rendering: pixelated; }
+img[src$=".png"] { border: 1px solid #999; width: 82mm; image-rendering: pixelated; }
+img[src*="img/web_"] { width: auto; max-width: 96mm; max-height: 112mm; image-rendering: auto; }
+img[src*="img/log_analyzer"] { width: 135mm; max-height: none; image-rendering: auto; }
+pre, pre code { white-space: pre-wrap; }
 td img[src*="td_"] { width: 62mm; border: none; display: block; }
-td:first-child { width: 64mm; }
+td:first-child:has(img[src*="td_"]) { width: 66mm; }
 figcaption { font-size: 9pt; color: #666; margin-top: 3pt; }
 blockquote { border-left: 4px solid #c0392b; background: #fbeaea; margin: 10pt 0; padding: 6pt 10pt; }
 code { font-family: Menlo, Consolas, monospace; font-size: 9pt; background: #f3f3f3; padding: 0 2pt; }
@@ -36,6 +51,12 @@ pre { background: #f3f3f3; padding: 6pt; overflow-x: auto; }
 pre code { padding: 0; }
 /* Assembly drawings (docs/assembly.md): full width, so their labels stay readable */
 img[src*="img/asm_"] { width: 100%; max-height: 170mm; }
+img[src*="img/asm_1_"] { max-height: 122mm; }
+img[src*="img/asm_3_"] { max-height: 108mm; }
+img[src*="img/asm_5_"] { max-height: 112mm; }
+img[src*="img/asm_6_"] { max-height: 80mm; }
+img[src*="img/asm_4_trim"] { max-height: 62mm; }
+img[src*="img/asm_4_meter"] { max-height: 88mm; }
 
 /* Two screenshots side by side, caption under each: an HTML table in the text, so GitHub
    (which drops <figure> / <figcaption>) shows the same layout. */
@@ -43,3 +64,10 @@ table.pair { width: auto; margin: 10pt auto; border: none; page-break-inside: av
 table.pair td, table.pair td:first-child { border: none; width: 82mm; padding: 0 3mm; text-align: center;
   vertical-align: top; font-size: 9pt; color: #555; }
 table.pair img[src$=".png"] { width: 82mm; margin-bottom: 3pt; }
+table.pair img[src*="img/web_"] { width: 82mm; max-width: none; max-height: none; }
+/* Three side by side */
+table.triple { width: auto; margin: 10pt auto; border: none; page-break-inside: avoid; }
+table.triple td { border: none; width: 56mm; padding: 0 2mm; text-align: center; font-size: 9pt; color: #555; }
+table.triple img[src$=".png"] { width: 56mm; margin-bottom: 3pt; }
+img[src*="img/web_log_files"] { max-height: 74mm; }
+img[src*="img/web_lighting_bus"] { max-height: 95mm; }

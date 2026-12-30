@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="640" viewBox="0 0 1180 640"><title>Tach booster schematic for Adapter rev A</title><style>
+text{font:18px Helvetica,Arial,sans-serif;fill:#111}.s{font-size:15px;fill:#555}.b{font-weight:bold}.h{font-size:22px;font-weight:bold}
+polyline,line{fill:none;stroke:#111;stroke-width:2.5}.t{fill:#fff;stroke:#111;stroke-width:2.5}.f{fill:#111}</style>
+<rect width="1180" height="640" fill="#fff"/><text x="30" y="28" class="s">Tach booster for Adapter rev A</text>
+<polyline points="70,120 760,120"/><circle cx="64" cy="120" r="6" class="t"/><text x="30" y="96" text-anchor="start" class="b">+12 V aircraft power (the fused wire to IGN-MC pin 5)</text>
+<polyline points="70,520 760,520"/><circle cx="64" cy="520" r="6" class="t"/><text x="30" y="552" text-anchor="start" class="b">Ground (the wire from the P-Mags to IGN-MC pin 13)</text>
+<text x="270" y="58" text-anchor="middle" class="h">Left P-Mag</text>
+<polyline points="280,120 280,160"/><rect x="269" y="160" width="22" height="60" class="t"/><polyline points="280,220 280,270 240,295"/><circle cx="280" cy="120" r="5" class="f"/><text x="302" y="186" text-anchor="start" class="">470 Ω</text>
+<text x="302" y="208" text-anchor="start" class="s">1/2 W</text>
+<circle cx="262" cy="310" r="42" class="t" style="fill:none"/><line x1="240" y1="284" x2="240" y2="336" style="stroke-width:6"/><polyline points="240,325 280,350 280,390"/><polygon points="274,346 259,345 267,333" class="f"/><text x="316" y="306" text-anchor="start" class="">2N3904</text>
+<text x="288" y="264" text-anchor="start" class="s">C</text>
+<text x="214" y="303" text-anchor="end" class="s">B</text>
+<text x="288" y="372" text-anchor="start" class="s">E</text>
+<polyline points="70,310 115,310"/><rect x="115" y="299" width="60" height="22" class="t"/><polyline points="175,310 240,310"/><circle cx="64" cy="310" r="6" class="t"/><text x="145" y="290" text-anchor="middle" class="">2.2 kΩ</text>
+<text x="50" y="345" text-anchor="start" class="b">TACH IN</text>
+<text x="50" y="367" text-anchor="start" class="s">left P-Mag, pin 6</text>
+<circle cx="280" cy="390" r="5" class="f"/><polyline points="280,390 420,390"/><circle cx="426" cy="390" r="6" class="t"/><text x="350" y="424" text-anchor="start" class="b">TACH OUT</text>
+<text x="350" y="446" text-anchor="start" class="s">to IGN-MC pin 7</text>
+<text x="350" y="466" text-anchor="start" class="s">and engine monitor</text>
+<polyline points="280,390 280,420"/><rect x="269" y="420" width="22" height="60" class="t"/><polyline points="280,480 280,520"/><text x="258" y="456" text-anchor="end" class="">4.7 kΩ</text>
+<circle cx="280" cy="520" r="5" class="f"/><text x="750" y="58" text-anchor="middle" class="h">Right P-Mag</text>
+<polyline points="760,120 760,160"/><rect x="749" y="160" width="22" height="60" class="t"/><polyline points="760,220 760,270 720,295"/><circle cx="760" cy="120" r="5" class="f"/><text x="782" y="186" text-anchor="start" class="">470 Ω</text>
+<text x="782" y="208" text-anchor="start" class="s">1/2 W</text>
+<circle cx="742" cy="310" r="42" class="t" style="fill:none"/><line x1="720" y1="284" x2="720" y2="336" style="stroke-width:6"/><polyline points="720,325 760,350 760,390"/><polygon points="754,346 739,345 747,333" class="f"/><text x="796" y="306" text-anchor="start" class="">2N3904</text>
+<text x="768" y="264" text-anchor="start" class="s">C</text>
+<text x="694" y="303" text-anchor="end" class="s">B</text>
+<text x="768" y="372" text-anchor="start" class="s">E</text>
+<polyline points="550,310 595,310"/><rect x="595" y="299" width="60" height="22" class="t"/><polyline points="655,310 720,310"/><circle cx="544" cy="310" r="6" class="t"/><text x="625" y="290" text-anchor="middle" class="">2.2 kΩ</text>
+<text x="530" y="345" text-anchor="start" class="b">TACH IN</text>
+<text x="530" y="367" text-anchor="start" class="s">right P-Mag, pin 6</text>
+<circle cx="760" cy="390" r="5" class="f"/><polyline points="760,390 900,390"/><circle cx="906" cy="390" r="6" class="t"/><text x="830" y="424" text-anchor="start" class="b">TACH OUT</text>
+<text x="830" y="446" text-anchor="start" class="s">to IGN-MC pin 4</text>
+<text x="830" y="466" text-anchor="start" class="s">and engine monitor</text>
+<polyline points="760,390 760,420"/><rect x="749" y="420" width="22" height="60" class="t"/><polyline points="760,480 760,520"/><text x="738" y="456" text-anchor="end" class="">4.7 kΩ</text>
+<circle cx="760" cy="520" r="5" class="f"/><text x="1010" y="190" text-anchor="start" class="b">2N3904 pins</text>
+<path d="M1020,215 h90 v70 h-90 z" class="t"/><text x="1065" y="255" text-anchor="middle" class="s">flat side</text>
+<polyline points="1038,285 1038,335"/><text x="1038" y="358" text-anchor="middle" class="b">E</text>
+<polyline points="1065,285 1065,335"/><text x="1065" y="358" text-anchor="middle" class="b">B</text>
+<polyline points="1092,285 1092,335"/><text x="1092" y="358" text-anchor="middle" class="b">C</text>
+<text x="1010" y="385" text-anchor="start" class="s">seen from the</text>
+<text x="1010" y="405" text-anchor="start" class="s">flat side</text>
+<text x="30" y="610" class="s">Same values on both sides. Remove the 470 Ω resistors from the tach wires to IGN-MC, if fitted.</text>
+</svg>

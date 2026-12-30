@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 425" width="1160" height="425" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="Discrete alert output: buffer U7 drives the switch Q1, which connects DA-15 pin 1 to ground">
+<rect width="1160" height="425" fill="#fff"/>
+<circle cx="60" cy="230" r="7" fill="#fff" stroke="#222" stroke-width="2.5"/>
+<text x="44" y="184" font-size="18" fill="#222" text-anchor="start" font-weight="700">From the unit</text>
+<text x="44" y="206" font-size="16" fill="#666" text-anchor="start" font-weight="400">M-Bus 10</text>
+<path d="M67 230H350" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M205 230V196" stroke="#0b57d0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="205" cy="189" r="7" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="205" y="174" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">STRAP</text>
+<circle cx="270" cy="230" r="5" fill="#222"/>
+<path d="M270 230V258l12 5l-24 10l24 10l-24 10l24 10l-24 10l12 5V346" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M270 346V360M254 360H286M260 367H280M266 374H274" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="246" y="288" font-size="17" fill="#222" text-anchor="end" font-weight="700">R18</text>
+<text x="246" y="309" font-size="16" fill="#222" text-anchor="end" font-weight="400">4.7k</text>
+<text x="270" y="402" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">off while the unit starts</text>
+<path d="M385 176V210" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M371 176H399" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="385" y="167" font-size="16" fill="#222" text-anchor="middle" font-weight="400">5 V</text>
+<path d="M350 188V272L420 230Z" stroke="#222" stroke-width="2.5" fill="#fff" stroke-linecap="round" stroke-linejoin="round" />
+<text x="385" y="296" font-size="17" fill="#222" text-anchor="middle" font-weight="700">U7</text>
+<text x="385" y="317" font-size="16" fill="#222" text-anchor="middle" font-weight="400">5 V buffer</text>
+<path d="M420 230H640" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="520" cy="230" r="5" fill="#222"/>
+<path d="M520 230V258l12 5l-24 10l24 10l-24 10l24 10l-24 10l12 5V346" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M520 346V360M504 360H536M510 367H530M516 374H524" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="544" y="288" font-size="17" fill="#222" text-anchor="start" font-weight="700">R19</text>
+<text x="544" y="309" font-size="16" fill="#222" text-anchor="start" font-weight="400">100k</text>
+<text x="520" y="402" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">off without 5 V</text>
+<path d="M640 208V252M652 204V218M652 223V237M652 242V256" stroke="#222" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M652 211H700V150H883M652 249H700V346M652 230H700V249" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M654 230L667 224V236Z" stroke="#222" stroke-width="1" fill="#222" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="700" cy="249" r="5" fill="#222"/>
+<path d="M700 346V360M684 360H716M690 367H710M696 374H704" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="722" y="230" font-size="17" fill="#222" text-anchor="start" font-weight="700">Q1</text>
+<text x="722" y="251" font-size="16" fill="#222" text-anchor="start" font-weight="400">BSP75N, protects itself</text>
+<path d="M770 150V116" stroke="#0b57d0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="770" cy="109" r="7" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="770" y="94" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">STAT</text>
+<circle cx="890" cy="150" r="7" fill="#fff" stroke="#222" stroke-width="2.5"/>
+<text x="890" y="180" font-size="16" fill="#666" text-anchor="middle" font-weight="400">DA-15 pin 1</text>
+<rect x="945" y="24" width="195" height="226" rx="8" fill="none" stroke="#666" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="1042" y="240" font-size="16" fill="#666" text-anchor="middle" font-weight="400">in the aircraft</text>
+<path d="M897 150H1000V124M1000 84V66" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="1000" cy="104" r="20" fill="#fff" stroke="#222" stroke-width="2.5"/>
+<path d="M986 90L1014 118M1014 90L986 118" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M986 66H1014" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="1000" y="57" font-size="16" fill="#222" text-anchor="middle" font-weight="400">12 V</text>
+<text x="1030" y="101" font-size="16" fill="#222" text-anchor="start" font-weight="400">warning</text>
+<text x="1030" y="121" font-size="16" fill="#222" text-anchor="start" font-weight="400">light</text>
+</svg>

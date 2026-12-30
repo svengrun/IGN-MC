@@ -151,6 +151,9 @@ void TdCalc::update(uint32_t nowMs) {
   if (_offShown && !_offNow &&
       (nowMs - _offLastMs >= _c.offHoldMs || !_haveAvg || fabsf(_avg) < _c.clearDeg))
     _offShown = 0;
+  if (_switchHold && !_switching &&
+      (nowMs - _switchMs >= _c.offHoldMs || !_haveAvg || fabsf(_avg) < _c.clearDeg))
+    _switchHold = false;
 
   const bool lAct = _left.any && nowMs - _left.lastMs < _c.lostMs;
   const bool rAct = _right.any && nowMs - _right.lastMs < _c.lostMs;
@@ -188,7 +191,7 @@ void TdCalc::update(uint32_t nowMs) {
   }
 
   const float a = fabsf(_avg);
-  if (_offShown) {   // ignition check: the divergence is expected
+  if (_offShown || _switchHold) {   // ignition check or timing switch: the divergence is expected
     _over = false;
     _alarm = false;
     _state = State::Ok;

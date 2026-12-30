@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Sven Gruenitz
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Assembly manual drawings: tools/asm_drawings.py [out_dir]  (default docs/img).
-Drawings for the assembly manual (docs/img/asm_*.svg), to scale from the rev 21 frame and PCBA rev A.
+Drawings for the assembly manual (docs/img/asm_*.svg), to scale from the rev 21 frame and the adapter boards
+rev A and rev B (same outline, holes and connector positions).
 Front view: +X right, +Y up (Core2 screen top), Z toward the pilot. Back view mirrors X."""
 import math, os, sys
 
@@ -96,12 +97,17 @@ class D:
 
 
 # ---------------------------------------------------------------- shared geometry (mm, front view)
-DCUT = [(-5.4, 13.7), (5.4, 12.2), (5.4, -12.2), (-5.4, -13.7)]        # D window, wide side at -X
+# D window, wide side at +X, on the header's side: that is where both boards have pins 1..8. The frame's CAD has it
+# at -X, but the frame is the same after half a turn except for this window, so it goes in turned.
+DCUT = [(5.4, 13.7), (-5.4, 12.2), (-5.4, -12.2), (5.4, -13.7)]
 JY = 16.66
 INSERTS = [(23.65, 23.65), (-23.65, -23.65)]
 CORE2 = [(-22, 22), (22, -22)]                                           # H5 top-left, H6 bottom-right
 TABS = {'H1': (18, 22), 'H2': (-18, 22), 'H3': (18, -22), 'H4': (-18, -22)}
 HDR_X = 19.05
+
+
+PARTS = [(-19, 3, 1.2), (-12, 5, 2.2), (8, 3, 1.0), (12.5, 4, 2.4), (18, 3, 1.4)]   # some parts on the panel side: y, width, height
 
 
 def chamfer_sq(h, c):
@@ -213,15 +219,15 @@ def step1():
 # ---------------------------------------------------------------- step 2: M-Bus header
 def step2():
     d = D(730, 380, 'Step 2: Solder the 30-pin M-Bus header (J2)',
-          'Short pins into the board from the side WITHOUT the optocouplers. Plastic flat on the board.')
+          'Short pins into the board from the unit side. Plastic flat on the board.')
     s, yb = 4.4, 205
     cases = [(125, 'ok', 'Flat and square'), (365, 'gap', 'Gap under the plastic'), (605, 'tilt', 'Tilted')]
     for cx, kind, cap in cases:
         X = lambda y: cx + y * s
         d.rect(X(-23), yb, 46 * s, 1.6 * s, C['pcb'], C['pcb_s'], 1.2)
         if kind == 'ok':
-            for yo in (-10.5, 10.5):
-                d.rect(X(yo - 4.45), yb + 1.6 * s, 8.9 * s, 3.6 * s, C['white'], '#888', 1)
+            for yo, w, h in PARTS:
+                d.rect(X(yo - w / 2), yb + 1.6 * s, w * s, h * s, '#444', '#222', 0.8)
         lift = 2.0 if kind == 'gap' else 0
         g = []
         top = yb - lift * s
@@ -240,8 +246,7 @@ def step2():
     cx = 125; X = lambda y: cx + y * s
     d.line(X(12), yb - 34, X(16), yb - 54, '#555', 1)
     d.text(X(16), yb - 58, 'long pins: into the Core2 / CoreS3', 11, 'middle', fill=C['note'])
-    d.line(X(-10.5), yb + 1.6 * s + 3.6 * s, X(-10.5), yb + 34, '#555', 1)
-    d.text(X(-23), yb + 46, 'optocouplers: down = solder side', 11, 'start', fill=C['note'])
+    d.text(cx, yb + 40, 'panel side down: solder here', 11, 'middle', fill=C['note'])
     d.text(365, 312, ['The Core2 / CoreS3 won\'t', 'seat fully; pins may not reach.'], 11, 'middle', fill=C['note'])
     d.text(605, 312, ['The Core2 / CoreS3 can\'t', 'go on straight.'], 11, 'middle', fill=C['note'])
     d.text(20, 362, 'Tip: solder one pin at each end first, check flat and square, reheat to correct, then solder the other 28 pins.',
@@ -252,7 +257,7 @@ def step2():
 # ---------------------------------------------------------------- step 3: DA-15 in the frame (exploded side view)
 def step3():
     d = D(800, 640, 'Step 3: Fit the DA-15 (J1) using the frame as the jig',
-          'Side view, frame cut through the middle. Solder only after the board sits flat and the jackposts are in.')
+          'Side view, frame cut through the middle. Solder only after the board sits flat and the jackposts and a male plug are in.')
     S, cx, base = 6, 300, 470
     X = lambda y: cx + y * S
     Y = lambda z: base - z * S
@@ -288,16 +293,14 @@ def step3():
     # PCBA, lifted 28 mm
     pz = 28
     d.rect(X(-25), Y(8.8 + pz), 50 * S, 1.6 * S, C['pcb'], C['pcb_s'], 1.3)
-    for yo in (-10.5, 10.5):
-        d.rect(X(yo - 4.45), Y(7.2 + pz), 8.9 * S, 3.6 * S, C['white'], '#888', 1.2)
-        for k in range(3):
-            d.rect(X(yo - 3.2 + k * 2.54) - 1.5, Y(7.2 + pz) + 3.6 * S - 4, 3, 5, '#bbb', '#777', 0.6)
+    for yo, w, h in PARTS:
+        d.rect(X(yo - w / 2), Y(8.8 + pz) + 1.6 * S, w * S, h * S, '#444', '#222', 0.8)
     d.rect(X(-19.05), Y(11.3 + pz), 38.1 * S, 2.5 * S, C['blk'], '#000', 1)
     for i in range(15):
         y = -17.78 + i * 2.54
         d.rect(X(y) - 1.5, Y(17.14 + pz), 3, (17.14 - 5.75) * S, C['gold'], '#8a6a10', 0.5)
     d.text(X(-25) - 8, Y(8 + pz) + 4, 'Board (PCBA)', 13, 'end', 'bold')
-    d.text(X(-25) - 8, Y(8 + pz) + 20, ['optocouplers', '(2 large white parts)', 'face DOWN'], 11, 'end', fill=C['red'])
+    d.text(X(-25) - 8, Y(8 + pz) + 20, ['panel side', '("DA-15 THIS SIDE")', 'faces DOWN'], 11, 'end', fill=C['red'])
     d.text(X(0), Y(17.14 + pz) - 8, 'M-Bus header from step 2 (on top)', 11, 'middle', fill=C['note'])
 
     # jackposts, 13 mm below
@@ -326,15 +329,16 @@ def step3():
     d.num(X(-13.85) - 16, Y(9 + dz), 5)
 
     # legend
-    lx, ly = 548, 92
+    lx, ly = 548, 74
     items = [(1, 'DA-15 into the frame from the open side: the shell goes through the D-shaped window and the flange '
-                 'lies in its pocket. It fits one way round only (see below). Never force it.'),
-             (2, 'Board on top, optocouplers (two large white parts) facing down. The DA-15 pins come up through '
-                 'the board.'),
+                 'lies in its pocket. Wide side of the D to the wide side of the window (see below): it also goes in the '
+                 'wrong way round.'),
+             (2, 'Board on top, panel side down (rev B: "DA-15 THIS SIDE", rev A: the two optocouplers). The DA-15 '
+                 'pins come up through the board.'),
              (3, 'Press the board down. It must lie flat on the four supports and on the DA-15: no gap at any corner.'),
              (4, 'Screw the two 4-40 jackposts in from the back, through the frame into the DA-15. Snug only: '
                  'they clamp the connector square to the frame.'),
-             (5, 'Solder all 15 DA-15 pins from the top.')]
+             (5, 'Plug a male DA-15 in from the back: it holds the pins in line. Then solder all 15 pins from the top.')]
     for n, t in items:
         d.num(lx + 11, ly + 1, n)
         ls = wrap(t, 36)
@@ -351,8 +355,10 @@ def step3():
     d.poly([Pf(*p) for p in DCUT], '#fff', C['frame_s'], 1.2)
     for y in (JY, -JY):
         d.circ(*Pf(0, y), 1.65 * s2, '#fff', C['frame_s'], 0.8)
-    d.line(icx - 48, icy, Pf(-5.4, 0)[0] - 2, icy, C['red'], 1.8, 'end')
-    d.text(icx - 50, icy - 4, ['wide side', 'of the D'], 11, 'end', 'bold', C['red'])
+    d.line(icx + 40, icy, Pf(5.4, 0)[0] + 2, icy, C['red'], 1.8, 'end')
+    d.text(icx + 17, icy - 26, ['wide', 'side'], 10, 'start', 'bold', C['red'])
+    d.rect(icx + (HDR_X - 2.54) * s2, icy - 19.05 * s2, 5.08 * s2, 38.1 * s2, 'none', C['blue'], 1, extra='stroke-dasharray="3 3"')
+    d.text(icx - 31 * s2 - 8, icy - 12, ['The wide side of the', 'D is on the side of', 'the M-Bus header', '(dashed)'], 11, 'end', fill=C['note'])
     d.save('asm_3_da15.svg')
 
 
@@ -394,6 +400,108 @@ def step4():
     d.save('asm_4_trim_clean.svg')
 
 
+# ---------------------------------------------------------------- the two sides of the boards
+def pcb(d, cx, cy, S, panel, holes=True):
+    """Bare board with J1 / J2 holes, seen from the unit side or (panel) the panel side. Returns the mapping (board mm, unit side)."""
+    m = -1 if panel else 1
+    P = lambda x, y: (cx + m * x * S, cy - y * S)
+    d.poly([P(*p) for p in chamfer_sq(25, 2)], C['pcb'], C['pcb_s'], 1.4)
+    for x, y in list(TABS.values()):
+        d.circ(*P(x, y), 1.1 * S, '#fff', C['pcb_s'], 0.8)
+    for x, y in CORE2:
+        d.circ(*P(x, y), 1.6 * S, '#fff', C['pcb_s'], 0.8)
+    for y in (JY, -JY):
+        d.circ(*P(0, y), 1.9 * S, '#fff', C['gold'], 1.2)
+    for n in range(1, 31):
+        d.circ(*P(*mbus(n)), 0.75 * S, C['gold'], '#8a6a10', 0.5)
+    for n in range(1, 16):
+        d.circ(*P(*da15(n)), 0.75 * S, C['gold'], '#8a6a10', 0.5)
+    return P
+
+
+def mbus(n):
+    """M-Bus pin position (mm, seen from the unit side): odd pins on the outside, 1 / 2 at the top."""
+    return HDR_X + (1.27 if n % 2 else -1.27), 17.78 - 2.54 * ((n - 1) // 2)
+
+
+def da15(n):
+    """DA-15 pin position (mm, seen from the unit side): 1..8 on the header's side."""
+    return (1.42, 9.695 - 2.77 * (n - 1)) if n <= 8 else (-1.42, 8.31 - 2.77 * (n - 9))
+
+
+def sides():
+    d = D(780, 760, 'The two sides of the board', 'The header (J2) goes on the unit side, the DA-15 (J1) on the panel side.')
+    W = '#fff'
+    vert = lambda x, y: f'transform="rotate(-90 {x:.1f} {y:.1f})"'
+    d.text(255, 84, 'Unit side', 15, 'middle', 'bold'); d.text(255, 101, 'the Core2 / CoreS3 sits here', 12, 'middle', fill=C['note'])
+    d.text(595, 84, 'Panel side', 15, 'middle', 'bold'); d.text(595, 101, 'faces the frame and the panel', 12, 'middle', fill=C['note'])
+    S = 6
+    # rev B: only the markings that matter
+    d.text(16, 250, 'Rev B', 18, 'start', 'bold')
+    d.text(16, 270, ['Read the', 'printing'], 12, 'start', fill=C['note'])
+    P = pcb(d, 255, 270, S, False)
+    d.rect(P(HDR_X - 2.6, 0)[0], P(0, 19.1)[1], 5.2 * S, 38.2 * S, 'none', W, 1.4)
+    x, y = P(23.4, 9.5); d.text(x, y, 'M-BUS HEADER THIS SIDE', 11, 'middle', 'bold', W, extra=vert(x, y))
+    d.text(*P(0, -20.8), 'DA-15 OTHER SIDE', 11, 'middle', 'bold', W)
+    P = pcb(d, 595, 270, S, True)
+    d.rect(P(6.3, 0)[0], P(0, 19.6)[1], 12.6 * S, 39.2 * S, 'none', W, 1.4)
+    x, y = P(22.1, 9); d.text(x, y, 'M-BUS HEADER OTHER SIDE', 10.5, 'middle', 'bold', W, extra=vert(x, y))
+    d.text(*P(0, 13), 'DA-15', 11, 'middle', 'bold', W); d.text(*P(0, 11.2), 'THIS SIDE', 11, 'middle', 'bold', W)
+    d.text(*P(0, -23), 'IGN-MC adapter rev B', 10.5, 'middle', 'bold', W)
+    for n, x, y in ((1, 5.0, 9.1), (8, 5.0, -10.3), (9, -5.0, 7.7), (15, -5.0, -8.9)):
+        d.text(*P(x, y), str(n), 11, 'middle', 'bold', W)
+    for n, dy in ((1, 1.5), (2, 1.5), (29, -2.9), (30, -2.9)):
+        x, y = mbus(n); d.text(*P(x, y + dy), str(n), 10, 'middle', 'bold', W)
+    # rev A: no markings, only parts
+    d.text(16, 580, 'Rev A', 18, 'start', 'bold')
+    d.text(16, 600, ['Look for the', 'optocouplers'], 12, 'start', fill=C['note'])
+    P = pcb(d, 255, 595, S, False)
+    d.rect(P(HDR_X - 2.6, 0)[0], P(0, 19.1)[1], 5.2 * S, 38.2 * S, 'none', W, 1.4)
+    d.text(*P(23.2, -0.4), 'J2', 10, 'middle', 'bold', W)
+    P = pcb(d, 595, 595, S, True)
+    d.rect(P(6.3, 0)[0], P(0, 19.6)[1], 12.6 * S, 39.2 * S, 'none', W, 1.4)
+    for yo in (10.5, -10.5):
+        for k in (-1, 0, 1):
+            d.rect(P(11.9 - k * 2.54, 0)[0] - 4, P(0, yo + 4.9)[1], 8, 9.8 * S, '#c9ced3', '#7d858c', 0.6)
+        d.rect(P(11.9 + 4.3, 0)[0], P(0, yo + 3.2)[1], 8.6 * S, 6.4 * S, '#e8e8e2', '#555', 1.2)
+        d.text(*P(11.9, yo - 0.7), 'U4' if yo > 0 else 'U5', 12, 'middle', 'bold')
+    d.text(*P(0, -23), 'PMag M5 Stack Core 2 adapter rev A', 10.5, 'middle', 'bold', W)
+    d.save('asm_0_sides.svg')
+
+
+# ---------------------------------------------------------------- step 4: meter check
+def meter():
+    d = D(780, 440, 'Step 4: Check with a multimeter, before any power', 'Panel side, no unit fitted. Pins 1, 2, 29 and 30 are printed on rev B; rev A has the same layout.')
+    S, cx, cy = 6.6, 400, 245
+    P = pcb(d, cx, cy, S, True)
+    # DA-15, looking into its socket
+    m = lambda pts: [P(x, y) for x, y in pts]
+    d.rect(P(6.3, 0)[0], P(0, 19.6)[1], 12.6 * S, 39.2 * S, C['steel'], C['steel_s'], 1.2)
+    for y in (JY, -JY):
+        d.circ(*P(0, y), 2.4 * S, '#a7afb7', C['steel_s'], 1)
+    d.poly(m([(4.2, 12.4), (-4.2, 11.0), (-4.2, -11.0), (4.2, -12.4)]), '#f4f4f4', C['steel_s'], 1.6)
+    hot = {5: C['red'], 11: C['orange'], 13: '#111'}
+    for n in range(1, 16):
+        x, y = P(*da15(n))
+        d.circ(x, y, 1.1 * S if n in hot else 0.8 * S, hot.get(n, '#fff'), '#777', 0.8)
+        if n in hot:
+            d.text(x, y + 3.5, str(n), 9.5, 'middle', 'bold', '#fff')
+    def lead(x, y, lab, col, right, ty):
+        ex = cx + 27.5 * S if right else cx - 27.5 * S
+        d.line(x, y, ex, ty, col, 1.4)
+        d.text(ex + (6 if right else -6), ty + 4, lab, 12, 'start' if right else 'end', 'bold', col)
+    for n in (1, 3, 5):
+        x, y = P(*mbus(n)); d.circ(x, y, 1.0 * S, '#111', '#fff', 0.8)
+        lead(x, y, f'M-Bus {n}: ground', '#111', False, y)
+    x, y = P(*mbus(12)); d.circ(x, y, 1.0 * S, C['blue'], '#fff', 0.8); lead(x, y, 'M-Bus 12: 3.3 V', C['blue'], False, y)
+    x, y = P(*mbus(28)); d.circ(x, y, 1.0 * S, C['red'], '#fff', 0.8); lead(x, y, 'M-Bus 28: 5 V', C['red'], False, y)
+    for n, lab, col in ((11, 'DA-15 pin 11: backup (rev B)', C['orange']), (5, 'DA-15 pin 5: +12 V', C['red']), (13, 'DA-15 pin 13: ground', '#111')):
+        x, y = P(*da15(n)); lead(x, y, lab, col, True, {11: y - 40, 5: y + 0, 13: y + 40}[n])
+    for n, dy in ((1, 1.5), (2, 1.5), (29, -2.9), (30, -2.9)):
+        x, y = mbus(n); d.text(*P(x, y + dy), str(n), 10, 'middle', 'bold', '#fff')
+    d.save('asm_4_meter.svg')
+
+
 # ---------------------------------------------------------------- step 5: board into the frame
 def step5():
     d = D(720, 520, 'Step 5: Screw the board into the frame',
@@ -410,9 +518,9 @@ def step5():
             d.circ(*P(HDR_X + xo, -17.78 + i * 2.54), 0.45 * S, C['gold'], '#8a6a10', 0.5)
     # DA-15 joints
     for i in range(8):
-        d.circ(*P(-1.42, -9.695 + i * 2.77), 0.7 * S, '#c9ced3', '#7d858c', 0.8)
+        d.circ(*P(1.42, -9.695 + i * 2.77), 0.7 * S, '#c9ced3', '#7d858c', 0.8)
     for i in range(7):
-        d.circ(*P(1.42, -8.31 + i * 2.77), 0.7 * S, '#c9ced3', '#7d858c', 0.8)
+        d.circ(*P(-1.42, -8.31 + i * 2.77), 0.7 * S, '#c9ced3', '#7d858c', 0.8)
     d.text(cx, P(0, -14)[1] + 14, 'DA-15', 11, 'middle', 'bold', '#fff')
     # H1..H4 screws
     lab = {'H1': (520, 120, 'start'), 'H2': (60, 104, 'start'), 'H3': (520, 450, 'start'), 'H4': (24, 450, 'start')}
@@ -428,9 +536,9 @@ def step5():
         px, py = P(x, y)
         d.circ(px, py, 1.6 * S, '#e9ecef', C['pcb_s'], 1)
         d.circ(px, py, 2.6 * S, 'none', C['orange'], 2, 'stroke-dasharray="4 3"')
-    d.text(24, 196, ['H5: leave empty', '(Core2 / CoreS3 screw, step 8)'], 11, 'start', fill=C['orange'])
-    d.line(110, 186, P(-22, 22)[0] - 10, P(-22, 22)[1] + 10, C['orange'], 1.2)
-    d.text(520, 404, ['H6: leave empty', '(Core2 / CoreS3 screw, step 8)'], 11, 'start', fill=C['orange'])
+    d.text(8, 196, ['H5: leave empty', '(M3 screw, step 8)'], 11, 'start', fill=C['orange'])
+    d.line(90, 184, P(-22, 22)[0] - 12, P(-22, 22)[1] + 6, C['orange'], 1.2)
+    d.text(520, 404, ['H6: leave empty', '(M3 screw, step 8)'], 11, 'start', fill=C['orange'])
     d.line(518, 400, P(22, -22)[0] + 14, P(22, -22)[1] - 4, C['orange'], 1.2)
     lx, ly = 520, 190
     for n, t in [(1, 'Jackposts back in from the back, as in step 3 (snug).'),
@@ -555,11 +663,11 @@ def step8():
         ty = cy - 27 * S - 10 if y > 0 else cy + 27 * S + 22
         d.text(px, ty, lab, 14, 'middle', 'bold', col)
     d.text(cx, cy + 27 * S + 50, 'Front: which corner gets which', 12, 'middle', 'bold')
-    d.text(cx, cy + 27 * S + 66, ['(screen up; at the bottom: the Core2\'s', 'red buttons or the CoreS3\'s red circle)'], 11, 'middle', fill=C['note'])
+    d.text(cx, cy + 27 * S + 66, ['(screen up; below it: the Core2\'s red buttons,', 'or the CoreS3\'s camera with its red circle)'], 11, 'middle', fill=C['note'])
     # back view
     S2, bx, by = 3.0, 380, 215
     P = frame_back(d, bx, by, S2)
-    d.poly([P(*p) for p in [(-4, 12.3), (4, 10.8), (4, -10.8), (-4, -12.3)]], C['steel'], C['steel_s'], 1)
+    d.poly([P(*p) for p in [(4, 12.3), (-4, 10.8), (-4, -10.8), (4, -12.3)]], C['steel'], C['steel_s'], 1)
     for y in (JY, -JY):
         d.circ(*P(0, y), 2.6 * S2, '#a7afb7', C['steel_s'], 1)
     for (x, y), lab, col in ((CORE2[0], 'M3 × 18', C['blue']), (CORE2[1], 'M3 × 22', C['red'])):
@@ -587,9 +695,9 @@ def step8():
     d.save('asm_8_core2_screws.svg')
 
 
-# ---------------------------------------------------------------- step 9: rods + panel
-def step9():
-    d = D(760, 580, 'Step 9: Threaded rods into the inserts, then into the panel',
+# ---------------------------------------------------------------- step 10: rods + panel
+def step10():
+    d = D(760, 580, 'Step 10: Threaded rods into the inserts, then into the panel',
           'Two #6-32 × 3/4" rods, Loctite 243, two #6-32 serrated flange nuts (18-8 stainless).')
     U = 23.65 * math.sqrt(2)                 # rods at +-33.45 mm along the frame diagonal
 
@@ -654,9 +762,9 @@ def step9():
                      '2. Put the unit on the front of the panel: rods through the two instrument mounting holes, DA-15',
                      '    through the instrument hole. A flange nut on each rod behind the panel, snug.'],
            12, 'start', lh=18)
-    d.save('asm_9_rods_panel.svg')
+    d.save('asm_10_rods_panel.svg')
 
 
-for f in (step1, step2, step3, step4, step5, step6, step7, step8, step9):
+for f in (sides, step1, step2, step3, step4, meter, step5, step6, step7, step8, step10):
     f()
 print('ok')

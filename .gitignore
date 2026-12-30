@@ -33,16 +33,16 @@ LOG[0-9][0-9][0-9][0-9]*.html
 IGN-MC-logs-*.zip
 IGN-MC-logs-*/
 
-# Confidential sources and notes, never committed
+# Private notes, never committed
 private/
 
-# Assistant and handoff notes
+# Working notes
 CLAUDE.md
 **/CLAUDE.md
 *_HANDOFF.md
 
 # PCBA: order files, duplicates and EasyEDA workspace stay local; the board
-# release is in adapter-board/
+# releases are in adapter-board/ and adapter-board-revB/
 PCBA/
 *-Produce_*.exe
 /Top+null+*.png

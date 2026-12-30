@@ -4,6 +4,7 @@
 #include "ConfigPoller.h"
 #include <Arduino.h>
 #include <stdio.h>
+#include <string.h>
 
 namespace {
 constexpr Emag::Request REQUEST[ConfigPoller::FIELDS] = {
@@ -17,10 +18,19 @@ constexpr Emag::Request REQUEST[ConfigPoller::FIELDS] = {
 constexpr ConfigPoller::Field SWEEP[] = {
   ConfigPoller::SHIFT, ConfigPoller::MAX_ADV, ConfigPoller::MAX_RPM, ConfigPoller::DELAY,
   ConfigPoller::PPR, ConfigPoller::FW, ConfigPoller::LED,
-  ConfigPoller::LED,   // twice: a write re-sends the LED mode as read, so one damaged reply must not count
+  ConfigPoller::LED,   // twice: the LED mode can become BASE, so one damaged reply must not count
+  // Second round, only for what two readings in a row don't agree on yet.
+  ConfigPoller::SHIFT, ConfigPoller::MAX_ADV, ConfigPoller::MAX_RPM, ConfigPoller::DELAY,
+  ConfigPoller::PPR, ConfigPoller::LED,
 };
+constexpr int SECOND_ROUND = 8 * 2;        // its first step (each entry: left, right)
 constexpr const char* NAME[ConfigPoller::SETTINGS] = {"ADV shift", "max ADV", "max RPM", "start delay", "ppr"};
 const char* NAME_OF(int f) { return f == ConfigPoller::LED ? "LED mode" : NAME[f]; }
+// The settings in write order.
+constexpr ConfigPoller::Field WRITE_ORDER[] = {
+  ConfigPoller::MAX_RPM, ConfigPoller::MAX_ADV, ConfigPoller::SHIFT,
+  ConfigPoller::DELAY, ConfigPoller::LED, ConfigPoller::PPR,
+};
 constexpr int SWEEP_LEN = sizeof(SWEEP) / sizeof(SWEEP[0]) * 2;
 
 int fieldOf(char letter) {
@@ -45,7 +55,6 @@ void ConfigPoller::start() {
     for (int f = 0; f < FIELDS; f++)
       if (f != FW) s.have[f] = false;           // the firmware rev is kept
     s.lastReply = 0;
-    s.ledTwice = false;
     s.ign->port().flushInput();
   }
   _running = true;
@@ -67,6 +76,17 @@ void ConfigPoller::stop() {
   _changes++;
 }
 
+void ConfigPoller::setFitted(int side, bool on) {
+  Side& s = _sides[side];
+  if (on == fitted(side)) return;
+  s.ign->setFitted(on);
+  for (bool& h : s.have) h = false;
+  s.lastReply = 0;
+  s.toStore = false;
+  _cfgSoon = true;
+  _changes++;
+}
+
 bool ConfigPoller::live(int side) const {
   const uint32_t last = _sides[side].lastReply;
   return _running && last != 0 && millis() - last < NO_DATA_MS;
@@ -85,18 +105,12 @@ bool ConfigPoller::settings(int side, Settings& out, uint32_t maxAgeMs) const {
   return true;
 }
 
-bool ConfigPoller::writable(int side) const {
+bool ConfigPoller::complete(int side) const {
   const Side& s = _sides[side];
   Settings cur;
-  return live(side) && settings(side, cur) && s.have[LED] && s.ledTwice && millis() - s.readMs[LED] <= FRESH_MS;
-}
-
-bool ConfigPoller::readSince(int side, uint32_t ms) const {
-  const Side& s = _sides[side];
-  if (!writable(side) || (int32_t)(s.readMs[LED] - ms) <= 0) return false;
   for (int f = 0; f < SETTINGS; f++)
-    if ((int32_t)(s.readMs[f] - ms) <= 0) return false;
-  return true;
+    if (!s.twice[f]) return false;
+  return live(side) && settings(side, cur) && s.have[LED] && s.twice[LED] && millis() - s.readMs[LED] <= FRESH_MS;
 }
 
 bool ConfigPoller::valid(const Settings& s, const char** why) {
@@ -108,32 +122,53 @@ bool ConfigPoller::valid(const Settings& s, const char** why) {
   return true;
 }
 
-bool ConfigPoller::write(const Settings* left, const Settings* right, const char** why) {
+bool ConfigPoller::write(const Settings& v, uint8_t led, uint8_t sides, const char** why) {
   if (!_running) { *why = "Config page not shown on the device"; return false; }
   if (writing()) { *why = "A write is running"; return false; }
-  if (!left && !right) { *why = "Nothing to write"; return false; }
-  const Settings* v[2] = {left, right};
+  if (!(sides & 3)) { *why = "Nothing to write"; return false; }
+  if (!valid(v, why)) return false;
+  if (led > LED_MAX) { *why = "LED mode invalid"; return false; }
+  for (int i = 0; i < 2; i++)
+    if ((sides >> i & 1) && !live(i)) {
+      *why = i ? "Right ignition not answering" : "Left ignition not answering";
+      return false;
+    }
+  _wVal = v;
+  _wLed = led;
   for (int i = 0; i < 2; i++) {
-    if (!v[i]) continue;
-    if (!valid(*v[i], why)) return false;
+    _wSide[i] = sides >> i & 1;
+    if (_wSide[i]) _sides[i].toStore = true;
+  }
+  _wTiming = false;
+  _wItems = sizeof(WRITE_ORDER) / sizeof(WRITE_ORDER[0]);
+  for (int i = 0; i < _wItems; i++) _wOrder[i] = WRITE_ORDER[i];
+  beginWrite("Writing");
+  return true;
+}
+
+bool ConfigPoller::restoreTiming(int8_t shift, uint8_t maxAdv, const char** why) {
+  if (!_running) { *why = "Config page not shown on the device"; return false; }
+  if (writing()) { *why = "A write is running"; return false; }
+  bool any = false;
+  for (int i = 0; i < 2; i++) {
     const Side& s = _sides[i];
-    if (!writable(i)) {
-      *why = i == 0 ? "Left settings not read recently" : "Right settings not read recently";
-      return false;
-    }
-    if (s.raw[LED] > LED_MAX) {
-      *why = i == 0 ? "Left LED mode invalid" : "Right LED mode invalid";
-      return false;
-    }
+    _wSide[i] = false;
+    if (!live(i) || !s.have[SHIFT] || !s.have[MAX_ADV]) continue;
+    if (Emag::shiftSteps(s.raw[SHIFT]) == shift && s.raw[MAX_ADV] == maxAdv) continue;
+    _wSide[i] = any = true;
   }
-  for (int i = 0; i < 2; i++) {
-    _wSide[i] = v[i] != nullptr;
-    if (!v[i]) continue;
-    _wVal[i] = *v[i];
-    _wLed[i] = _sides[i].raw[LED];   // checked above: fresh and valid
-    _sides[i].toStore = true;
-  }
+  if (!any) { *why = "No ignition to set back"; return false; }
+  _wVal.shift = shift;
+  _wVal.maxAdv = maxAdv;
+  _wTiming = true;
+  _wItems = 2;                             // their order: stepWrite(), per side
+  beginWrite("Going back to BASE");
+  return true;
+}
+
+void ConfigPoller::beginWrite(const char* msg) {
   _wCur = _wSide[0] ? 0 : 1;
+  _wAbsent = (live(0) || !fitted(0) ? 0 : 1) | (live(1) || !fitted(1) ? 0 : 2);
   _wStep = 0;
   _wItem = 0;                    // a failed or stopped write can leave these behind
   _wTry = 0;
@@ -142,12 +177,13 @@ bool ConfigPoller::write(const Settings* left, const Settings* right, const char
   _pending = false;
   _wCount++;
   _wState = WriteState::Writing;
-  _wMsg = "Writing";
+  _wMsg = msg;
   _changes++;
-  return true;
 }
 
 void ConfigPoller::finishWrite(WriteState s, const char* msg) {
+  for (int i = 0; i < 2; i++)                // what was read before or during it no longer counts
+    if (s == WriteState::Failed && _wSide[i]) for (bool& t : _sides[i].twice) t = false;
   _wState = s;
   _wMsg = msg;
   _wEndMs = millis();
@@ -158,36 +194,34 @@ void ConfigPoller::finishWrite(WriteState s, const char* msg) {
   _changes++;
 }
 
-// The settings in write order, and their commands.
-constexpr ConfigPoller::Field WRITE_ORDER[] = {
-  ConfigPoller::MAX_RPM, ConfigPoller::MAX_ADV, ConfigPoller::SHIFT,
-  ConfigPoller::DELAY, ConfigPoller::LED, ConfigPoller::PPR,
-};
-constexpr int WRITE_ITEMS = sizeof(WRITE_ORDER) / sizeof(WRITE_ORDER[0]);
-
 Emag::Command ConfigPoller::writeCommand(int f) const {
-  const Settings& v = _wVal[_wCur];
+  const Settings& v = _wVal;
   switch (f) {
     case MAX_RPM: return Emag::maxRpmIndex(v.maxRpm);
     case MAX_ADV: return Emag::maxAdvance(v.maxAdv);
     case SHIFT:   return Emag::constellationShift(v.shift);
     case DELAY:   return Emag::cycleDelay(v.delay);
-    case LED:     return Emag::ledMode((Emag::LedMode)_wLed[_wCur]);
+    case LED:     return Emag::ledMode((Emag::LedMode)_wLed);
     default:      return Emag::tachPpr(v.ppr);
   }
 }
 
 bool ConfigPoller::matches(int side, int f) const {
   const uint8_t raw = _sides[side].raw[f];
-  if (f == SHIFT) return Emag::shiftSteps(raw) == _wVal[side].shift;   // 00 and FF both mean 0
-  if (f == LED)   return raw == _wLed[side];
-  return raw == rawOf(_wVal[side], f);
+  if (f == SHIFT) return Emag::shiftSteps(raw) == _wVal.shift;   // 00 and FF both mean 0
+  if (f == LED)   return raw == _wLed;
+  return raw == rawOf(_wVal, f);
 }
 
 // Ends the write where it is, and says what was stored. Values sent without /W count in the
 // P-Mag until its power-off.
 void ConfigPoller::failWrite(const char* why) {
-  const bool flashSent = _wStep == 2 && _wItem == 2 * WRITE_ITEMS && (_wPhase == 3 || _wTry > 0);
+  if (_wTiming) {
+    snprintf(_wBuf, sizeof(_wBuf), "%s: not back on BASE", why);
+    finishWrite(WriteState::Failed, _wBuf);
+    return;
+  }
+  const bool flashSent = _wStep == 2 && _wItem == 2 * _wItems && (_wPhase == 3 || _wTry > 0);
   snprintf(_wBuf, sizeof(_wBuf), "%s: %s%s %s%s", why, _wCur == 1 && _wSide[0] ? "left stored, " : "",
            _wCur ? "right" : "left", flashSent ? "may not be stored" : "not stored",
            _wCur == 0 && _wSide[1] ? ", right not written" : "");
@@ -200,8 +234,8 @@ void ConfigPoller::failWrite(const char* why) {
 void ConfigPoller::stepWrite() {
   // First every setting is sent and read back; then all are asked for once more, as an
   // ignition that restarted meanwhile has dropped the first ones.
-  const bool recheck = _wItem >= WRITE_ITEMS;
-  const int f = _wItem < 2 * WRITE_ITEMS ? WRITE_ORDER[_wItem % WRITE_ITEMS] : -1;
+  const bool recheck = _wItem >= _wItems;
+  const int f = _wItem < 2 * _wItems ? _wOrder[_wItem % _wItems] : -1;
   if (_wPhase == 3) {                      // waiting for the "/W" echo
     if (!_wEchoSeen && millis() - _wAskMs <= REPLY_MS) return;
     if (_wEchoSeen) { afterFlash(); return; }
@@ -240,6 +274,11 @@ void ConfigPoller::stepWrite() {
   if (_wStep == 1) {
     ign->setStreamMode(Emag::StreamMode::Off);
     _wStep = 2; _wItem = 0; _wTry = 0; _wPhase = 0;
+    if (_wTiming) {                        // the value that goes down first
+      const bool shiftDown = _wVal.shift < Emag::shiftSteps(_sides[_wCur].raw[SHIFT]);
+      _wOrder[0] = shiftDown ? SHIFT : MAX_ADV;
+      _wOrder[1] = shiftDown ? MAX_ADV : SHIFT;
+    }
     _wAt = millis() + GAP_MS;
     return;
   }
@@ -258,6 +297,7 @@ void ConfigPoller::stepWrite() {
     }
     return;
   }
+  if (_wTiming) { sideDone(); return; }    // RAM only: never /W
   ign->send(Emag::writeFlash());           // all confirmed; counts once echoed
   _wAskMs = millis();
   _wEchoSeen = false;
@@ -266,7 +306,10 @@ void ConfigPoller::stepWrite() {
 
 void ConfigPoller::afterFlash() {
   _sides[_wCur].toStore = false;
-  if (_flashCb) _flashCb(_flashCtx, _wCur, _wVal[_wCur], _wLed[_wCur]);
+  sideDone();
+}
+
+void ConfigPoller::sideDone() {
   _wTry = 0;
   _wPhase = 0;
   if (_wCur == 0 && _wSide[1]) {           // other side after the /W engine miss
@@ -275,7 +318,11 @@ void ConfigPoller::afterFlash() {
     _wAt = millis() + SIDE_GAP_MS;
     return;
   }
-  finishWrite(WriteState::Done, "Written and read back");   // read back twice before /W
+  // Read back twice before /W. Only one side: said so.
+  const char* msg = _wTiming ? "Back on BASE" : "Written and read back";
+  if (_wTiming && _wAbsent) msg = _wAbsent == 1 ? "Right back on BASE, left didn't answer" : "Left back on BASE, right didn't answer";
+  else if (!_wTiming && !((_wSide[0] || !fitted(0)) && (_wSide[1] || !fitted(1)))) msg = _wSide[0] ? "Left written and read back" : "Right written and read back";
+  finishWrite(WriteState::Done, msg);
 }
 
 void ConfigPoller::runStartup() {
@@ -309,9 +356,9 @@ void ConfigPoller::readReplies(int side) {
     const int f = fieldOf(letter);
     if (f < 0) continue;
     if (!s.have[f] || s.raw[f] != value) _changes++;
-    if (f == LED) {
-      s.ledTwice = s.have[f] && s.raw[f] == value;
-      if (s.have[f] && !s.ledTwice) _cfgSoon = true;   // changed or damaged: don't wait for the next sweep
+    if (f != PROP) {
+      s.twice[f] = s.have[f] && s.raw[f] == value;
+      if (s.have[f] && !s.twice[f]) _cfgSoon = true;   // changed or damaged: don't wait for the next sweep
     }
     s.raw[f] = value;
     s.have[f] = true;
@@ -337,27 +384,29 @@ void ConfigPoller::dropSilent() {
     Side& s = _sides[i];
     if (s.lastReply == 0 || millis() - s.lastReply < NO_DATA_MS) continue;
     s.lastReply = 0;
-    s.ledTwice = false;
     for (int f = 0; f < FIELDS; f++)
       if (f != FW) s.have[f] = false;
     _changes++;
   }
 }
 
-// Sweep (L ADV shift, R ADV shift, L max ADV, ..., L fw, R fw), then prop angle
+// Sweep (L ADV shift, R ADV shift, L max ADV, ..., the second round), then prop angle
 // alternating sides; the sweep repeats every REFRESH_MS.
 void ConfigPoller::sendNext() {
   int side;
   Emag::Request r;
-  while (_cfgIndex < SWEEP_LEN && SWEEP[_cfgIndex / 2] == FW && _sides[_cfgIndex % 2].have[FW])
-    _cfgIndex++;                           // already known: don't ask again
+  while (_cfgIndex < SWEEP_LEN) {          // already known, or nobody there: don't ask
+    const Field f = SWEEP[_cfgIndex / 2];
+    if (fitted(_cfgIndex % 2) && !(f == FW ? _sides[_cfgIndex % 2].have[FW] : _cfgIndex >= SECOND_ROUND && twice(_cfgIndex % 2, f))) break;
+    _cfgIndex++;
+  }
   if (_cfgIndex < SWEEP_LEN) {
-    if (_cfgIndex == 0) { _cfgAt = millis(); _cfgSoon = false; _fastProps = 2; }
+    if (_cfgIndex == (fitted(0) ? 0 : 1)) { _cfgAt = millis(); _cfgSoon = false; _fastProps = 2; }
     side = _cfgIndex % 2;
     r = REQUEST[SWEEP[_cfgIndex / 2]];
     _cfgIndex++;
   } else {
-    side = _propSide;
+    side = fitted(_propSide) ? _propSide : _propSide ^ 1;
     r = Emag::Request::AngularPosition;
     _propSide ^= 1;
     if (_fastProps > 0) _fastProps--;
@@ -407,7 +456,7 @@ bool ConfigPoller::retrySilent() {
     const int i = _retrySide;
     _retrySide ^= 1;                       // alternate, so one side can't starve the other
     Side& s = _sides[i];
-    if (live(i) || millis() - s.bypassMs < RETRY_MS) continue;
+    if (!fitted(i) || live(i) || millis() - s.bypassMs < RETRY_MS) continue;
     s.ign->send(Emag::bypassSetup());
     s.bypassMs = millis();
     _retryI0 = i;

@@ -25,3 +25,4 @@ void TdMonitor::update() {
 }
 
 void TdMonitor::setSideOff(bool left, bool right) { _calc.setSideOff(left, right, millis()); }
+void TdMonitor::setSwitching(bool on) { _calc.setSwitching(on, millis()); }

@@ -44,7 +44,7 @@ bool SupplyMonitor::begin() {
     case m5::Power_Class::pmic_axp2101:
       _chip = Chip::Axp2101;
       // M5Unified turns on the ADC for the voltages only (reg 0x30 = 0x0F); without bit 4
-      // the die temperature reads 0, which its formula shows as 385 C (CoreS3, 2026-11-24).
+      // the die temperature reads 0, which its formula shows as 385 C.
       M5.Power.Axp2101.bitOn(0x30, 0x10);
       break;
     default:                                    _chip = Chip::None;    break;

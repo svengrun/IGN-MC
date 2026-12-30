@@ -29,8 +29,9 @@ void DevicePrompt::askInstall(const char* newVersion, const char* running, size_
   draw();
 }
 
-void DevicePrompt::askReset(bool wifi) {
+void DevicePrompt::askReset(bool wifi, bool unread) {
   _wifi = wifi;
+  _unread = unread;
   _second = false;
   _kind = Kind::Reset;
   draw();
@@ -51,12 +52,13 @@ void DevicePrompt::draw() {
   Widgets::text(&fonts::Font2, "Settings go back to delivered,", cx, DIALOG.y + 62, middle_center, TFT_WHITE, BG);
   Widgets::text(&fonts::Font2, _wifi ? "Wi-Fi too: off, new AP password." : "Wi-Fi stays as it is.", cx,
                 DIALOG.y + 79, middle_center, _wifi ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE, BG);
-  Widgets::text(&fonts::Font2, "The unit restarts.", cx, DIALOG.y + 96, middle_center, TFT_LIGHTGREY, BG);
+  Widgets::text(&fonts::Font2, _unread ? "A timing preset may still be running." : "The unit restarts.", cx,
+                DIALOG.y + 96, middle_center, _unread ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_LIGHTGREY, BG);
   button(BTN_LEFT, "Cancel", false);
   drawResetButton();
 }
 
-// Red, not the usual blue: this one can't be undone. Second tap: yellow "Sure?" like Accept
+// Red, not the usual blue: this one can't be undone. Second tap: yellow "Sure?" like the Config banner
 // on the Config page.
 void DevicePrompt::drawResetButton() {
   const Rect& r = BTN_RIGHT;

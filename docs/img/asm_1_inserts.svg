@@ -4,7 +4,7 @@
 <text x="360.0" y="28.0" font-size="17" text-anchor="middle" font-weight="bold" fill="#222" ><tspan x="360.0" dy="0.0">Step 1: Heat-set the two #6-32 inserts</tspan></text>
 <text x="360.0" y="48.0" font-size="12" text-anchor="middle" font-weight="normal" fill="#555" ><tspan x="360.0" dy="0.0">Insert #6-32, L 1/4", D 5.4 mm. They go in from the back of the frame (the face that lies on the panel).</tspan></text>
 <rect x="85.3" y="130.3" width="229.4" height="229.4" rx="14.8" fill="#dfe4ea" stroke="#4d5966" stroke-width="1.5" />
-<polygon points="220.0,194.3 180.0,199.9 180.0,290.1 220.0,295.7" fill="#fff" stroke="#4d5966" stroke-width="1.2" stroke-linejoin="round" />
+<polygon points="180.0,194.3 220.0,199.9 220.0,290.1 180.0,295.7" fill="#fff" stroke="#4d5966" stroke-width="1.2" stroke-linejoin="round" />
 <circle cx="200.0" cy="183.4" r="6.1" fill="#fff" stroke="#4d5966" stroke-width="1.2" />
 <circle cx="200.0" cy="306.6" r="6.1" fill="#fff" stroke="#4d5966" stroke-width="1.2" />
 <circle cx="281.4" cy="163.6" r="11.5" fill="#c9d1da" stroke="#4d5966" stroke-width="1.2" />

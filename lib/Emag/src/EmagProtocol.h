@@ -33,7 +33,7 @@ inline uint8_t  shiftRaw(int8_t steps)     { return steps < 0 ? (uint8_t)(0xFF +
 // That is its own generator, or the aircraft bus while the generator gives less
 // (automatic switch-over), e.g. engine stopped or slow. Not the bus voltage.
 // raw / 10 + 0.5 V: measured with a meter on real P-Mags, raw 0x86 (134) at
-// 13.9 V (2026-11-13). One point only, so the scale is assumed to be 0.1 V.
+// 13.9 V. One point only, so the scale is assumed to be 0.1 V.
 inline float    pMagVolts(uint8_t raw)      { return raw / 10.0f + 0.5f; }   // /w reply
 inline float    propAngleDeg(uint8_t raw)  { return raw * PROP_DEG_PER_STEP; }   // /p reply, 0..360
 inline int      celsiusToF(int c)          { return c * 9 / 5 + 32; }
@@ -136,7 +136,7 @@ struct StreamFrame {
   float targetAdvanceDeg() const  { return stepsToDeg(targetAdvance); }
   bool  hasCoils() const          { return count >= FRAME_BYTES; }
   // Switched off (mag check, or the switch off with the engine stopped). Found in flight
-  // logs (2026-11-26): mode 1 on the side that was off in every mag check, matching the
+  // logs: mode 1 on the side that was off in every mag check, matching the
   // TD sign. The P-Mag keeps sending coil data while off; it isn't valid then.
   bool  switchedOff() const       { return count >= 5 && mode == 1; }
   // Same scale as the /w reply (raw / 10 + 0.5): generator or bus, whichever the

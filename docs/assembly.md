@@ -1,11 +1,11 @@
 ---
 title: "IGN-MC Assembly and Installation"
-subtitle: "Building the unit from the frame, the adapter board (PCBA rev A) and an M5Stack Core2 v1.3 or CoreS3"
+subtitle: "Building the unit from the frame, the adapter board (rev B or rev A) and an M5Stack Core2 v1.3 or CoreS3"
 ---
 
 <!--
 Kept as a separate document from manual.md (assembly and installation only).
-Drawings: docs/img/asm_*.svg, made by tools/asm_drawings.py from the rev 21 frame and PCBA rev A dimensions
+Drawings: docs/img/asm_*.svg, made by tools/asm_drawings.py from the rev 21 frame and the dimensions of both boards
 (run it again after changing it; it overwrites the asm_*.svg files).
 -->
 
@@ -19,29 +19,30 @@ Drawings: docs/img/asm_*.svg, made by tools/asm_drawings.py from the rev 21 fram
   you handle the board or the Core2 / CoreS3.
 - The lithium battery (if the unit has one) comes out in step 6. Don't bend,
   puncture or short it.
-- The steps are written for the Core2; a CoreS3 goes together the same way,
-  except step 6. The frame was made and checked with a Core2: the CoreS3 has
-  the same outline, but check that it seats and the screws reach before you
-  tighten them.
+- The Core2 and the CoreS3 both fit the frame and go together the same way, except
+  step 6.
 - Don't connect any power (aircraft or USB) until step 8 is done. The first
-  power-up is on USB, to install the firmware (step 8a).
+  power-up is on USB, to install the firmware (step 9).
+- **Rev B or rev A?** The name is printed on the board: "IGN-MC adapter rev B" or
+  "PMag M5 Stack Core 2 adapter rev A". Outline, holes, connectors and steps are the
+  same; what tells the two sides apart is not ([section 3](#3-adapter-board)).
 
 ## 1.1 Parts
 
 | Part | Qty | Notes |
-|---|---|---|
+|--------------------|---|--------------------------|
 | Printed frame | 1 | `mech/Core2_Panel_Adapter_rev21_print.stl` (one solid, ready to slice) |
-| Adapter board, PCBA rev A | 1 | SMT parts fitted by the assembler; J1 and J2 not fitted |
-| J1: DA-15 female, vertical PCB mount | 1 | NorComp 172-015-213R011 |
+| Adapter board, rev B or rev A | 1 | SMT parts fitted by the assembler; J1 and J2 not fitted |
+| J1: DA-15 female, vertical PCB mount | 1 | NorComp 172-015-213R011 (Digi-Key 37-172-015-213R011-ND) |
 | 4-40 jackposts | 2 | Hold the DA-15 in the frame; the harness plug screws into them |
-| J2: 2 × 15 pin header, 2.54 mm | 1 | Sullins PRPC015DAAN-RC |
+| J2: 2 × 15 pin header, 2.54 mm | 1 | Sullins PRPC015DAAN-RC (Digi-Key 35-PRPC015DAAN-RC-ND) |
 | M5Stack Core2 v1.3, CoreS3, CoreS3 Lite or CoreS3 SE | 1 | Back plate or cover and battery (if any) removed (step 6) |
 | Heat-set insert #6-32, L 1/4", D 5.4 mm | 2 | |
 | Screw M1.7 × 5 | 4 | Board to frame (H1 to H4) |
-| Screw M3 × 18 | 1 | Core2 / CoreS3, top-left corner (seen from the front) |
-| Screw M3 × 22 | 1 | Core2 / CoreS3, bottom-right corner (seen from the front) |
-| Threaded rod #6-32 × 3/4" | 2 | Into the inserts; they go through the panel |
-| Serrated flange nut #6-32, 18-8 stainless | 2 | Behind the panel |
+| Screw M3 × 18, flat head, hex drive, 18-8 stainless | 1 | Core2 / CoreS3, top-left corner (seen from the front). McMaster-Carr [92125A135](https://www.mcmaster.com/92125A135/) |
+| Screw M3 × 22, flat head, hex drive, 18-8 stainless | 1 | Core2 / CoreS3, bottom-right corner (seen from the front). McMaster-Carr [92125A371](https://www.mcmaster.com/92125A371/) |
+| Threaded rod #6-32 × 3/4", 18-8 stainless | 2 | Into the inserts; they go through the panel. McMaster-Carr [95412A872](https://www.mcmaster.com/95412A872/) |
+| Serrated flange nut #6-32, 18-8 stainless | 2 | Behind the panel. McMaster-Carr [93776A370](https://www.mcmaster.com/93776A370/) |
 | Loctite 243 (medium strength, blue) | | Rods into the inserts |
 | Grove port plug (optional) | 1 | There is a 3D printable plug to cover the unused Grove port on the side of the Core2 / CoreS3 on MakerWorld: [Grove Port Cap](https://makerworld.com/en/models/3002916-grove-port-cap-for-m5stack-stick-series). Not part of this project. |
 
@@ -51,19 +52,10 @@ Drawings: docs/img/asm_*.svg, made by tools/asm_drawings.py from the rev 21 fram
   normal tip for the connectors. Solder and flux.
 - Flush cutters.
 - Isopropyl alcohol (IPA) and a small brush.
-- Screwdrivers for M1.7 and M3 screws, a nut driver for the jackposts.
-
-## 1.3 The steps
-
-1. Heat-set the two inserts into the frame
-2. Solder the 30-pin M-Bus header (J2)
-3. Fit and solder the DA-15 (J1), with the frame as the jig
-4. Trim the DA-15 pins, clean the board
-5. Screw the board into the frame
-6. Open the unit and take out the battery, if it has one
-7. Put the Core2 / CoreS3 on the header
-8. Screw the Core2 / CoreS3 to the frame, then install the firmware and check the unit (8a)
-9. Threaded rods into the inserts, then into the panel
+- A screwdriver for the M1.7 screws, a 2 mm hex key for the M3 screws, a nut driver for the
+  jackposts.
+- A multimeter.
+- A male DA-15 plug, to line up the pins while you solder (step 3). The harness plug will do.
 
 # 2. Frame
 
@@ -84,30 +76,37 @@ Drawings: docs/img/asm_*.svg, made by tools/asm_drawings.py from the rev 21 fram
 that go through the panel's instrument mounting holes. An insert that goes
 in at an angle makes its rod lean, and the unit won't fit the panel holes.
 
-- Keep the iron square to the face the whole time. If you can, use a drill
-  press or an insert press to guide the iron.
-- An insert that stands out of the back face stops the frame from lying flat
-  on the panel. Press it level with the face while the plastic is still soft.
-- Don't push deeper than flush: only 0.6 mm of plastic closes the hole
-  behind the insert.
-- Check: screw a #6-32 screw or one of the rods into each insert (without
-  Loctite). It must stand square to the face. Take it out again.
+- Keep the iron square to the face. A drill press or an insert press helps.
+- An insert that stands out keeps the frame off the panel: press it level while the
+  plastic is soft. Don't go deeper than flush, only 0.6 mm of plastic closes the hole.
+- Check: screw a rod into each insert (without Loctite). It must stand square to the
+  face. Take it out again.
 
 # 3. Adapter board
 
-The board has parts on both sides. The side with the two large white
-optocouplers (U4, U5) is the **bottom**: it faces the frame and the panel.
-The M-Bus header goes on the other side, the **top**, where the Core2 / CoreS3 sits.
+The board has parts on both sides, and each connector fits into its holes from either
+side. **Find out which side is which before you solder:** with a connector on the wrong
+side the board can't be used until it is unsoldered again.
+
+![](img/asm_0_sides.svg)
+
+| | Unit side (M-Bus header J2) | Panel side (DA-15 J1) |
+|----|------------|--------------|
+| **Rev B** | "M-BUS HEADER THIS SIDE" and "DA-15 OTHER SIDE" | "DA-15 THIS SIDE", "M-BUS HEADER OTHER SIDE" and the board's name |
+| **Rev A** | "J2" next to the header's outline | The two large optocouplers (U4, U5) and the board's name |
+
+Rev B has no optocouplers, so go by the printing.
 
 ## Step 2: Solder the M-Bus header (J2)
 
 ![](img/asm_2_header.svg)
 
-1. Put the header into its 30 holes from the **top** (the side without the
-   optocouplers): **short pins** into the board, long pins pointing up.
+1. Put the header into its 30 holes from the **unit side** (rev B: "M-BUS HEADER THIS
+   SIDE"; rev A: the side without the optocouplers): **short pins** into the board, long
+   pins pointing up.
 2. The black plastic must lie **flat on the board** along its whole length,
    and the pins must be square to the board.
-3. Solder one pin at each end, on the bottom (optocoupler) side.
+3. Solder one pin at each end, on the panel side.
 4. Check again: flat, square, no gap under the plastic. If not, reheat one
    pin and press the header down.
 5. Solder the other 28 pins.
@@ -126,32 +125,55 @@ connector may not line up with the frame and the board won't sit right.
 1. Lay the frame on the bench with its open side up (back face down).
 2. Put the DA-15 into the frame: the metal shell goes down through the
    D-shaped window, and the flange lies in its pocket in the floor of the
-   frame. **The D fits one way round only**: the wide side of the D goes
-   where the drawing shows it. Don't force it.
-3. Put the board on top, **optocouplers facing down**, so the 15 DA-15 pins
-   come up through their holes in the board.
+   frame. **Check the direction:** the wide side of the D
+   goes to the wide side of the window. The connector also goes in the wrong way round,
+   with hardly any force, so look before you go on.
+3. Put the board on top, **panel side down** (rev B: "DA-15 THIS SIDE" faces the
+   frame; rev A: the optocouplers do), so the 15 DA-15 pins come up through their holes.
+   The wide side of the D is then on the side of the M-Bus header.
 4. Press the board down. It must lie **flat in the frame**: on the four
    supports and on the DA-15, with no gap at any corner.
 5. Turn the frame over carefully, holding the board in place, and screw the
    two **4-40 jackposts** in from the back, through the frame and the
    flange into the DA-15. Snug only: they clamp the connector square to the
    frame, which sets its position for soldering.
-6. Turn the frame back over. Check once more that the board is flat.
-7. Solder all 15 DA-15 pins from the top.
-8. Take out the jackposts and lift the board with the DA-15 out of the
+6. **Plug a male DA-15 all the way into the connector.** The contacts have some play in
+   the connector, and the plug holds them in line while you solder. Without it they can
+   set out of line, and the harness plug then goes in badly.
+7. Turn the frame back over and rest it on two blocks, so that it doesn't stand on the
+   plug. Check once more that the board is flat.
+8. Solder all 15 DA-15 pins from the unit side. Leave the plug in until the joints are
+   cold.
+9. Take out the plug and the jackposts and lift the board with the DA-15 out of the
    frame.
 
-## Step 4: Trim the DA-15 pins, clean the board
+## Step 4: Trim the DA-15 pins, clean and check the board
 
 ![](img/asm_4_trim_clean.svg)
 
-1. Trim the DA-15 pins on the top side with flush cutters, close to the
+1. Trim the DA-15 pins on the unit side with flush cutters, close to the
    solder joints: no more than about 1 mm should stick out. The Core2 / CoreS3 sits
    directly on this side of the board.
 2. Clean off the flux on **both** sides with isopropyl alcohol and a brush.
 3. Let the board dry completely.
 4. Look over every joint of J1 and J2: shiny, no bridges between pins, no
    solder balls.
+
+![](img/asm_4_meter.svg)
+
+**Then check with a multimeter on continuity**, with no unit and no power on the board. A
+solder bridge next to the 5 V pin can damage the unit.
+
+| Measure | Must |
+|----------------------------|--------|
+| DA-15 pin 13 to M-Bus 1, 3 and 5 | beep: ground |
+| DA-15 pin 5 (+12 V) to pin 13, and to the pins next to it | not beep |
+| Rev B: DA-15 pin 11 (backup) to pin 13, and to the pins next to it | not beep |
+| M-Bus 28 (5 V) to 26, 27, 29, 30 and to ground | not beep |
+| M-Bus 12 (3.3 V) to 10, 11, 13, 14 and to ground | not beep |
+
+A short beep that stops at once is a capacitor charging. If it keeps beeping, find the
+bridge before you go on.
 
 ## Step 5: Screw the board into the frame
 
@@ -192,12 +214,13 @@ Its battery sits in the base plate, so it comes off with it.
 
 ### CoreS3 SE
 
-<!-- TODO: check on a real CoreS3 SE (cover, screws, fit in the frame) -->
 The CoreS3 SE has no battery: only the back plate comes off.
 
 1. Unplug USB.
 2. Remove the screws that hold the back plate and lift the back plate off.
 3. Put the back plate and its screws aside; they aren't used.
+
+### All units
 
 IGN-MC is built to run without a battery: the unit runs only while it has
 aircraft or USB power, and the firmware does not support a battery.
@@ -229,10 +252,10 @@ as power is applied.
 
 The two M3 screws have **different lengths**:
 
-| Corner, seen from the front (screen up; at the bottom: the Core2's red buttons or the CoreS3's red circle) | Screw |
-|---|---|
+| Corner, seen from the front (screen up; below it: the Core2's red buttons, or the CoreS3's camera with the red circle around it) | Screw |
+|----------------------------|--------|
 | Top-left | **M3 × 18** |
-| Bottom-right (near the red buttons / red circle) | **M3 × 22** |
+| Bottom-right | **M3 × 22** |
 
 1. Hold the Core2 / CoreS3 down on the frame and turn the unit over.
 2. Put each screw in from the back, through the frame and the board (H5 /
@@ -242,7 +265,7 @@ The two M3 screws have **different lengths**:
 4. The screw heads must sit fully in their recesses (6.2 mm wide, 2 mm
    deep): the back of the frame lies flat on the panel.
 
-## Step 8a: Install the firmware and check the unit
+## Step 9: Install the firmware and check the unit
 
 A new Core2 or CoreS3 doesn't have the IGN-MC firmware yet. The first install has to
 be done over USB from a computer; later updates can come from the SD card or
@@ -260,14 +283,30 @@ the web page. The computer used needs to have any python3 (3.7 or newer) install
    zip. Python and USB drivers: see the README in the folder.
 4. Check the unit on USB power: it starts, shows "Checking tach..." and
    then the Config page.
+5. **Rev B:** open the unit's web page (user manual, section 7.1). Its header must say
+   **Adapter rev B**. If it says rev A, look at the M-Bus header's solder joints and at
+   how the unit sits on it. If it names no board, the firmware is too old for rev B's
+   discrete alert output and lighting bus input.
 
-Don't install the unit in the panel until both checks pass.
+Don't install the unit in the panel until these checks pass.
+
+### Optional, rev B: automatic board test
+
+If you have an electronics bench, `tools/revb_board.py` in the repository tests the board
+through its DA-15 in about 1.5 minutes: power inputs, 5 V, serial ports, tach inputs,
+discrete alert output, lighting bus and the switch-off voltage. It ends with PASS or FAIL and names
+what failed.
+
+It needs two power supplies (one with two channels), a two-channel signal generator, an
+oscilloscope and two USB to RS-232 adapters, and is written for certain models. Equipment,
+wiring and use are in `tools/revb_board.md`. Without a bench, the multimeter check in step 4
+and the checks above have to do.
 
 # 5. Installing in the panel
 
-## Step 9: Threaded rods and panel
+## Step 10: Threaded rods and panel
 
-![](img/asm_9_rods_panel.svg)
+![](img/asm_10_rods_panel.svg)
 
 The unit fits a standard 2-1/4" instrument hole. The DA-15 goes through the
 instrument hole, and the two threaded rods through two of the instrument's
@@ -283,5 +322,8 @@ four mounting holes (diagonally opposite).
    holes, the DA-15 through the instrument hole.
 5. Behind the panel, put a #6-32 serrated flange nut on each rod and tighten
    it snug.
-6. Plug in the harness and screw its plug to the jackposts. The pin-out is
-   in the user manual (DA-15 connector).
+6. Plug in the harness and screw its plug to the jackposts.
+
+**Next, in the user manual:** the quick start (section 2), the wiring with its fuses and
+ground rule (3.4), and the check for swapped left and right wires on the first engine run
+(3.7).

@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 455" width="1160" height="455" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="5 V protection U6 with over-voltage divider, current limit resistor and bleed resistor">
+<rect width="1160" height="455" fill="#fff"/>
+<circle cx="60" cy="120" r="7" fill="#fff" stroke="#222" stroke-width="2.5"/>
+<text x="44" y="74" font-size="18" fill="#222" text-anchor="start" font-weight="700">From the converter</text>
+<text x="44" y="96" font-size="16" fill="#666" text-anchor="start" font-weight="400">5V3</text>
+<path d="M67 120H150" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M150 120l6 -13 l12 26 l12 -26 l12 26 l12 -26 l12 26 l6 -13" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M222 120H610" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="186" y="156" font-size="17" fill="#222" text-anchor="middle" font-weight="700">R17</text>
+<text x="186" y="177" font-size="16" fill="#222" text-anchor="middle" font-weight="400">0 Ω</text>
+<circle cx="275" cy="120" r="5" fill="#222"/>
+<path d="M275 120V167M255 167H295M255 179H295M275 179V226" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M275 226V240M259 240H291M265 247H285M271 254H279" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="301" y="170" font-size="17" fill="#222" text-anchor="start" font-weight="700">C7</text>
+<text x="301" y="191" font-size="16" fill="#222" text-anchor="start" font-weight="400">10 µF</text>
+<circle cx="410" cy="120" r="5" fill="#222"/>
+<path d="M410 120V155l12 5l-24 10l24 10l-24 10l24 10l-24 10l12 5V250" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="410" cy="250" r="5" fill="#222"/>
+<path d="M410 250V273l12 5l-24 10l24 10l-24 10l24 10l-24 10l12 5V356" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M410 356V370M394 370H426M400 377H420M406 384H414" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="434" y="182" font-size="17" fill="#222" text-anchor="start" font-weight="700">R30</text>
+<text x="434" y="203" font-size="16" fill="#222" text-anchor="start" font-weight="400">120k</text>
+<text x="386" y="304" font-size="17" fill="#222" text-anchor="end" font-weight="700">R31</text>
+<text x="386" y="325" font-size="16" fill="#222" text-anchor="end" font-weight="400">30k</text>
+<path d="M410 250H610" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="410" y="412" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">off above 6.0 V</text>
+<circle cx="540" cy="120" r="5" fill="#222"/>
+<path d="M540 120V130l12 5l-24 10l24 10l-24 10l24 10l-24 10l12 5V200" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M540 200H610" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="562" y="156" font-size="17" fill="#222" text-anchor="start" font-weight="700">R29</text>
+<text x="562" y="177" font-size="15" fill="#222" text-anchor="start" font-weight="400">470k</text>
+<path d="M610 300H560" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M560 300V308l12 5l-24 10l24 10l-24 10l24 10l-24 10l12 5V376" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M560 376V390M544 390H576M550 397H570M556 404H564" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="536" y="340" font-size="17" fill="#222" text-anchor="end" font-weight="700">R32</text>
+<text x="536" y="361" font-size="16" fill="#222" text-anchor="end" font-weight="400">1.8k</text>
+<text x="560" y="432" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">limit 1.86 A</text>
+<rect x="610" y="80" width="190" height="250" rx="6" fill="#eef4fd" stroke="#222" stroke-width="2.5"/>
+<text x="705.0" y="205.0" font-size="20" fill="#222" text-anchor="middle" font-weight="700">U6</text>
+<text x="705.0" y="227.0" font-size="16" fill="#222" text-anchor="middle" font-weight="400">TPS259470A</text>
+<path d="M720 330V376" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M720 376V390M704 390H736M710 397H730M716 404H724" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="622" y="126" font-size="15" fill="#666" text-anchor="start" font-weight="400">IN</text>
+<text x="622" y="206" font-size="15" fill="#666" text-anchor="start" font-weight="400">EN</text>
+<text x="622" y="256" font-size="15" fill="#666" text-anchor="start" font-weight="400">OVLO</text>
+<text x="622" y="306" font-size="15" fill="#666" text-anchor="start" font-weight="400">ILM</text>
+<text x="788" y="126" font-size="15" fill="#666" text-anchor="end" font-weight="400">OUT</text>
+<path d="M800 120H1093" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="860" cy="120" r="5" fill="#222"/>
+<path d="M860 120V167M840 167H880M840 179H880M860 179V226" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M860 226V240M844 240H876M850 247H870M856 254H864" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="886" y="170" font-size="17" fill="#222" text-anchor="start" font-weight="700">C25</text>
+<text x="886" y="191" font-size="16" fill="#222" text-anchor="start" font-weight="400">1 µF</text>
+<path d="M900 120V86" stroke="#0b57d0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="900" cy="79" r="7" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="900" y="64" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">5V</text>
+<circle cx="985" cy="120" r="5" fill="#222"/>
+<path d="M985 120V143l12 5l-24 10l24 10l-24 10l24 10l-24 10l12 5V226" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M985 226V240M969 240H1001M975 247H995M981 254H989" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="1009" y="170" font-size="17" fill="#222" text-anchor="start" font-weight="700">R16</text>
+<text x="1009" y="191" font-size="16" fill="#222" text-anchor="start" font-weight="400">2.2k</text>
+<text x="985" y="284" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">empties the line after a switch-off</text>
+<circle cx="1100" cy="120" r="7" fill="#fff" stroke="#222" stroke-width="2.5"/>
+<text x="1116" y="74" font-size="18" fill="#222" text-anchor="end" font-weight="700">To the unit</text>
+<text x="1116" y="96" font-size="16" fill="#666" text-anchor="end" font-weight="400">M-Bus 28</text>
+</svg>

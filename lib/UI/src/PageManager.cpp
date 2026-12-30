@@ -94,6 +94,7 @@ void PageManager::handleButtons() {
   bool a = M5.BtnA.wasPressed(), b = M5.BtnB.wasPressed(), c = M5.BtnC.wasPressed();
   if (!(a || b || c)) return;
   Page* target = a ? _buttonPages[0] : b ? _buttonPages[1] : _buttonPages[2];
+  if (target && target == _altFor && !target->available() && _alt && _alt->available()) target = _alt;
   // Already shown counts as done; a blocked page (engine lock) as refused.
   if (target == _pages[_current] || show(target)) Feedback::click();
   else                                           Feedback::refuse();

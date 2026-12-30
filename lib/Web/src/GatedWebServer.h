@@ -5,7 +5,7 @@
 // Arduino's WebServer without its waits on the network. The stock server reads a
 // request and writes the reply inside handleClient(), that is inside loop(): a
 // packet lost on Wi-Fi stopped the display, the touch and the TD for up to 5 s
-// (measured 2026-12-18), and a reply bigger than the socket's buffer could too.
+// (measured), and a reply bigger than the socket's buffer could too.
 //
 //   Receiving: new connections are held here and read without waiting. The server
 //   gets one only once its request is complete (RequestCheck); until then, the

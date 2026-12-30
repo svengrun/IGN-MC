@@ -21,6 +21,7 @@
 // poll() consumes the port's input, so only one user
 // (the visible page) should drive an ignition at a time.
 
+#include "CoilWatch.h"
 #include "EmagProtocol.h"
 #include "RpmFilter.h"
 #include "Rs232Port.h"
@@ -37,6 +38,11 @@ public:
 
   Rs232Port& port() { return _port; }
 
+  // No ignition on this port (DisplaySettings::fitted): nothing is sent and what comes in is
+  // dropped. The stream mode asked for is remembered: fitted again, the stall restart starts it.
+  void setFitted(bool on);
+  bool fitted() const { return _fitted; }
+
   // send() blocks for CMD_GAP_MS; everything else returns at once.
   bool send(const Emag::Command& c);                  // false if the port is not open
   bool setStreamMode(Emag::StreamMode m);             // also restarts the stream if it stalls
@@ -50,17 +56,21 @@ public:
   // The stream's rpm without single wrong values (RpmFilter): for display and calculations.
   // frame().rpm is as received (engine lock).
   uint16_t                 rpm() const { return _rpm.rpm(); }
+  // Coil data that stopped changing with the engine turning (CoilWatch).
+  const CoilWatch&         coils() const { return _coils; }
   const char*              line() const { return _parser.line(); }
   uint32_t                 lastFrameMs() const { return _lastFrameMs; }   // 0 = none yet
   uint32_t                 streamRestarts() const { return _restarts; }
 
 private:
   Rs232Port&       _port;
+  bool             _fitted = true;
   Emag::Parser     _parser;
   Emag::StreamMode _stream = Emag::StreamMode::Off;
   uint32_t         _lastFrameMs = 0;
   uint32_t         _lastStartMs = 0;
   RpmFilter        _rpm;
+  CoilWatch        _coils;
   // Both ignitions: never two restarts close together (500 ms between the sides' commands).
   static constexpr uint32_t RESTART_GAP_MS = 650;
   inline static uint32_t _restartMs = 0;

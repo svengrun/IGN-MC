@@ -15,7 +15,8 @@ public:
   void putUShort(const char* k, uint16_t v) { nvs()[k] = std::string((const char*)&v, 2); }
   size_t getBytesLength(const char* k) { return nvs().count(k) ? nvs()[k].size() : 0; }
   size_t getBytes(const char* k, void* b, size_t n) { memcpy(b, nvs()[k].data(), n); return n; }
-  void putBytes(const char* k, const void* b, size_t n) { nvs()[k] = std::string((const char*)b, n); }
+  size_t putBytes(const char* k, const void* b, size_t n) { if (full()) return 0; nvs()[k] = std::string((const char*)b, n); return n; }
+  static bool& full() { static bool f = false; return f; }   // set: nothing can be stored
   void remove(const char* k) { nvs().erase(k); }
 private:
   static std::map<std::string, std::string>& nvs() { static std::map<std::string, std::string> m; return m; }

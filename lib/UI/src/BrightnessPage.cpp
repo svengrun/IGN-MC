@@ -44,25 +44,51 @@ constexpr Rect HIT_MANUAL = {  0, 32, 160, 56};
 constexpr Rect HIT_AUTO   = {160, 32, 160, 56};
 constexpr int  TRACK_X = 30, TRACK_W = 260, TRACK_H = 10;
 // Only a touch this close to the knob (x) grabs it; elsewhere on the bar a swipe changes page
-// (a full-width grab caught too many page swipes, user's choice 2026-11-24).
+// (a full-width grab caught too many page swipes).
 constexpr int  KNOB_GRAB = 35;
+constexpr uint16_t LB_AMBER = 0xBC21;   // ~ #b8860b: "LIGHTING BUS" pill while it is in control
 constexpr uint16_t SELECTED = 0x2A73;   // ~ #2a4f97, as the Setup page's primary buttons
 }  // namespace
 
 const Layout1& BrightnessPage::layout() const {
-  return !_b.hasSensor() ? PLAIN : _b.autoMode() ? AUTO : MODES;
+  return !_b.hasSensor() ? PLAIN : _b.autoMode() && !_b.controlled() ? AUTO : MODES;
+}
+
+// The slider sets an offset: Auto's, or the lighting bus's while it is in control.
+bool BrightnessPage::offsetMode() const {
+  return !_b.previewing() && (_b.dimmerActive() || _b.autoMode());
+}
+
+void BrightnessPage::repaint() {
+  if (ctlState() != _shownCtl) M5.Display.fillRect(0, 0, Layout::SCREEN_W, Layout::CONTENT_H, TFT_BLACK);
+  onEnter();
+}
+
+int BrightnessPage::ctlState() const {
+  return _b.previewing() ? 2 : _b.dimmerActive() ? 1 : 0;
 }
 
 void BrightnessPage::onEnter() {
+  _shownCtl = ctlState();
   M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
   M5.Display.setTextDatum(middle_center);
   M5.Display.setTextSize(2);
-  M5.Display.drawString("Display", 160, _b.hasSensor() ? 18 : 24);
+  const int titleY = _b.hasSensor() ? 18 : 24;
+  if (ctlState() == 1) {   // the lighting bus sets the brightness: amber pill beside the title
+    M5.Display.drawString("Display", 116, titleY);
+    M5.Display.fillRoundRect(166, titleY - 8, 82, 16, 8, LB_AMBER);
+    M5.Display.setTextSize(1);
+    M5.Display.setTextColor(TFT_BLACK, LB_AMBER);
+    M5.Display.drawString("LIGHTING BUS", 207, titleY);
+    M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
+  } else {
+    M5.Display.drawString("Display", 160, titleY);
+  }
   if (_b.hasSensor()) drawModes();
   drawSlider();
   Widgets::drawButton(layout().minus, "-", TFT_DARKGREY);
   Widgets::drawButton(layout().plus,  "+", TFT_DARKGREY);
-  if (_b.autoMode()) drawHold();
+  if (_b.autoMode() && !_b.controlled()) drawHold();
 }
 
 // Auto only: hold the brightness while the proximity sensor sees a hand.
@@ -93,7 +119,7 @@ void BrightnessPage::drawSlider() {
   M5.Display.setTextDatum(middle_center);
   M5.Display.setTextSize(3);
   const int ty = L.trackY + TRACK_H / 2;
-  if (!_b.autoMode()) {
+  if (!offsetMode()) {
     M5.Display.drawString(String(_b.percent()) + " %", 160, L.labelY);
     const int knobX = this->knobX();
     M5.Display.fillRoundRect(TRACK_X, L.trackY, TRACK_W, TRACK_H, 5, TFT_DARKGREY);
@@ -107,10 +133,11 @@ void BrightnessPage::drawSlider() {
       M5.Display.fillRect(mx - 1, L.trackY - 4, 2, TRACK_H + 8, TFT_LIGHTGREY);
     }
     M5.Display.fillCircle(knobX, ty, 14, TFT_WHITE);
-    if (_b.lightCd() > 0) drawInfo();   // CoreS3 Manual: the screen's light (no sensor reading)
+    // CoreS3 Manual: the screen's light (no sensor reading); lighting bus: its reading
+    if (_b.lightCd() > 0 || _b.lightingBusOn() || _b.controlled()) drawInfo();
   } else {
     char s[16];
-    snprintf(s, sizeof(s), "Offset %+d", _b.offset());
+    snprintf(s, sizeof(s), "Offset %+d", _b.dimmerActive() ? _b.lbOffset() : _b.offset());
     M5.Display.drawString(s, 160, L.labelY);
     const int mid = TRACK_X + TRACK_W / 2;
     const int knobX = this->knobX();
@@ -127,7 +154,16 @@ void BrightnessPage::drawSlider() {
 void BrightnessPage::drawInfo() {
   const Layout1& L = layout();
   char s[96], scr[24];
-  if (!_b.autoMode()) {   // Manual (CoreS3): only the screen's light
+  uint16_t colour = _b.held() ? TFT_YELLOW : TFT_LIGHTGREY;
+  _shownDimV = (int)(_b.dimmerVolts() * 10 + 0.5f);
+  if (_b.previewing()) {
+    snprintf(s, sizeof(s), "Calibration from the web page");
+    colour = TFT_YELLOW;
+  } else if (_b.dimmerActive()) {
+    snprintf(s, sizeof(s), "Screen %d %%, lighting bus %.1f V", _b.percent(), _b.dimmerVolts());
+  } else if (_b.lightingBusOn() && !_b.autoMode()) {   // Manual below the off point
+    snprintf(s, sizeof(s), "Lighting bus %.1f V, off below %.1f V", _b.dimmerVolts(), _b.curve().offVolts());
+  } else if (!_b.autoMode()) {   // Manual (CoreS3): only the screen's light
     snprintf(s, sizeof(s), "Screen light %.*f cd/m2", _b.lightCd() < 10 ? 1 : 0, _b.lightCd());
   } else {
     if (_b.lightCd() > 0)   // CoreS3: the screen's light (cd/m²) too ("m2": Font2 is ASCII)
@@ -141,7 +177,7 @@ void BrightnessPage::drawInfo() {
   M5.Display.setFont(&fonts::Font2);
   M5.Display.setTextSize(1);
   M5.Display.setTextDatum(middle_center);
-  M5.Display.setTextColor(_b.held() ? TFT_YELLOW : TFT_LIGHTGREY, TFT_BLACK);
+  M5.Display.setTextColor(colour, TFT_BLACK);
   M5.Display.fillRect(0, L.infoY - 8, Layout::SCREEN_W, 16, TFT_BLACK);
   M5.Display.drawString(s, 160, L.infoY);
   M5.Display.setFont(&fonts::Font0);
@@ -152,6 +188,19 @@ void BrightnessPage::drawInfo() {
 }
 
 void BrightnessPage::update() {
+  if (ctlState() != _shownCtl) {   // the lighting bus took over / let go, or a preview started / ended
+    M5.Display.fillRect(0, 0, Layout::SCREEN_W, Layout::CONTENT_H, TFT_BLACK);
+    onEnter();
+    return;
+  }
+  if (_b.controlled()) {           // its percent and reading
+    if (millis() - _infoAt >= 250 && (_b.percent() != _shownPct || (int)(_b.dimmerVolts() * 10 + 0.5f) != _shownDimV))
+      drawSlider();
+    return;
+  }
+  if (_b.lightingBusOn() && !_b.autoMode() && millis() - _infoAt >= 500
+      && (int)(_b.dimmerVolts() * 10 + 0.5f) != _shownDimV)
+    drawInfo();
   if (_b.lowest() != _shownLowest) {   // changed on the web page (a manual value below it went up)
     if (!_b.autoMode()) drawSlider();
     _shownLowest = _b.lowest();
@@ -164,9 +213,9 @@ void BrightnessPage::update() {
 }
 
 int BrightnessPage::knobX() const {
-  if (_b.autoMode()) {
+  if (offsetMode()) {
     const int minO = BrightnessControl::MIN_OFFSET, maxO = BrightnessControl::MAX_OFFSET;
-    return TRACK_X + (_b.offset() - minO) * TRACK_W / (maxO - minO);
+    return TRACK_X + ((_b.dimmerActive() ? _b.lbOffset() : _b.offset()) - minO) * TRACK_W / (maxO - minO);
   }
   return xForPercent(_b.percent());
 }
@@ -177,11 +226,11 @@ int BrightnessPage::xForPercent(int pct) const {
 }
 
 void BrightnessPage::setFromX(int x) {
-  if (_b.autoMode()) {
+  if (offsetMode()) {
     const int minO = BrightnessControl::MIN_OFFSET, maxO = BrightnessControl::MAX_OFFSET;
     int off = minO + ((x - TRACK_X) * (maxO - minO) + TRACK_W / 2) / TRACK_W;
     if (abs(off) <= 2) off = 0;   // easy to get back to 0
-    if (_b.setOffset(off)) drawSlider();
+    if (_b.dimmerActive() ? _b.setLbOffset(off) : _b.setOffset(off)) drawSlider();
     return;
   }
   const int minP = BrightnessControl::MIN_PCT, maxP = BrightnessControl::MAX_PCT;
@@ -199,6 +248,7 @@ void BrightnessPage::setFromX(int x) {
 }
 
 bool BrightnessPage::onTouchDown(int x, int y) {
+  if (_b.previewing()) return false;   // the web page's calibration sets it now
   const int k = knobX();
   if (!layout().band.contains(x, y) || abs(x - k) > KNOB_GRAB) return false;   // swipe / tap
   Feedback::click();
@@ -221,20 +271,25 @@ void BrightnessPage::onTap(int x, int y) {
     onEnter();
     return;
   }
-  if (_b.autoMode() && HIT_HOLD.contains(x, y)) {
+  if (_b.previewing()) {   // slider and -/+ : the web page's calibration sets it now
+    if (layout().band.contains(x, y) || HIT_MINUS.contains(x, y) || HIT_PLUS.contains(x, y)) Feedback::refuse();
+    return;
+  }
+  if (_b.autoMode() && !_b.controlled() && HIT_HOLD.contains(x, y)) {
     Feedback::click();
     _b.setHandHold(!_b.handHold());
     drawHold();
     drawInfo();
     return;
   }
-  const bool a = _b.autoMode();
+  const bool lb = _b.dimmerActive();
+  const bool a = _b.autoMode() && !lb;
   bool changed = false;
   const Rect& hitMinus = a ? HIT_MINUS_AUTO : HIT_MINUS;
   const Rect& hitPlus  = a ? HIT_PLUS_AUTO  : HIT_PLUS;
-  if (hitMinus.contains(x, y))     changed = a ? _b.adjustOffset(-STEP) : _b.adjust(-STEP);
-  else if (hitPlus.contains(x, y)) changed = a ? _b.adjustOffset(+STEP) : _b.adjust(+STEP);
-  else return;
+  const int d = hitMinus.contains(x, y) ? -STEP : hitPlus.contains(x, y) ? +STEP : 0;
+  if (!d) return;
+  changed = lb ? _b.adjustLbOffset(d) : a ? _b.adjustOffset(d) : _b.adjust(d);
   if (!changed) { Feedback::refuse(); return; }   // already at the limit
   Feedback::click();
   drawSlider();

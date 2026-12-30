@@ -1,7 +1,7 @@
 # Screenshots (`tools/screenshot.py`)
 
 `screenshot.py` saves the screen of the unit (Core2 or CoreS3) as a PNG over USB. The pictures in the user manual
-(`docs/img/*.png`) are made with it.
+(`docs/img/screen_*.png`, `td_*.png`, `coil_*.png`) are made with it.
 
 ## Running it
 
@@ -50,14 +50,14 @@ Because of the restart, use `--series` for more than one shot, or for a state th
 setting up: the port opens once and the unit stays as it is between shots. The firmware
 must be 2026-11-14-1927 or newer.
 
-**Opening a page over USB:** the firmware also takes the line `page 1` … `page 5`. It opens
+**Opening a page over USB:** the firmware also takes the line `page 1` … `page 6`. It opens
 that page as a swipe or touch button would, and answers `OK` or `NO`. A blocked page stays
 blocked, and it answers `NO` during the boot check. `screenshot.py` doesn't send it, and while
 the script holds the port nothing else can, so touch or swipe on the device instead.
 
-| Page | 1 | 2 | 3 | 4 | 5 |
-|---|---|---|---|---|---|
-| Name | Brightness | E-Mag | Config | Setup | Wi-Fi |
+| Page | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| Name | Brightness | E-Mag | Config | Setup | Wi-Fi | Timing |
 
 ## The screens in the manual
 
@@ -82,15 +82,35 @@ suggestions, not necessarily the ones used for the current pictures.
 | `screen_emag.png` | E-Mag page with coil bars | Page 2, both simulators streaming, tach below 2000 rpm |
 | `screen_emag_large.png` | E-Mag page without bars, larger values | Page 2, both tachs above 2000 rpm (e.g. 2200) |
 | `screen_emag_notach.png` | E-Mag page without the TD row | RPM source *Ignition data* (web page, Configuration) |
-| `screen_config.png` | Config page | Page 3, both simulators connected, engine stopped (tach 0) |
-| `screen_config_banner.png` | "Left not as written" banner | Write settings from the web page, change `n` on the left simulator, restart the unit |
-| `screen_config_written.png` | "written X" under the value | The same, after Close on the banner |
-| `web_not_written.png` | Web page: value not as written (browser picture, not `screenshot.py`) | The same, settings card of the web page |
+| `screen_timing.png` | Timing page, a preset running | Timing presets set up and switching allowed (5.6), button colours green / purple, both simulators streaming at 1800 rpm, generator on and phases aligned (engine running), page 6, switch to the second preset |
+| `screen_timing_failed.png` | Timing page after a failed switch | As above with a preset running, `drop=9` on the right simulator, then tap BASE |
+| `screen_config.png` | Config page | Page 3, both simulators connected with the same settings, stored as BASE, engine stopped (tach 0) |
+| `screen_config_nobase.png` | "No BASE stored" banner | After a factory reset, both simulators with the same settings |
+| `screen_config_banner.png` | "Left not on BASE" banner, "BASE X" under the value | Store BASE, then change `n` on the left simulator |
 | `screen_setup.png` | Setup page | Page 4, with an SD card holding `.m5fw` files |
 | `screen_wifi.png` | Wi-Fi page | Page 5, access point on. **Pixelate the password and the QR code before committing** |
 | `screen_install_sd.png` | Install from SD: file, new and running version | Setup page: select a file, tap Install |
 | `screen_install_web.png` | A web upload waiting for Install on the unit | Upload a firmware on the web page |
-| `screen_install_older.png` | "Install OLDER firmware?" | Select a version older than the running one, confirm the first question |
+| `screen_install_older.png` | "Install OLDER firmware?" | Select a version older than the running one, confirm the first question. The current picture is an older shot; the row label left of the dialog was taken from `screen_config.png` |
+
+### Web page and log analyzer (browser pictures)
+
+These aren't made with `screenshot.py`. They show the real page (`lib/Web/src/WebPage.h`) in headless
+Chrome at twice the size, served by a small local server that answers `/api/state`, `/api/log` and
+`/api/logs` with sample data, one card per picture. With a unit at hand, a browser screenshot of its web
+page does as well. **Use sample data or a bench log, no one's flight log or network name.**
+
+| File | Shows |
+|---|---|
+| `web_settings.png` | Page header and Settings, Config page open, adapter rev B |
+| `web_not_base.png` | Settings, left max ADV not as BASE |
+| `web_presets.png` | Timing presets, two presets |
+| `web_power_vibration.png` | Power and Vibration, CoreS3, engine turning |
+| `web_log.png` | Log with the Vibration lines hidden |
+| `web_log_files.png` | Log files, one being written |
+| `web_configuration_1.png`, `web_configuration_2.png` | Configuration with the discrete alert output (adapter rev B) and factory reset: one picture, cut in two above "Screen" |
+| `web_lighting_bus.png` | Lighting bus card (adapter rev B) |
+| `log_analyzer.png` | `log-analyzer/log_analyzer.py` on a made-up log with two mag checks, view Mag check |
 
 ### Coil bars (E-Mag page, 1200 rpm)
 
@@ -104,7 +124,7 @@ All four are full-screen shots. The simulators set the raw coil values: `coil1` 
 | `coil_r34_short.png` | Right 3 & 4 very high (red): possible short | 24 / 27 | 22 / **49** |
 | `coil_l34_yellow.png` | Left 3 & 4 below green (yellow) | 24 / **15** | 22 / 25 |
 
-These are the values from the 2026-11-20 run (`logs/coilshots/`). One way to set them is
+One way to set them is
 through the control pipe:
 
 ```bash

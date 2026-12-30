@@ -10,12 +10,14 @@
 //  - Startup: L "/*", L "/I0", R "/*", R "/I0", GAP_MS apart. A side that
 //    stays silent gets them again every RETRY_MS (it ignores requests until
 //    it has had a "/*").
-//  - Sweep: c n m d t u l, alternating sides (u = firmware rev: only until each
+//  - Sweep: c n m d t u l l, alternating sides (u = firmware rev: only until each
 //    side has answered once; kept until power-off, also across stop()/start()),
 //    one request at a time, GAP_MS apart.
 //    Then prop angle alternating every PROP_GAP_MS; the sweep repeats every
 //    REFRESH_MS. A reply counts only if it matches the letter asked for; no
-//    answer within REPLY_MS moves on. A side is live while it answered in the
+//    answer within REPLY_MS moves on. Replies have no checksum, so a setting counts for a
+//    comparison (BaseConfig) only once two readings in a row are equal (twice()): a second round asks again
+//    for what isn't yet. A side is live while it answered in the
 //    last NO_DATA_MS.
 //  - Write: "/*", "/I0", then /M /N /C /D /L /T, each one read back and
 //    compared before the next (sent again up to WRITE_TRIES times; a lost
@@ -25,11 +27,12 @@
 //    counts only once the ignition echoes it ("/W"; it echoes every command),
 //    sent again up to WRITE_TRIES times: the read-back can't tell, it reads RAM.
 //    The second side 1 s after the first /W (/W causes a brief engine miss).
-//    /L is not editable: it sends the LED mode read from
-//    that side, which must be fresh and valid (0..3) like the other settings,
-//    or the write is refused. Nothing is compared after /W: a read-back reads the RAM and
-//    can't show that /W stored it (StoredCheck does, at the next power-up).
+//    What is sent is the stored BASE (BaseConfig), never values read back. Nothing is
+//    compared after /W: a read-back reads the RAM and can't show that /W stored it (the
+//    comparison with BASE at the next power-up does).
 //    A side counts as toStore() from the start of a write until its /W is echoed.
+//  - Back to BASE (restoreTiming): only max ADV and ADV shift, read back like a write but
+//    never stored with /W: undoes a timing preset, which lives in the ignition's RAM.
 // No UI code in here.
 
 #include <stdint.h>
@@ -64,16 +67,13 @@ public:
   static constexpr uint32_t WRITE_GAP_MS = 50;     // between the write commands
   static constexpr uint8_t  WRITE_TRIES  = 3;      // sends of one setting before giving up
   static constexpr uint32_t SIDE_GAP_MS  = 1000;   // after /W, before the other side
-  static constexpr uint32_t FRESH_MS     = 15000;  // a write needs all settings read this recently
+  static constexpr uint32_t FRESH_MS     = 15000;  // complete(): all settings read this recently
   static constexpr uint32_t RETRY_MS     = 3000;   // silent side: "/*" + "/I0" again at most this often
 
   enum class WriteState : uint8_t { Idle, Writing, Done, Failed };
 
   // Called when a side reports a valid tach ppr (1..2).
   using PprListener = void (*)(void* ctx, int side, uint8_t ppr);
-  // Called when a side's /W was echoed, after all its values were read back:
-  // the values (and LED mode) that went into the ignition's flash.
-  using FlashListener = void (*)(void* ctx, int side, const Settings& s, uint8_t led);
 
   ConfigPoller(EmagIgnition& left, EmagIgnition& right) : _sides{Side(&left), Side(&right)} {}
 
@@ -82,38 +82,44 @@ public:
   bool running() const { return _running; }
   void update();                     // every loop while running
 
+  // Is there an ignition on this side (EmagIgnition::setFitted)? Without one it isn't asked, and
+  // counts neither as silent nor as missing in a write. Taken away: what was read is dropped.
+  bool     fitted(int side) const { return _sides[side].ign->fitted(); }
+  void     setFitted(int side, bool on);
   bool     live(int side) const;
   bool     have(int side, Field f) const { return _sides[side].have[f]; }
   uint8_t  raw(int side, Field f) const { return _sides[side].raw[f]; }
+  bool     twice(int side, Field f) const { return _sides[side].have[f] && _sides[side].twice[f]; }   // the last two readings agree
   uint32_t changes() const { return _changes; }    // bumps on every new value / state change
   // All settings of a side, read within maxAgeMs. False if one is missing or older.
   bool settings(int side, Settings& out, uint32_t maxAgeMs = FRESH_MS) const;
-  // The side is live and everything a write needs (the settings and the LED mode)
-  // was read in the last FRESH_MS: the freshness check write() applies.
-  bool writable(int side) const;
-
-  // Everything a write needs was read after `ms`. reread(): read it all again now.
-  bool readSince(int side, uint32_t ms) const;
-  void reread() { if (!writing()) _cfgIndex = 0; }
+  // The side is live and all its settings and the LED mode were read in the last FRESH_MS,
+  // the same twice in a row: they can be taken as BASE.
+  bool complete(int side) const;
 
   static bool valid(const Settings& s, const char** why);
-  // Starts a write of one or both sides (nullptr = leave that side alone).
-  // False (with *why) if not running, a write is busy, values are out of range,
-  // or the side's settings weren't all read in the last FRESH_MS.
-  bool write(const Settings* left, const Settings* right, const char** why);
+  // Writes these settings to one or both sides (bit 0 left, 1 right). False (with *why) if not
+  // running, a write is busy, values are out of range, or a side doesn't answer.
+  bool write(const Settings& s, uint8_t led, uint8_t sides, const char** why);
+  // Max ADV and ADV shift of every side that answers and runs something else, without /W.
+  bool restoreTiming(int8_t shift, uint8_t maxAdv, const char** why);
+  bool        restoring() const { return _wTiming; }   // the running or last write is one of those
+
   WriteState  writeState() const { return _wState; }
   bool        writing() const { return _wState == WriteState::Writing; }
   uint32_t    writeCount() const { return _wCount; }   // writes started since power-on
   const char* writeMessage() const { return _wMsg; }
   uint32_t    writeEndMs() const { return _wEndMs; }   // when Done / Failed was set
 
+  bool wrote(int side) const { return _wSide[side]; }   // in the running or last write
   // A write of this side was started and its /W not confirmed since: it may run on values
   // that are gone at its next power-off, or still has its old ones. Until it is written again.
   bool toStore(int side) const { return _sides[side].toStore; }
-  bool incomplete() const { return !writing() && (toStore(0) || toStore(1)); }
+  void setToStore(int side) { _sides[side].toStore = true; }   // known from before a restart of this unit
+  // Fitted side (bit 0 left, 1 right) that didn't answer when the last write or restoreTiming() began.
+  uint8_t absent() const { return _wAbsent; }
 
   void setPprListener(PprListener f, void* ctx) { _pprCb = f; _pprCtx = ctx; }
-  void setFlashListener(FlashListener f, void* ctx) { _flashCb = f; _flashCtx = ctx; }
 
 private:
   struct Side {
@@ -124,7 +130,7 @@ private:
     uint32_t readMs[FIELDS] = {};
     uint32_t lastReply = 0;
     bool     toStore = false;          // see toStore()
-    bool     ledTwice = false;         // the last two LED mode readings agree (a write re-sends it)
+    bool     twice[FIELDS] = {};       // see twice()
     uint32_t bypassMs = 0;             // last "/*" sent
   };
 
@@ -135,8 +141,10 @@ private:
   void sendNext();
   void stepWrite();
   void failWrite(const char* why);     // ends the write, the message says what was stored
+  void beginWrite(const char* msg);
+  void sideDone();                     // this side is finished: the other one, or done
   void finishWrite(WriteState s, const char* msg);
-  void afterFlash();                   // /W confirmed: other side, or done
+  void afterFlash();                   // /W confirmed
   bool retrySilent();                  // true if it sent something
   Emag::Command writeCommand(int f) const;
   bool matches(int side, int f) const;   // read value equals the one being written
@@ -161,12 +169,16 @@ private:
   // Write
   WriteState _wState = WriteState::Idle;
   const char* _wMsg = "";
-  Settings _wVal[2] = {};
-  uint8_t  _wLed[2] = {};            // LED mode sent with the write
+  Settings _wVal = {};               // the same for both sides
+  uint8_t  _wLed = 0;
   bool     _wSide[2] = {};
+  uint8_t  _wAbsent = 0;             // absent()
   int      _wCur = 0;                // side being written
   uint8_t  _wStep = 0;               // 0 "/*", 1 "/I0", 2 settings
-  uint8_t  _wItem = 0;               // setting being written (WRITE_ORDER)
+  bool     _wTiming = false;         // restoreTiming()
+  uint8_t  _wOrder[6] = {};          // settings in the order they are sent
+  uint8_t  _wItems = 0;
+  uint8_t  _wItem = 0;               // setting being written (_wOrder)
   uint8_t  _wPhase = 0;              // 0 set, 1 ask, 2 wait for the reply, 3 wait for the /W echo
   bool     _wEchoSeen = false;       // "/W" echo from the side being written
   uint8_t  _wTry = 0;                // sends of this setting so far
@@ -178,6 +190,4 @@ private:
 
   PprListener _pprCb = nullptr;
   void*       _pprCtx = nullptr;
-  FlashListener _flashCb = nullptr;
-  void*         _flashCtx = nullptr;
 };

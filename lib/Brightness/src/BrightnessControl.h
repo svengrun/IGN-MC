@@ -13,12 +13,19 @@
 // backlight step (DLDO1, written here, not through M5GFX) plus a content level that the UI
 // applies to every colour (setContentHook). Going up a backlight step waits for the UI to
 // redraw at the new, darker content level first (contentShown), so the screen never flashes
-// bright. Core2: M5GFX's setBrightness, as before.
+// bright. Core2: M5GFX's setBrightness.
+// Lighting bus (rev B only, enableLightingBus()): the aircraft's panel dimmer sets the percent
+// through a calibration curve (DimmerCurve) while it is above the off point; below it Manual or
+// Auto as chosen (so a dead lighting bus never leaves a dark screen). While it is in control, or a
+// calibration preview from the web page runs, Manual and Auto keep their values but don't apply.
+// The slider shifts the curve while it is in control (offset -50..+50 points, like Auto's).
+// NVS: lb (0/1), dim (curve: count, then mV (u16) + percent (u8) per point), lbo (offset).
 
 #include <M5Unified.h>
 #include <Preferences.h>
 #include "BrightnessCalc.h"
 #include "LightSensor.h"
+#include "DimmerCurve.h"
 
 class BrightnessControl {
 public:
@@ -80,8 +87,35 @@ public:
   void contentShown();
   float lightCd() const { return _cd; }   // the screen's light now (CoreS3), cd/m²
 
+  // Lighting bus (rev B). enableLightingBus() before begin(); dimmer() with every reading.
+  void enableLightingBus() { _lbAvail = true; }
+  bool lightingBusAvailable() const { return _lbAvail; }
+  bool lightingBusOn() const { return _lbOn; }
+  bool setLightingBus(bool on, char* err, size_t errLen);   // on needs a calibration; saves
+  // New calibration (2..10 points); saves; switches the lighting bus on if asked.
+  bool setCurve(const DimmerCurve::Point* pts, int n, bool on, char* err, size_t errLen);
+  const DimmerCurve& curve() const { return _curve; }
+  void  dimmer(uint32_t nowMs, float volts, float raw);   // smoothed and raw
+  float dimmerVolts() const { return _dimV; }
+  bool  dimmerActive() const { return _dimActive; }   // the lighting bus sets the brightness now
+  int   lbOffset() const { return _lbOffset; }
+  bool  setLbOffset(int points);        // clamps, applies; true if changed (save() keeps it)
+  bool  adjustLbOffset(int delta) { return setLbOffset(_lbOffset + delta); }
+  bool  takeDimmerChange() { const bool c = _dimChanged; _dimChanged = false; return c; }   // for the log
+  // Calibration preview (web page): pct (at least lowest()) until endPreview() or PREVIEW_MS
+  // after the last call.
+  static constexpr uint32_t PREVIEW_MS = 60000;
+  bool preview(int pct);                // false without the lighting bus (rev A)
+  void endPreview();
+  bool previewing() const { return _preview >= 0; }
+  bool controlled() const { return _preview >= 0 || _dimActive; }   // Manual / Auto don't apply now
+
 private:
   void apply(int pct);
+  int  baseTarget() const;              // Manual or Auto
+  void reapply();                       // whatever is in control now
+  void saveCurve();
+  int  dimTarget(float volts) const;    // curve + offset
   static bool validLowest(int pct) {
     return pct >= MIN_PCT && pct <= LOWEST_MAX && pct % LOWEST_STEP == 0;
   }
@@ -109,6 +143,17 @@ private:
   static constexpr uint32_t LEVEL_GAP_MS = 5000;    // ... more or less light, at most every 5 s
   float          _cd = 0;
   void writeCode(uint8_t code);
+  // Lighting bus
+  DimmerCurve    _curve;
+  bool           _lbAvail = false;
+  bool           _lbOn = false;
+  bool           _dimActive = false;
+  bool           _dimChanged = false;
+  float          _dimV = 0;
+  int            _dimPct = -1;          // last percent applied from the curve
+  int            _lbOffset = 0;
+  int            _preview = -1;
+  uint32_t       _previewAt = 0;
   // take()
   float          _sLux = -1, _sLuxMin = -1, _sLuxMax = -1;
   int            _sPctMin = MAX_PCT, _sPctMax = 0;

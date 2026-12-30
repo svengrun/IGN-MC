@@ -18,13 +18,18 @@ Like a real P-Mag, every command is echoed back as a line after its reply
 drop=N ignores the next N setting commands (/M /N /C /D /L /T with a value),
 like commands lost on the line. asleep=2 ignores everything, asleep=1 ignores
 everything until a "/*" (echoed as "/"), like a P-Mag that just powered up.
+The settings n c m d t l exist twice, as in a real P-Mag: the ones it runs on (RAM)
+and the permanent ones (flash). Commands, the screen and the control pipe change
+the RAM; only "/W" copies it to the flash. power=0 switches the ignition off,
+power=1 on again: it then runs on its permanent settings, with the stream off.
+At the start both are the same (--set values included).
 
 --log FILE writes every line both ways with timestamps, IGN-MC style:
   LS: 12.345 /C-3            [+12 +11 +10 +11 ms]   controller sent (with byte gaps)
   LR: 12.360 cFC                                    simulator sent
 (--side R gives RS / RR.) --control FIFO takes "key=value" lines at run time,
 with or without the screen, e.g. echo craw=0xFE > /tmp/left.ctl. Besides the
-fields, online=0/1, ramp=0/1 and jitter=0/1 work there and with --set.
+fields, power=0/1, online=0/1, ramp=0/1 and jitter=0/1 work there and with --set.
 
 Standard library only (no pyserial).
 Manual: tools/pmag_sim.md.
@@ -34,7 +39,7 @@ Manual: tools/pmag_sim.md.
   python3 tools/pmag_sim.py PORT --headless --set rpm=1500 --set stream=1
 
 Keys: Up/Down select, Left/Right change, [ ] change x10, Enter type a value,
-space = online/offline, r = rpm ramp, j = jitter, q = quit.
+space = online/offline, p = power off/on, r = rpm ramp, j = jitter, q = quit.
 """
 
 import argparse
@@ -75,7 +80,8 @@ FIELDS = [
     ("stream",   "Stream (/I)",           0,   1,   1,   0,   lambda v: ["off", "hex"][v]),
 ]
 SPEC = {f[0]: f for f in FIELDS}
-FLAGS = ("online", "ramp", "jitter")   # on/off switches (0 / 1); also keys space, r, j on the screen
+FLAGS = ("power", "online", "ramp", "jitter")   # on/off switches (0 / 1); also keys p, space, r, j on the screen
+STORED = "ncmdtl"   # settings with a permanent copy, written by "/W"
 
 EOL = "\r"   # line ending of replies, echoes and frames (--eol)
 EOLS = {"crlf": "\r\n", "cr": "\r", "lfcr": "\n\r", "lf": "\n"}
@@ -172,6 +178,9 @@ class Ignition:
         self.s = {f[0]: f[5] for f in FIELDS}
         self.s["rot"] = 0
         self.s["maxtemp"] = self.s["temp"]
+        self.flash = {}
+        self.store()
+        self._power = True
         self.online = True
         self.ramp = False
         self.jitter = False
@@ -183,6 +192,37 @@ class Ignition:
         self.tx_lines = 0                 # all lines sent: frames, replies, echoes
         self.rx_lines = 0                 # all lines received
         self.ramp_t0 = time.monotonic()
+
+    # ---- power and permanent settings --------------------------------------
+    def store(self):
+        """RAM -> flash ("/W")."""
+        self.flash = {k: self.s[k] for k in STORED}
+
+    def restart(self):
+        """As after power-on: permanent settings, stream off, nothing left to send."""
+        self.s.update(self.flash)
+        self.s["stream"] = 0
+        self.pending = []
+        self.rx.clear()
+        self.rxt = []
+        self.echo_line = None
+
+    @property
+    def power(self):
+        return self._power
+
+    @power.setter
+    def power(self, on):
+        if on != self._power:
+            self.restart()
+        self._power = on
+
+    @property
+    def alive(self):
+        return self.online and self._power
+
+    def settings(self, values):
+        return " ".join(f"{k}={values[k]}" for k in STORED)
 
     # ---- input -------------------------------------------------------------
     def feed(self, data):
@@ -199,7 +239,7 @@ class Ignition:
                 if line:
                     self.echo_line = line
                     self.handle(line)
-                    if self.echo and self.online and self.echo_line:
+                    if self.echo and self.alive and self.echo_line:
                         # after the reply, like the real P-Mag ("cFC" then "/c")
                         due = time.monotonic() + self.s["delay"] / 1000   # right behind the reply
                         self.pending.append((due, (self.echo_line + EOL).encode()))
@@ -237,8 +277,8 @@ class Ignition:
             self.log(f"RX ?  {line!r}")
             return
         body = line[i + 1:]
-        if not self.online:
-            self.log(f"RX    /{body}  (offline, ignored)")
+        if not self.alive:
+            self.log(f"RX    /{body}  ({'offline' if self._power else 'no power'}, ignored)")
             return
         asleep = self.s["asleep"]
         if asleep == 2 or (asleep == 1 and body != "*"):
@@ -308,10 +348,11 @@ class Ignition:
             elif body in ("S+", "S-"):
                 s["tadv"] = clamp("tadv", s["tadv"] + (1 if body == "S+" else -1))
             elif body == "W":
-                note = "flash write"
+                self.store()
+                note = f"flash write: {self.settings(self.flash)}"
             elif body == "Z":
                 note = "watchdog test: restart"
-                s["stream"] = 0
+                self.restart()
             elif head in "JFGA":
                 note = "accepted"
             else:
@@ -335,7 +376,7 @@ class Ignition:
 
         s = self.s
         s["maxtemp"] = max(s["maxtemp"], s["temp"])
-        if s["stream"] and self.online and now >= self.next_frame:
+        if s["stream"] and self.alive and now >= self.next_frame:
             self.next_frame = now + 1 / s["rate"]
             self.send(self.frame())
             self.frames += 1
@@ -383,8 +424,8 @@ def run_tui(scr, ign, lines, poll_control):
 
         scr.erase()
         h, w = scr.getmaxyx()
-        stream = "sending" if ign.s["stream"] and ign.online else "off"
-        flags = (f"{'ONLINE' if ign.online else 'OFFLINE'}  ramp:{'on' if ign.ramp else 'off'}"
+        stream = "sending" if ign.s["stream"] and ign.alive else "off"
+        flags = (f"{'NO POWER' if not ign.power else 'ONLINE' if ign.online else 'OFFLINE'}  ramp:{'on' if ign.ramp else 'off'}"
                  f"  jitter:{'on' if ign.jitter else 'off'}  adv:{'manual' if ign.manual else 'auto'}"
                  f"  stream:{stream}  TX {ign.tx_lines} lines ({ign.frames} frames)  RX {ign.rx_lines} lines")
         put(scr, 0, 0, f"P-Mag simulator  {ign.port.name}", curses.A_BOLD)
@@ -392,13 +433,16 @@ def run_tui(scr, ign, lines, poll_control):
         for i, (key, label, *_rest) in enumerate(FIELDS):
             fmt = SPEC[key][6]
             attr = curses.A_REVERSE if i == sel else 0
-            put(scr, 3 + i, 0, f" {label:<22}{fmt(ign.s[key]):<20}", attr)
+            text = fmt(ign.s[key])
+            if key in ign.flash and ign.flash[key] != ign.s[key]:
+                text = f"{text}  /W: {ign.flash[key]}"          # the permanent value differs
+            put(scr, 3 + i, 0, f" {label:<22}{text:<22}", attr)
         log_x = 46
         if w > log_x + 10:
             put(scr, 2, log_x, "Log", curses.A_BOLD)
             for i, text in enumerate(list(lines)[-(h - 4):]):
                 put(scr, 3 + i, log_x, text[:w - log_x - 1])
-        put(scr, h - 1, 0, "Up/Dn select  Lt/Rt change  [ ] x10  Enter type  space online  r ramp  j jitter  q quit")
+        put(scr, h - 1, 0, "Up/Dn select  Lt/Rt change  [ ] x10  Enter type  space online  p power  r ramp  j jitter  q quit")
         scr.refresh()
 
         ch = scr.getch()
@@ -431,6 +475,9 @@ def run_tui(scr, ign, lines, poll_control):
         elif ch == ord(" "):
             ign.online = not ign.online
             ign.log(f"key   {'ONLINE' if ign.online else 'OFFLINE: ignores everything, stream stopped'}")
+        elif ch == ord("p"):
+            ign.power = not ign.power
+            ign.log("key   power on: " + ign.settings(ign.s) if ign.power else "key   power OFF")
         elif ch == ord("r"):
             ign.ramp = not ign.ramp
             ign.ramp_t0 = time.monotonic()
@@ -491,6 +538,8 @@ def main():
                 if k == "ramp":
                     ign.ramp_t0 = time.monotonic()
                 msg = f"set {k}={int(on)}"
+                if k == "power" and on:
+                    msg += f" (runs on {ign.settings(ign.s)})"
             elif k in SPEC:
                 ign.s[k] = clamp(k, round((float(v) - 0.5) * 10) if k == "volts" else int(v, 0))
                 msg = f"set {k}={ign.s[k]}"
@@ -508,6 +557,7 @@ def main():
         err = apply(kv)
         if err:
             ap.error(err)
+    ign.store()                            # the starting values are the permanent ones
 
     ctl = None
     if a.control:

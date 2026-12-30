@@ -8,13 +8,14 @@
 uint32_t simMs = 0;
 namespace {
 int slot = 1;            // card in the slot, 0 = none
+bool bad = false;        // in, but not ready
 bool full = false;       // nothing but a line end fits
 bool isOpen = false;
 int logCard = 0, files = 0, tries = 0;
 std::string data;        // what reached the card
 }  // namespace
 
-bool SdStorage::mount() { return _mounted = slot != 0; }
+bool SdStorage::mount() { return _mounted = slot != 0 && !bad; }
 void SdStorage::lost() { isOpen = false; _mounted = false; }
 bool SdStorage::checkPresent() {
   if (_mounted && !slot) { lost(); return false; }
@@ -94,5 +95,32 @@ int main() {
   log->retrySd();
   run(1200000);
   CHECK(tries == 1 + 1 && !isOpen);
+  // Not ready at the start: tried again, and the lines since power-on are in the file
+  auto cold = [&] {
+    slot = 1; full = isOpen = false; bad = true; files = tries = 0; data.clear();
+    sd.mount();
+    delete log;
+    log = new SerialLogger(sd, usb);
+    log->begin(a, b);
+    log->record("FW", "first line");
+    CHECK(tries == 1 && log->sdState() == SerialLogger::SdState::Error);
+  };
+  cold();
+  run(1000);
+  bad = false;
+  run(12000);
+  CHECK(isOpen && files == 1 && data.find("first line") != std::string::npos);
+  CHECK(data.find("interrupted") == std::string::npos);
+  slot = 0;                                 // later errors have all their tries
+  tries = 0;
+  run(120000);
+  CHECK(tries == 5);
+  cold();                                   // never ready: a few tries only, then the Setup page
+  run(1200000);
+  CHECK(tries == 1 + 3 && !isOpen);
+  bad = false;
+  log->retrySd();
+  run(2000);
+  CHECK(isOpen && data.find("first line") != std::string::npos);
   printf("SerialLogger: all tests passed\n");
 }

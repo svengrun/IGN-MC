@@ -19,8 +19,13 @@ port 5025, and the default address is `192.168.20.37` (`--ip`).
 
 If CH1 is on the right tach input, pass `--left-ch 2`.
 
-**Signal:** square wave, with the amplitude and offset set by hand on the generator's panel.
-The script never writes voltages, offset or load.
+**Signal:** square wave. Set its levels by hand on the panel, or with `--levels HIGH,LOW`
+(both channels; refused if the voltage on a high-Z input would exceed `--max-high`, default 10 V: a
+50 Ω load setting doubles it; outputs are off while it changes them and stay off if the read-back
+doesn't match). The DG902 clamps to ±10 V (load INF) or ±5 V (load 50) without an error, which is
+why the read-back is checked (bench 2026-12-14). Without `--levels` / `--load` the script doesn't
+touch levels or load. Rev B's tach input switches on at 3.06–4.85 V and off at 1.99–3.21 V on the
+line, so use a high level well above 5 V (for example `--levels 10,0 --load INF`).
 
 **The unit (Core2 or CoreS3):**
 - IGN-MC firmware, connected over USB. A CoreS3 needs `--port /dev/cu.usbmodem...` (the
@@ -90,6 +95,8 @@ changes move it. That tests the response, not the absolute zero.
 | `--rough` | Only the rough idle | about 3 min |
 | `--soak MIN` | Fixed 1800 rpm and 3° for MIN minutes | MIN |
 | `--magcheck` | One mag check, recorded only | about 1 min |
+| `--levels H,L` / `--load L` | Set levels / load first (with a test, or alone with `--set-only`) | seconds |
+| `--scpi CMD` | Any generator command first (repeatable); with `--set-only` nothing else runs | seconds |
 
 For example:
 
@@ -322,7 +329,8 @@ This records the TD through one mag check, without judging it. The sequence:
 | L | right | 2 s | 1730 |
 | Both | none | 12 s | 1800 |
 
-The side that's off keeps sending tach pulses, about 17° later; this comes from an engine log.
+The side that's off keeps sending tach pulses, shifted by about 17°. This test sends them later. Flight logs from two
+aircraft show them earlier; the size of the swing is the same, only the sign is mirrored.
 Whenever the key isn't on both, the rpm is 70 lower. Only the relative phase matters to the
 TD, so the right channel's phase stands in for whichever side is off. Frequency coupling is on.
 

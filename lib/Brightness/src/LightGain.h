@@ -4,13 +4,13 @@
 #pragma once
 // What to make of one LTR-553 light reading: lux, or leave it out, and the gain for the next
 // one. No Arduino or hardware code (host-tested: lib/Brightness/test).
-// Seen on the CoreS3 with a strong LED lamp (2026-12-19):
+// Seen on the CoreS3 with a strong LED lamp and in direct sun:
 //  - Overload: one channel or both nearly full (65xxx), also "0 / 65488": visible + infrared
 //    wrapped to 0, which alone would read as darkness and dim the screen in the sun. Mostly marked
 //    invalid (status bit 7).
 //  - Covered right after strong light: next to no counts, for many readings on end also marked
 //    invalid at 1x / 2x, although it is dark.
-//  - Half wrapped (direct sun, 2026-12-24): only the visible + infrared channel far too low, not
+//  - Half wrapped (direct sun): only the visible + infrared channel far too low, not
 //    marked, e.g. "23 / 18858" between readings of 1400 / 1700: 36 lux instead of about 950.
 // So:
 //  - nearly full readings (or marked ones with high counts) are overloads, and so are those with
@@ -23,9 +23,8 @@
 //  - OVERLOAD_MAX overloads without a usable reading between them (one more than the steps from
 //    the highest gain to the lowest): taken as very bright (a readable screen, never a dark one).
 
-// Checked with the LED lamp (2026-12-19) and in direct sun, on a flight (2026-12-24, before the half
-// wrapped rule): 5 overloaded readings, all left out, the screen didn't dim; in steady sun at most
-// 24899 counts at 1x. The half wrapped rule is only tested on the host, with that flight's readings.
+// On a flight in direct sun: 5 overloaded readings, all left out, the screen didn't dim; in steady
+// sun at most 24899 counts at 1x. The half wrapped rule comes from that flight's readings (host test).
 
 #include <stdint.h>
 

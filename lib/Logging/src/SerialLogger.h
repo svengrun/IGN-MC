@@ -37,7 +37,7 @@ public:
   void retrySd();          // Setup page: try a new log file again, with all its tries
   void flushSd();          // write the buffer now (before a firmware update)
 
-  // Console message: printed on USB serial as before, and added to the ring.
+  // Console message: printed on USB serial, and added to the ring.
   void console(const char* fmt, ...) __attribute__((format(printf, 2, 3)));
 
   // Data line, "<tag>: 1.234 text": same targets as the RS-232 lines.

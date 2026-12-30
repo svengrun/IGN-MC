@@ -43,6 +43,9 @@ public:
     _buttonPages[2] = right;
   }
 
+  // A touch button whose page can't be opened now opens this one instead, if that one can.
+  void setAlternate(Page* page, Page* instead) { _altFor = page; _alt = instead; }
+
 private:
   bool onTouchDown(int x, int y) override;
   void onDrag(int x, int y) override;
@@ -60,6 +63,8 @@ private:
   int _current = -1;
   bool _left = false;               // current page already left by background() (unavailable)
   Page* _buttonPages[3] = {};
+  Page* _altFor = nullptr;
+  Page* _alt = nullptr;
   Page* _fallback = nullptr;
   GestureDetector _gestures;
   uint32_t _dotsMask = 0;        // availability the dots were drawn for

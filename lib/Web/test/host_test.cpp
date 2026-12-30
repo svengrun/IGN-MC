@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Sven Gruenitz
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Host test: c++ -std=c++17 -Ilib/Web/src lib/Web/test/host_test.cpp lib/Web/src/RequestCheck.cpp
 //            -o /tmp/web_test && /tmp/web_test
 #include <stdio.h>
@@ -46,6 +48,8 @@ int main() {
   is("multipart elsewhere, big", chk(multi("/api/display", 1500000)), R::Bad);
   is("similar path", chk(multi("/api/updates", 1500000)), R::Bad);
   is("PUT to the upload path", chk("PUT" + up.substr(4) + part), R::Bad);
+  for (const char* t : {"Multipart/form-data", "multipart/Form-Data", "MULTIPART/FORM-DATA"})   // the server doesn't know these
+    is(t, chk(std::string("POST /api/update HTTP/1.1\r\nContent-Type: ") + t + "; boundary=b\r\nContent-Length: 900000\r\n\r\n" + part), R::Bad);
   is("multipart/mixed", chk("POST /api/update HTTP/1.1\r\nContent-Type: multipart/mixed; boundary=b\r\nContent-Length: 900\r\n\r\n" + part), R::Bad);
 
   // Headers the server reads another way.

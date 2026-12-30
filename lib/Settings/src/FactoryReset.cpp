@@ -7,8 +7,8 @@
 namespace FactoryReset {
 int run(bool wifi) {
   // Names as used by BrightnessControl (main.cpp), Feedback, SerialLogger, main.cpp
-  // (tach ppr), StoredCheck, DisplaySettings and WifiManager.
-  static const char* const NS[] = {"brightness", "touchfb", "log", "tach", "cfgrec", "display"};
+  // (tach ppr), DisplaySettings, BaseConfig and WifiManager; cfgrec, presets: earlier firmware.
+  static const char* const NS[] = {"brightness", "touchfb", "log", "tach", "display", "base", "cfgrec", "presets"};
   int n = 0;
   auto clear = [&](const char* ns) {
     Preferences p;

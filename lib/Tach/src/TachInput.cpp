@@ -37,10 +37,10 @@ bool TachInput::begin() {
   mcpwm_capture_channel_config_t cc = {};
   cc.gpio_num       = _pin;
   cc.prescale       = 1;
-  cc.flags.pos_edge = 1;   // H11L1 inverts: tach trailing (falling) edge
+  cc.flags.pos_edge = 1;   // the PCBA inverts: tach trailing (falling) edge
   cc.flags.neg_edge = 0;
   if (mcpwm_new_capture_channel(s_timer, &cc, &_chan) != ESP_OK) { _chan = nullptr; return false; }
-  // The PCBA has 4.7k pull-ups; the internal one only keeps an open pin quiet.
+  // The PCBA drives the pin; the internal pull-up only keeps an open one quiet.
   gpio_pullup_en((gpio_num_t)_pin);
 
   mcpwm_capture_event_callbacks_t cbs = {};

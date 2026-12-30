@@ -76,3 +76,10 @@ Not covered by the script:
 - The USB driver. macOS 11 and newer and Linux have it built in. Windows (and
   older macOS) need the WCH CH9102 driver for a Core2; the CoreS3 needs none.
   The script says so when it finds no unit.
+
+## License
+
+The flasher and the firmware are free software: GPL-3.0-or-later. The firmware and the boot files also
+contain parts from others under their own licenses. A release zip has the texts with it:
+`LICENSE`, `THIRD_PARTY_NOTICES.md` and `LICENSES/third-party/`. The source of each release is at
+<https://github.com/svengrun/IGN-MC>, under the tag `fw-<version>`.

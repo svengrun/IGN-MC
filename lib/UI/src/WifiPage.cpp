@@ -19,7 +19,7 @@ constexpr int LINE_X = 8, LINE_Y = 74, LINE_STEP = 24, VALUE_X = 94;
 constexpr int VALUE_W = QR.x - 4 - VALUE_X;       // value width that clears the QR code
 constexpr int FOOT_Y = 204;
 // Forget the saved client network (AP / Off only: in client mode the footer shows the
-// web page hint, and forgetting would drop the link). Two taps, like Accept on Config.
+// web page hint, and forgetting would drop the link). Two taps, like the Config banner.
 constexpr Rect BTN_FORGET = {240, 191, 74, 26};
 constexpr Rect HIT_FORGET = {228, 184, 92, 42};    // touches land low and at x = 319 on the right
 constexpr Rect FOOT_TEXT  = {0, 192, 234, 26};     // footer text clip, left of the button

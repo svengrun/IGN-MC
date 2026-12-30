@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Sven Gruenitz
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Builds dist/: one self-contained log_analyzer.py (viewer.html inside), launchers and README.md,
+"""Builds dist/: one self-contained log_analyzer.py (viewer.html inside), launchers, README.md and LICENSE,
 plus dist/IGN-MC-log-analyzer-<version>.zip with all of it. Then runs the tests against the built script.
 
 The version is IGN_MC_FW_VERSION when set (release builds: the tag's version, like the firmware),
@@ -60,6 +60,7 @@ def main():
     os.chmod(files["Analyze logs (Mac).command"], 0o755)
     os.chmod(out, 0o755)
     files["README.md"] = os.path.join(HERE, "README.md")
+    files["LICENSE"] = os.path.join(os.path.dirname(HERE), "LICENSE")
     for old in glob.glob(os.path.join(DIST, "IGN-MC-log-analyzer*.zip")):
         os.remove(old)
     z = os.path.join(DIST, f"IGN-MC-log-analyzer-{version}.zip")

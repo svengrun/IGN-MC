@@ -5,27 +5,27 @@
 #include <stdint.h>
 #include "Page.h"
 #include "ConfigPoller.h"
-#include "StoredCheck.h"
+#include "BaseConfig.h"
 #include "EngineLock.h"
 
 // Configuration of both ignitions side by side: ADV shift, max
-// advance, max rpm and the current prop angle. Fields turn red when left and
-// right differ (prop angle: by more than 2 deg, measured around the circle).
+// advance, max rpm and the current prop angle. The prop angle turns red when left and right
+// differ by more than 2 deg (measured around the circle).
 // The values come from ConfigPoller, which runs while this page is shown (it
 // also serves the web page, which can write settings). The title shows a
 // running web write ("Writing", then "Written" / "Write failed").
-// Stored check (StoredCheck): when the first read after power-up differs from
-// IGN-MC's last write, a red banner covers the title row (once per power-up,
-// Close or a tap on it closes it; Accept, tapped twice, makes the values read
-// now the reference: StoredCheck::accept); each shown value that differs gets "written X" under it
-// (and a red box on a black cell), and a red tag next to the title names the
-// ones not shown here (start delay, ppr, LED mode), until the next write.
+// Compared with BASE (BaseConfig), by a banner over the title row that stays until it is
+// settled; its button takes two taps:
+//  - no BASE stored: blue; both sides the same: "Store as BASE". Different: values red, chosen on the web page.
+//  - a side runs none of the known sets: red, what differs boxed with "BASE X" under it (start
+//    delay, ppr and LED mode have no row: in the banner), "Write BASE" to that side.
+//  - both on the same preset: yellow, "Back to BASE" (nothing stored); on different ones: red.
+// With only one ignition fitted (ConfigPoller::fitted) the other column is grey and doesn't count.
 // Unavailable while the engine turns (EngineLock: a tach or the stream above 50 rpm):
 // PageManager then skips it, or leaves it for the fallback (E-Mag) page.
 class ConfigPage : public Page {
 public:
-  ConfigPage(ConfigPoller& poller, StoredCheck& stored, EngineLock& lock)
-      : _poller(poller), _stored(stored), _lock(lock) {}
+  ConfigPage(ConfigPoller& poller, BaseConfig& base, EngineLock& lock) : _poller(poller), _base(base), _lock(lock) {}
 
   void onEnter() override;
   void onLeave() override { _poller.stop(); }
@@ -41,7 +41,8 @@ private:
   struct Cell {                    // what is on screen, to redraw only on change
     char text[12] = {};
     bool red = false;
-    char sub[20] = {};             // "written X" / "accepted X" (stored check), "" = none
+    bool off = false;              // a preset's value: yellow
+    char sub[20] = {};             // "BASE X" under a value that isn't, "" = none
     bool frame = false;            // red box drawn around it
     bool drawn = false;
   };
@@ -50,20 +51,30 @@ private:
   void drawStatic();
   void drawTitle();
   void drawCells();
-  void drawCell(int row, int side, const char* text, bool red, const char* sub);
-  void drawTag();
+  void drawCell(int row, int side, const char* text, bool red, const char* sub, bool off = false);
   void drawBanner();
-  void closeBanner();
+  enum class Action : uint8_t { None, StoreBase, WriteBase, BackToBase };
+  struct Banner {                  // over the title row; no line = the title row itself
+    char     line[2][40] = {"", ""};
+    uint16_t bg = 0, fg = 0;
+    Action   action = Action::None;
+    uint8_t  sides = 0;            // Write BASE: the ones it names
+    bool operator==(const Banner& o) const;
+  };
+  void wanted(Banner& b) const;
+  void failed(Banner& b) const;    // a write failed, or was refused, just now: says why
+  void differing(char* out, size_t len, uint8_t sides) const;
 
   ConfigPoller&     _poller;
-  StoredCheck&      _stored;
+  BaseConfig&       _base;
   EngineLock&       _lock;
   Cell     _cells[ROWS][2];
+  uint8_t  _fitted = 3;            // columns as drawn: bit 0 left, 1 right
   int      _title = -1;            // title state on screen
   uint32_t _lastDraw = 0;
-  char     _tag[24] = "";          // tag on screen ("" = none)
-  bool     _tagShown = false;      // _tag is what the screen shows
-  bool     _banner = false;        // "not as written" banner over the title row
-  uint8_t  _bannerSides = 0;       // bit 0 left, bit 1 right
-  uint32_t _armedAt = 0;           // Accept tapped once (millis), 0 = not
+  Banner   _banner;                // on screen
+  uint32_t _enterMs = 0;
+  const char* _refused = "";       // why the button's last use did nothing
+  uint32_t _refusedMs = 0;
+  uint32_t _armedAt = 0;           // button tapped once (millis), 0 = not
 };

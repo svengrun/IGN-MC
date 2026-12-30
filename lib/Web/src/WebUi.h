@@ -4,7 +4,7 @@
 #pragma once
 // Web page over Wi-Fi (port 80): ignition settings (read / write through
 // ConfigPoller), firmware update (.m5fw upload), and the RS-232 / console log.
-// No device password (user's choice): settings only change while someone has
+// No device password: settings only change while someone has
 // opened the Config page on the device by hand (the web page can't switch to
 // it), and the AP itself is WPA2.
 // Settings writes and installs are refused while the engine lock is set.
@@ -14,10 +14,13 @@
 //
 //   GET  /             the page
 //   GET  /api/state    JSON: engine, power, settings of both sides, write state
-//   POST /api/config   l=1&lc=..&ln=..&lm=..&ld=..&lt=..  (and/or r=1&rc=..), time=<Unix s>
-//                      (the browser's clock, kept with the stored-check record)
-//   POST /api/stored   side=0|1, act=accept|forget, time=<Unix s>: the stored check's
-//                      record (StoredCheck); Config page shown, engine stopped
+//   POST /api/base     BASE (BaseConfig), Config page shown and engine stopped only:
+//                      act=save&c=..&n=..&m=..&d=..&t=.. store these as BASE on this unit, then
+//                      write them to every ignition that answers; act=take&side=0|1 what this side
+//                      runs becomes BASE, nothing is written; act=write&sides=1|2|3 write BASE to
+//                      left | right | both; act=back max ADV and shift back to BASE, not stored.
+//                      bn=<cfg.bn>: refused if BASE changed since (save, take). Answers a write
+//                      with its number (cfg.wn)
 //   GET  /api/log?from=N   text lines, X-Next header = next position
 //   POST /api/update   multipart .m5fw upload, X-Size header = file size. The image is
 //                      written to the spare slot, then waits (WAIT_MS) for someone to
@@ -25,9 +28,19 @@
 //   POST /api/wifi     ssid, pass, client=1 (switch to client mode); or forget=1 (delete the
 //                      saved client network; refused in client mode)
 //   POST /api/display  coil=0|1, vm=0|1|2 (voltage row always / below vr rpm / never),
-//                      vr=500..2800 (steps of 100): the E-Mag page options (DisplaySettings)
+//                      vr=500..2800 (steps of 100): the E-Mag page options (DisplaySettings);
+//                      fit=1|2|3: ignitions fitted, left / right / both (changed only with the
+//                      engine stopped)
+//   POST /api/presets  on=0|1 (switching allowed), and per preset i = 1, 2: n<i> name,
+//                      a<i> max ADV, s<i> ADV shift (steps); without n<i> that preset is none.
+//                      Kept on this unit only (BaseConfig)
 //   POST /api/reset    wifi=0|1: factory reset (FactoryReset), done only once someone taps
 //                      Reset on the device within WAIT_MS: confirm() / cancel()
+//   POST /api/status   test=1: rev B discrete alert output on for 5 s, engine running or not
+//   POST /api/dimmer   rev B lighting bus: act=preview&pct=N (calibration preview on the unit's
+//                      screen, ends PREVIEW_MS after the last one), act=end, act=save&pts=V:P,V:P..
+//                      &on=0|1 (new calibration, 2..10 points, the lowest = off point),
+//                      act=lb&on=0|1 (switch). Allowed with the engine running (screen only).
 //   GET  /api/logs     JSON: the SD card's LOGnnnn.TXT files (name, size, last time stamp;
 //                      -2 = not read yet, they are read one per loop() after the answer)
 //   GET  /api/logfile?n=LOG0001.TXT   one log file. Sent a few KB per loop pass without
@@ -41,7 +54,7 @@
 #include <Arduino.h>
 #include <functional>
 #include "ConfigPoller.h"
-#include "StoredCheck.h"
+#include "BaseConfig.h"
 #include "FwInstaller.h"
 #include "GatedWebServer.h"
 #include "EngineLock.h"
@@ -58,15 +71,23 @@ public:
     std::function<void(bool ok, const char* msg)> installEnd;  // ok: restart follows; false also ends a reset
     std::function<void(const char* version, size_t size)> installAsk;   // ask on the device
     std::function<void(String& json)> statusExtra;          // appends ,"key":value pairs
-    std::function<void(bool wifi)> resetAsk;           // factory reset: ask on the device
+    std::function<void(bool wifi, bool unread)> resetAsk;   // factory reset: ask on the device; unread = a preset may still run
     std::function<void()> tick;   // during an upload (loop() is held): keep the tach / engine lock fresh
     std::function<int()> lowestBrightness;              // screen's lowest brightness, percent
     std::function<bool(int pct)> setLowestBrightness;   // false = out of range
+    std::function<bool()> timingSwitching;   // a switch on the Timing page is running
+    std::function<bool()> statusTest;   // rev B discrete alert output test; false = no output (rev A) / not ready
+    // Rev B lighting bus (dimmer input): calibration preview, save, switch. false = refused
+    // (rev A, or err says why).
+    std::function<bool(int pct)> dimmerPreview;
+    std::function<void()> dimmerEndPreview;
+    std::function<bool(const char* pts, bool on, char* err, size_t errLen)> dimmerSave;
+    std::function<bool(bool on, char* err, size_t errLen)> dimmerSwitch;
   };
 
-  WebUi(WifiManager& wifi, ConfigPoller& poller, StoredCheck& stored, const EngineLock& lock,
+  WebUi(WifiManager& wifi, ConfigPoller& poller, BaseConfig& base, const EngineLock& lock,
         SerialLogger& log, SdStorage& sd, const char* version, const Hooks& hooks)
-      : _wifi(wifi), _poller(poller), _stored(stored), _lock(lock), _log(log), _sd(sd), _version(version),
+      : _wifi(wifi), _poller(poller), _base(base), _lock(lock), _log(log), _sd(sd), _version(version),
         _hooks(hooks) {}
 
   static constexpr uint32_t WAIT_MS = 120000;   // an upload or a factory reset waits this long for the device
@@ -91,12 +112,14 @@ private:
   void refuseUpload(const char* why);
   void handleState();
   bool settingsRefused();           // 423 sent if a settings write must wait (EngineLock)
-  void handleConfig();
-  void handleStored();
+  void handleBase();
   void handleLog();
   void handleWifi();
   void handleDisplay();
+  void handlePresets();
   void handleReset();
+  void handleStatus();
+  void handleDimmer();
   void handleLogs();
   void handleLogFile();
   void pumpDownload();
@@ -104,11 +127,11 @@ private:
   void endDownload(const char* why);   // nullptr = complete
   void handleUpload();
   void finishUpload();
-  bool readSide(char prefix, ConfigPoller::Settings& s);
+  bool readSettings(ConfigPoller::Settings& s, uint8_t& given);
 
   WifiManager&        _wifi;
   ConfigPoller&       _poller;
-  StoredCheck&        _stored;
+  BaseConfig&         _base;
   const EngineLock&   _lock;
   SerialLogger&       _log;
   SdStorage&          _sd;

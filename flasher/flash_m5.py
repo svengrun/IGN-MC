@@ -5,7 +5,7 @@
 
   python3 flash_m5.py ../firmware/ign-mc-2026-11-11-1051.m5fw
   python3 flash_m5.py                     the one .m5fw next to this script (release zip)
-  python3 flash_m5.py FILE --port /dev/cu.usbserial-5C9A0574631
+  python3 flash_m5.py FILE --port /dev/cu.usbserial-XXXX
   python3 flash_m5.py FILE --all          every board of the image's kind, one after another
                                           (not CP210x ports: may be RS-232 adapters)
   python3 flash_m5.py --list              attached Core2s / CoreS3s and the firmware they run

@@ -17,10 +17,14 @@ Manual: tools/td_bench.md (every test, its pass criteria, generator notes).
   ~/.platformio/penv/bin/python tools/td_bench.py --dropouts  # only the dropouts (~4 min)
   ~/.platformio/penv/bin/python tools/td_bench.py --magcheck  # only the mag check (~1 min)
 
-Rules (user's choice): frequency, phase, align phase, output on/off, frequency coupling and, with
---waveform / --batch, burst, phase modulation, sweep and sequence are written, never
-voltages, offset or load. Commands are from Rigol's DG800 Pro/DG900 Pro
-Programming Guide.
+What the script changes on the generator: the tests write frequency, phase, align phase,
+output on/off, frequency coupling and, with --waveform / --batch, burst, phase modulation, sweep and sequence. Levels, load and waveform are written only when asked:
+--levels HIGH,LOW (square, both channels, checked against --max-high before any output goes on),
+--load, and --scpi for any other command. Commands are from Rigol's DG800 Pro/DG900 Pro
+Programming Guide; every write is followed by an error-queue check.
+
+  ~/.platformio/penv/bin/python tools/td_bench.py --levels 10,0 --load INF --set-only
+  ~/.platformio/penv/bin/python tools/td_bench.py --scpi ':SOUR1:VOLT:HIGH?' --set-only
 
 The main tests couple CH2's frequency to CH1 (ratio 1), so an rpm change no longer shifts
 the channels' phase; rpm_differ and drift switch the coupling off while they run.
@@ -51,7 +55,7 @@ DEG_TOL = 0.5       # crank degrees
 RPM_TOL = 0.01      # fraction
 AVG_WAIT_S = 8.0    # the TD average has a 1 s time constant and a phase step can be 90 deg
 ARMED = {"Ok", "Alarm"}
-TD_RE = re.compile(r"^TD: ([\d.]+) L(-?\d+) R(-?\d+) TDA? (\S+) (\w+)")   # "TDA" before 2026-12-01
+TD_RE = re.compile(r"^TD: ([\d.]+) L(-?\d+) R(-?\d+) TDA? (\S+) (\w+)")   # "TDA" in older firmware
 
 
 def fold(deg):
@@ -60,7 +64,7 @@ def fold(deg):
 
 
 class Generator:
-    """Only frequency, phase and output on/off can be written, on purpose."""
+    """The Rigol generator over SCPI. Writes through cmd() are checked against the error queue."""
 
     def __init__(self, ip, port):
         self.s = socket.create_connection((ip, port), timeout=3)
@@ -130,6 +134,31 @@ class Generator:
     def set_phase(self, ch, deg):
         self.s.sendall(f":SOUR{ch}:PHAS {deg % 360:.3f}\n".encode())
         time.sleep(0.1)
+
+    def scpi(self, c):
+        """Any command: a query ('?' in the header) returns its reply, a write is error-checked."""
+        if "?" in c.split()[0]:
+            return self.query(c)
+        self.cmd(c)
+        return None
+
+    def levels(self, ch):
+        return {k: self.query(f":SOUR{ch}{k}?") for k in (":FUNC", ":VOLT:HIGH", ":VOLT:LOW")} | \
+               {":OUTP:LOAD": self.query(f":OUTP{ch}:LOAD?")}
+
+    def set_square(self, ch, high, low):
+        """Square wave between low and high volts (low first when going down, high first when going up,
+        so the pair never asks for an amplitude the generator refuses midway)."""
+        self.cmd(f":SOUR{ch}:FUNC SQU")
+        if high > float(self.query(f":SOUR{ch}:VOLT:HIGH?")):
+            self.cmd(f":SOUR{ch}:VOLT:HIGH {high:.4f}")
+            self.cmd(f":SOUR{ch}:VOLT:LOW {low:.4f}")
+        else:
+            self.cmd(f":SOUR{ch}:VOLT:LOW {low:.4f}")
+            self.cmd(f":SOUR{ch}:VOLT:HIGH {high:.4f}")
+
+    def set_load(self, ch, load):
+        self.cmd(f":OUTP{ch}:LOAD {load}")
 
 
 class UnitLog:
@@ -704,12 +733,12 @@ class Bench:
         self.result(deg_max - 3 <= DEG_TOL and 3 - deg_min <= DEG_TOL, "reading stayed within 0.5 deg of 3")
 
     def magcheck(self):
-        """One mag check (user's sequence): from both at 1800 rpm to L for about 0.5 s, R for 2 s,
-        L for 2 s, back to both. A side switched off keeps sending tach pulses, about 17 crank
-        deg later (engine log of 2026-11-14), and the rpm is 70 lower whenever the key isn't on
-        both. Only the relative phase matters to the TD, so the right channel's phase stands in
-        for whichever side is off. Records the TD lines only, no pass / fail (user's choice); the
-        alarm is kept as is."""
+        """One mag check: from both at 1800 rpm to L for about 0.5 s, R for 2 s,
+        L for 2 s, back to both. A side switched off keeps sending tach pulses, and the rpm is 70
+        lower whenever the key isn't on both. On an engine those pulses come about 17 crank deg
+        earlier; here they come later, so the reading has the opposite sign (same size).
+        Only the relative phase matters to the TD, so the right channel's phase stands in for
+        whichever side is off. Records the TD lines only, no pass / fail."""
         RUN, CHECK, SHIFT = 1800, 1730, 17
         print(f"Mag check at {RUN} rpm (side off: pulse {SHIFT} deg later, {CHECK} rpm)", flush=True)
         if not self.start_rpm(RUN):
@@ -780,13 +809,62 @@ def main():
     ap.add_argument("--rough", action="store_true", help="only run the common rough idle test")
     ap.add_argument("--dropouts", action="store_true", help="only run the dropout test")
     ap.add_argument("--magcheck", action="store_true", help="only run the mag check (~1 min)")
+    ap.add_argument("--levels", metavar="HIGH,LOW", help="set both channels to a square wave HIGH..LOW volts")
+    ap.add_argument("--max-high", type=float, default=10.0, metavar="V",
+                    help="refuse --levels putting more than this on a high-Z input (default 10 V)")
+    ap.add_argument("--load", help="output load on both channels: INF (high-Z, the default for tach inputs) or ohms")
+    ap.add_argument("--scpi", action="append", default=[], metavar="CMD",
+                    help="send any generator command (repeatable; queries print their reply)")
+    ap.add_argument("--set-only", action="store_true",
+                    help="apply --load / --levels / --scpi and stop (no unit needed)")
     args = ap.parse_args()
+    lv = None
+    if args.levels:
+        try:
+            lv = tuple(float(v) for v in args.levels.split(","))
+            assert len(lv) == 2 and lv[0] > lv[1]
+        except (ValueError, AssertionError):
+            sys.exit("--levels needs HIGH,LOW in volts with HIGH > LOW, e.g. 12,0")
+        if lv[0] > 10 or lv[1] < -10:
+            sys.exit("--levels: the DG902 goes to +-10 V at most (high-Z); it clamps above that without an error")
 
     gen = Generator(args.ip, args.scpi_port)
     idn = gen.idn()
     print("Generator:", idn)
     if "DG902 Pro" not in idn:
         sys.exit("Not the expected generator; nothing was changed.")
+    for c in args.scpi:
+        r = gen.scpi(c)
+        print(f"SCPI  {c}" + (f" -> {r}" if r is not None else ""), flush=True)
+    if lv:
+        # The levels are what the generator expects across its load setting. Into a high-Z tach input
+        # the voltage is (R + 50) / R times that: 50 ohm doubles it (measured: 3 V set -> 6 V).
+        for ch in (1, 2):
+            r = float(args.load) if args.load and args.load.upper() not in ("INF", "INFINITY") \
+                else (None if args.load else float(gen.query(f":OUTP{ch}:LOAD?")))
+            k = 1.0 if r is None or r > 1e6 else (r + 50) / r
+            if lv[0] * k > args.max_high or lv[1] * k < -1.0:
+                sys.exit(f"--levels {lv[0]},{lv[1]} with CH{ch} load {r or 'INF'} ohm puts {lv[0] * k:.2f} / "
+                         f"{lv[1] * k:.2f} V on a high-Z input: outside {args.max_high} V high / -1 V low "
+                         "(raise --max-high if meant); nothing was changed.")
+    if lv or args.load:
+        outs = {ch: gen.output(ch) for ch in (1, 2)}
+        for ch in (1, 2):       # outputs off while the load and levels change
+            gen.set_output(ch, False)
+        for ch in (1, 2):
+            if args.load:
+                gen.set_load(ch, args.load)
+            if lv:
+                gen.set_square(ch, *lv)
+            print(f"CH{ch} now:", gen.levels(ch), flush=True)
+        if lv and any(abs(float(gen.query(f":SOUR{ch}:VOLT:HIGH?")) - lv[0]) > 0.01 or
+                      abs(float(gen.query(f":SOUR{ch}:VOLT:LOW?")) - lv[1]) > 0.01 for ch in (1, 2)):
+            sys.exit("Levels not as asked (see above): outputs left off.")
+        for ch, on in outs.items():
+            gen.set_output(ch, on)
+    if args.set_only:
+        print("Generator set; error queue:", gen.errors())
+        return
 
     port = args.port or find_port()
     print("Unit:", port, "(restarting, waiting for TD: lines)", flush=True)

@@ -7,6 +7,8 @@
 # The user manual (docs/manual.md) and the assembly guide (docs/assembly.md) are built
 # as PDFs and attached to the release too, and so is the log analyzer
 # (IGN-MC-log-analyzer-<version>.zip, from log-analyzer/build.py).
+# After a release in the public repository the browser simulator also goes on its website
+# (GitHub Pages): job `website`.
 name: Build
 
 # Changes only to docs, licenses or hardware files don't start a build. Tags
@@ -20,6 +22,7 @@ on:
       - "LICENSE"
       - "LICENSES/**"
       - "adapter-board/**"
+      - "adapter-board-revB/**"
       - "mech/**.step"
       - ".gitignore"
       - ".vscode/**"
@@ -29,6 +32,7 @@ on:
       - "LICENSE"
       - "LICENSES/**"
       - "adapter-board/**"
+      - "adapter-board-revB/**"
       - "mech/**.step"
       - ".gitignore"
       - ".vscode/**"
@@ -86,6 +90,13 @@ jobs:
           c++ -std=c++17 -Wall -Ilib/Emag/test/stub -Ilib/Emag/src lib/Emag/test/poller_test.cpp lib/Emag/src/*.cpp -o poller_test
           ./poller_test
 
+      - name: Host test, timing presets switched through every failure
+        run: |
+          c++ -std=c++17 -Wall -Ilib/Emag/test/stub -Ilib/Emag/src lib/Emag/test/switch_test.cpp lib/Emag/src/*.cpp -o switch_test
+          c++ -std=c++17 -Wall -Ilib/Emag/test/stub -Ilib/Emag/src lib/Emag/test/base_test.cpp lib/Emag/src/*.cpp -o base_test
+          ./base_test
+          ./switch_test
+
       - name: Host test, SD log through card errors
         run: |
           c++ -std=c++17 -Wall -Ilib/Logging/test/stub -Ilib/Logging/src -Ilib/Storage/src lib/Logging/test/host_test.cpp lib/Logging/src/SerialLogger.cpp -o logger_test
@@ -104,10 +115,20 @@ jobs:
           c++ -std=c++17 -Wall -Ilib/Brightness/src lib/Brightness/test/host_test.cpp lib/Brightness/src/BrightnessCalc.cpp lib/Brightness/src/BacklightMap.cpp lib/Brightness/src/LightGain.cpp -o brightness_test
           ./brightness_test
 
+      - name: Host test, lighting bus (dimmer)
+        run: |
+          c++ -std=c++17 -Wall -Ilib/Brightness/src lib/Brightness/test/dimmer_test.cpp lib/Brightness/src/DimmerCurve.cpp -o dimmer_test
+          ./dimmer_test
+
       - name: Host test, web requests
         run: |
           c++ -std=c++17 -Wall -Ilib/Web/src lib/Web/test/host_test.cpp lib/Web/src/RequestCheck.cpp -o web_test
           ./web_test
+
+      - name: Host test, discrete alert output
+        run: |
+          c++ -std=c++17 -Wall -Ilib/Adapter/test/stub -Ilib/Adapter/src lib/Adapter/test/host_test.cpp lib/Adapter/src/StatusOutput.cpp -o adapter_test
+          ./adapter_test
 
       - name: Host test, vibration
         run: |
@@ -115,14 +136,18 @@ jobs:
           ./vibration_test
 
       - name: Python scripts compile
-        run: python -m py_compile flasher/flash_m5.py tools/pmag_sim.py tools/td_bench.py tools/screenshot.py tools/asm_drawings.py mech/*.py log-analyzer/*.py
+        run: python -m py_compile flasher/flash_m5.py tools/pmag_sim.py tools/td_bench.py tools/screenshot.py tools/asm_drawings.py tools/manual_toc.py tools/psu.py tools/scope.py tools/revb_*.py mech/*.py log-analyzer/*.py
+
+      - name: Rev B board test, simulated bench
+        run: python -m unittest discover -s tools/test -p "*_test.py" -v
 
       - name: Log analyzer tests
         run: python -m unittest discover -s log-analyzer/test -v
 
       - name: Flasher zips
         # One per board: IGN-MC-flasher-<version>.zip (Core2) and IGN-MC-flasher-cores3-<version>.zip,
-        # each a folder with flash_m5.py, README.md, that board's boot files and its .m5fw.
+        # each a folder with flash_m5.py, README.md, that board's boot files, its .m5fw and the license
+        # texts (GPL and third-party) that have to come with them.
         # Run without arguments, flash_m5.py flashes the .m5fw next to it.
         run: |
           mkdir -p dist
@@ -137,6 +162,8 @@ jobs:
             cp flasher/flash_m5.py flasher/README.md "zip/$d/"
             cp flasher/$boot/*.bin "zip/$d/$boot/"
             cp "$f" "zip/$d/"
+            cp LICENSE THIRD_PARTY_NOTICES.md "zip/$d/"
+            mkdir -p "zip/$d/LICENSES" && cp -R LICENSES/third-party "zip/$d/LICENSES/"
             (cd zip && zip -qr "../dist/$d.zip" "$d")
             cp "$f" dist/
           done
@@ -145,12 +172,35 @@ jobs:
 
       - name: Log analyzer zip
         # IGN-MC-log-analyzer-<version>.zip: the one-file script (chart page inside), Mac and
-        # Windows launchers, README.md. build.py reruns the tests on the built script.
+        # Windows launchers, README.md, LICENSE. build.py reruns the tests on the built script.
         run: |
           python log-analyzer/build.py
           cp log-analyzer/dist/IGN-MC-log-analyzer-*.zip dist/
           ls -l dist
           test "$(ls dist/IGN-MC-log-analyzer-*.zip | wc -l)" -eq 1
+
+      - name: Cache Emscripten
+        uses: actions/cache@v6
+        with:
+          path: ~/emsdk
+          key: emsdk-${{ runner.os }}-7.0.5
+
+      - name: Install Emscripten
+        # Pinned, as in simulator/README.md and THIRD_PARTY_NOTICES.md.
+        run: |
+          test -d ~/emsdk || git clone -q --depth 1 --branch 7.0.5 https://github.com/emscripten-core/emsdk ~/emsdk
+          ~/emsdk/emsdk install 7.0.5
+          ~/emsdk/emsdk activate 7.0.5
+
+      - name: Browser simulator
+        # IGN-MC-simulator-<version>.zip: the page with this firmware inside, README.md and license texts.
+        # After the firmware build: it needs M5GFX from there and shows the same version.
+        run: |
+          python simulator/build.py --zip
+          python simulator/test/sim_test.py --web
+          cp simulator/build-web/IGN-MC-simulator-*.zip dist/
+          ls -l dist
+          test "$(ls dist/IGN-MC-simulator-*.zip | wc -l)" -eq 1
 
       - uses: actions/upload-artifact@v7
         with:
@@ -216,3 +266,39 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --title "IGN-MC firmware ${GITHUB_REF_NAME#fw-}" \
             --generate-notes
+
+  website:
+    # https://svengrun.github.io/IGN-MC/: the browser simulator from this release's zip, with the license
+    # texts next to it. Only from the public repository. Needed once in its settings: Pages, source
+    # "GitHub Actions"; Environments, github-pages, deployment tags "fw-*".
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/fw-') && github.repository == 'svengrun/IGN-MC'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: firmware
+          path: dist
+
+      - name: Unpack the simulator
+        run: |
+          unzip -q dist/IGN-MC-simulator-*.zip -d site
+          mv site/IGN-MC-simulator-*/ public
+          mv public/ign-mc-simulator.html public/index.html
+          test -s public/index.html && test -s public/LICENSE && test -s public/THIRD_PARTY_NOTICES.md
+          find public -type f
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+
+      - id: deploy
+        uses: actions/deploy-pages@v5

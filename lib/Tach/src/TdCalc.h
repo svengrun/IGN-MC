@@ -65,6 +65,9 @@ public:
   // Sides shown as off: bit 0 left, bit 1 right. Kept through the hold after the
   // side is back on, so the screen says why there is no alarm.
   uint8_t offMask() const { return _offShown; }
+  // The timing of both sides is being changed one after the other (TimingControl): no alarm
+  // meanwhile, and after it until the reading is under clearDeg (at most offHoldMs).
+  void setSwitching(bool on, uint32_t nowMs) { _switching = on; if (on) { _switchHold = true; _switchMs = nowMs; } }
   // Not allowed to arm (RPM source Hybrid below its switchover rpm, EmagPage): state
   // Low, no reading and no alarm; the average starts over (settles again) when released.
   void setHold(bool hold) { _hold = hold; }
@@ -115,6 +118,8 @@ private:
   bool     _over = false;
   bool     _alarm = false;
   bool     _hold = false;          // setHold
+  bool     _switching = false, _switchHold = false;   // setSwitching
+  uint32_t _switchMs = 0;
   uint8_t  _offNow = 0;           // sides reported off now (setSideOff)
   uint8_t  _offShown = 0;         // offMask(): _offNow, or the last one during the hold
   uint32_t _offLastMs = 0;        // last time a side was reported off

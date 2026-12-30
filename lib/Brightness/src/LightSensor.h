@@ -8,9 +8,9 @@
 // the dark, about 0.03 lux per count, down to 1x in sun), one step per reading (from 96x at the start), and each
 // reading is scaled by the gain it was taken with (status register). Lux from channel 0
 // (visible + IR) alone, lux = 2.9 x c^0.80 with c = its counts at 4x: fitted on the CoreS3
-// to a light meter, LED light, 2.2 / 120 / 640 / 900 lux, each within 3 screen points
-// (2026-11-24). The datasheet's two-channel formula read 0.4 lux for 2.2 behind the dark
-// front window, which passes infrared better than visible light. No daylight point yet.
+// to a light meter, LED light, 2.2 / 120 / 640 / 900 lux, each within 3 screen points.
+// The datasheet's two-channel formula read 0.4 lux for 2.2 behind the dark
+// front window, which passes infrared better than visible light.
 // Proximity: the same chip's IR LED and receiver, a reading every 50 ms, 0..2047
 // counts (more = something closer; a hand within a few cm). No UI code in here.
 

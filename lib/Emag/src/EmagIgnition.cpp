@@ -4,10 +4,21 @@
 #include "EmagIgnition.h"
 
 bool EmagIgnition::send(const Emag::Command& c) {
-  if (!_port.isOpen()) return false;
+  if (!_fitted || !_port.isOpen()) return false;
   _port.write("\r");                         // clears any partial command on the ignition
   delay(CMD_GAP_MS);
   return _port.write(reinterpret_cast<const uint8_t*>(c.text), c.len) == c.len;
+}
+
+void EmagIgnition::setFitted(bool on) {
+  if (on == _fitted) return;
+  if (!on && _stream != Emag::StreamMode::Off) send(Emag::streamMode(Emag::StreamMode::Off));
+  _fitted = on;
+  _parser.reset();
+  _port.flushInput();
+  _lastFrameMs = 0;
+  _lastStartMs = millis();
+  _restartAt = 0;
 }
 
 bool EmagIgnition::setStreamMode(Emag::StreamMode m) {
@@ -20,12 +31,15 @@ bool EmagIgnition::setStreamMode(Emag::StreamMode m) {
 }
 
 EmagIgnition::Event EmagIgnition::poll() {
+  if (!_fitted) { _port.flushInput(); return Event::None; }
   // What has arrived first: after a held-up loop() the frames are waiting in the buffer.
   while (_port.available()) {
     Event e = _parser.feed((uint8_t)_port.read());
     if (e == Event::Frame) {
       _lastFrameMs = millis();
-      _rpm.add(_parser.frame().rpm, _lastFrameMs);
+      const Emag::StreamFrame& f = _parser.frame();
+      _rpm.add(f.rpm, _lastFrameMs);
+      if (f.hasCoils()) _coils.add(f.coil1, f.coil2, f.rpm, f.switchedOff(), _lastFrameMs);
     }
     if (e != Event::None) return e;
   }

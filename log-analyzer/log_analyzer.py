@@ -50,7 +50,7 @@ def shift_steps(raw):       # c reply: one's complement for negatives (FE = -1, 
     return raw - 0xFF if raw > 0xF5 else raw
 
 
-def signed8(raw):           # stream temperature byte crosses 0 (beta logs)
+def signed8(raw):           # stream temperature byte crosses 0 (seen in flight logs)
     return raw - 256 if raw > 127 else raw
 
 
@@ -94,6 +94,7 @@ COLUMNS += [
     ("bus_V", "V", "PW", "aircraft bus voltage"),
     ("bus_V_min", "V", "PW", "lowest bus voltage in those 10 s (since fw 2026-11-27)"),
     ("bus_V_max", "V", "PW", "highest bus voltage in those 10 s (since fw 2026-11-27)"),
+    ("dim_V", "V", "PW", "lighting bus (panel dimmer) voltage, adapter rev B only"),
     ("loop_ms", "ms", "PW", "unit's main loop: average pass in those 10 s (since fw 2026-12-19)"),
     ("loop_max_ms", "ms", "PW", "unit's main loop: longest pass in those 10 s (since fw 2026-12-19)"),
     ("vib_rpm", "rpm", "VB", "rpm of the vibration window (CoreS3 only)"),
@@ -101,11 +102,12 @@ COLUMNS += [
     ("vib_1x_g", "g", "VB", "vibration at crank speed (1x)"),
     ("vib_2x_g", "g", "VB", "vibration at twice crank speed (2x)"),
     ("vib_lost", "count", "VB", "vibration windows lost since the last line"),
-    ("screen_auto", "0/1", "BL", "1 = screen brightness on Auto, 0 = Manual (CoreS3 only)"),
+    ("screen_auto", "0/1", "BL", "1 = screen brightness on Auto, 0 = Manual or lighting bus (CoreS3 only)"),
+    ("screen_lbus", "0/1", "BL", "1 = the lighting bus (panel dimmer) sets the brightness, adapter rev B only"),
     ("screen_pct", "%", "BL", "screen brightness"),
     ("screen_pct_min", "%", "BL", "lowest screen brightness in those 10 s"),
     ("screen_pct_max", "%", "BL", "highest screen brightness in those 10 s"),
-    ("screen_offset", "points", "BL", "Auto offset (blank on Manual)"),
+    ("screen_offset", "points", "BL", "Auto or lighting bus offset (blank on Manual)"),
     ("light_lux", "lux", "BL", "light sensor: latest reading (blank = none usable)"),
     ("light_lux_min", "lux", "BL", "lowest reading in those 10 s"),
     ("light_lux_max", "lux", "BL", "highest reading in those 10 s"),
@@ -135,10 +137,10 @@ SETTING_NAMES = {
 LINE_RE = re.compile(r"^([A-Z]{2,3}): (\d+\.\d+) ?(.*)$")
 TD_RE = re.compile(r"^L(-?\d+) R(-?\d+) TDA? (\S+) (\w+)(?: G(\d+)/(\d+))?(?: off (LR|L|R))?\s*$")
 PW_RE = re.compile(r"^5V ([\d.]+) \(([\d.]+)\.\.([\d.]+)\)(?: ([\d.]+) A)?(?: USB ([\d.]+) V)? "
-                   r"chip (-?[\d.]+) C bus ([\d.]+) V(?: \(([\d.]+)\.\.([\d.]+)\))?"
+                   r"chip (-?[\d.]+) C bus ([\d.]+) V(?: \(([\d.]+)\.\.([\d.]+)\))?(?: dim ([\d.]+) V)?"
                    r"(?: loop ([\d.]+) max ([\d.]+) ms)?\s*$")
 VB_RE = re.compile(r"^rpm (\d+) rms ([\d.]+) 1x (\S+) 2x (\S+) g(?: lost (\d+))?\s*$")
-BL_RE = re.compile(r"^(auto|manual) (\d+) % \((\d+)\.\.(\d+)\)(?: offset ([+-]\d+))? "
+BL_RE = re.compile(r"^(auto|manual|lighting-bus) (\d+) % \((\d+)\.\.(\d+)\)(?: offset ([+-]\d+))? "
                    r"light (?:--|([\d.]+) lux \(([\d.]+)\.\.([\d.]+)\)) "
                    r"counts (\d+)/(\d+) gain (\d+) invalid (\d+)"
                    r"(?: prox (?:--|(\d+) \((\d+)\.\.(\d+)\)) overload (\d+) bad (\d+))?( held)?\s*$")
@@ -146,6 +148,7 @@ REPLY_RE = re.compile(r"^([a-z])([0-9A-F]{2}|[0-9A-F]{4})/?$")
 HEX_RE = re.compile(r"^[0-9A-F]+$")
 WRITE_RE = re.compile(r"^/([CDLMNT]-?\d+|W)\s*$")
 RUN_RE = re.compile(r"Running (\S+)(?: on (\S+))?")
+ADAPTER_RE = re.compile(r"^Adapter: (?:rev ([AB])|unclear)")
 
 
 class Log:
@@ -158,6 +161,8 @@ class Log:
         self.lines = 0
         self.firmware = ""
         self.board = ""
+        self.adapter = ""       # "A" or "B" from the FW: Adapter: line (since the rev B firmware)
+        self.status_on = {}     # discrete alert output switched on: reason -> count
 
 
 def decode_frame(hexs):
@@ -283,8 +288,10 @@ def parse(name, text, t_from=None, t_to=None):
                 v["bus_V_min"] = float(g[7])
                 v["bus_V_max"] = float(g[8])
             if g[9] is not None:
-                v["loop_ms"] = float(g[9])
-                v["loop_max_ms"] = float(g[10])
+                v["dim_V"] = float(g[9])
+            if g[10] is not None:
+                v["loop_ms"] = float(g[10])
+                v["loop_max_ms"] = float(g[11])
             log.events.append((t, "PW", v, None))
         elif typ == "VB":
             m = VB_RE.match(rest)
@@ -302,7 +309,8 @@ def parse(name, text, t_from=None, t_to=None):
                 log.events.append((t, "event", None, f"BL: {rest}"))
                 continue
             g = m.groups()
-            v = {"screen_auto": 1 if g[0] == "auto" else 0, "screen_pct": int(g[1]),
+            v = {"screen_auto": 1 if g[0] == "auto" else 0,
+                 "screen_lbus": 1 if g[0] == "lighting-bus" else 0, "screen_pct": int(g[1]),
                  "screen_pct_min": int(g[2]), "screen_pct_max": int(g[3]),
                  "screen_offset": int(g[4]) if g[4] else "",
                  "light_lux": float(g[5]) if g[5] else "", "light_lux_min": float(g[6]) if g[6] else "",
@@ -318,6 +326,12 @@ def parse(name, text, t_from=None, t_to=None):
                 if m and rest.startswith("Running"):
                     log.firmware = m.group(1)
                     log.board = m.group(2) or ""
+                m = ADAPTER_RE.match(rest)
+                if m:
+                    log.adapter = m.group(1) or "A"
+            elif typ == "SO" and rest.startswith("Discrete alert output on: "):
+                why = "TD alarm" if "TD alarm" in rest else "not on BASE" if "not on BASE" in rest else "test" if "test" in rest else "other"
+                log.status_on[why] = log.status_on.get(why, 0) + 1
             log.events.append((t, "event", None, f"{typ}: {rest}"))
     flush("L")
     flush("R")
@@ -467,6 +481,8 @@ def summarize(log, s):
     head = f"{log.name}: {t1 - t0:.0f} s of data ({t0:.1f} .. {t1:.1f} s after power-on)"
     if log.firmware:
         head += f", firmware {log.firmware}" + (f" on {log.board}" if log.board else "")
+    if log.adapter:
+        head += f", adapter rev {log.adapter}"
     add(head)
 
     # Ignitions
@@ -649,6 +665,13 @@ def summarize(log, s):
         t, worst = max(zip(*s["loop_max_ms"]), key=lambda x: x[1])
         add(f"Unit main loop: average {statistics.mean(s['loop_ms'][1]):.1f} ms, longest pass {worst:.0f} ms "
             f"(in the 10 s before {t:.0f} s)" + (" (STALL: over 500 ms, the TD starts over)" if worst > LOOP_STALL_MS else ""))
+    if s["dim_V"][1]:
+        add(f"Lighting bus: {min(s['dim_V'][1]):.1f} .. {max(s['dim_V'][1]):.1f} V")
+    if log.adapter == "B":
+        if log.status_on:
+            add("Discrete alert output switched on: " + ", ".join(f"{n} x {why}" for why, n in sorted(log.status_on.items())))
+        else:
+            add("Discrete alert output: never on")
     if s["vib_rms_g"][1]:
         bands = {}
         for (t, r), v in zip(zip(*s["vib_rpm"]), s["vib_rms_g"][1]):

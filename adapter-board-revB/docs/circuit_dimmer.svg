@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 345" width="1160" height="345" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="Dimmer input: surge clamp, divider, filter, transistor Q2 and protection diodes D14">
+<rect width="1160" height="345" fill="#fff"/>
+<circle cx="60" cy="150" r="7" fill="#fff" stroke="#222" stroke-width="2.5"/>
+<text x="44" y="104" font-size="18" fill="#222" text-anchor="start" font-weight="700">Dimmer voltage</text>
+<text x="44" y="126" font-size="16" fill="#666" text-anchor="start" font-weight="400">DA-15 pin 2</text>
+<path d="M67 150H270" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="170" cy="150" r="5" fill="#222"/>
+<path d="M170 150V184M170 232V266" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M156 184H184L170 208Z" stroke="#222" stroke-width="2.5" fill="#fff" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M156 232H184L170 208Z" stroke="#222" stroke-width="2.5" fill="#fff" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M150 214L156 208H184L190 202" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M170 266V280M154 280H186M160 287H180M166 294H174" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="200" y="206" font-size="17" fill="#222" text-anchor="start" font-weight="700">D13</text>
+<text x="200" y="227" font-size="16" fill="#222" text-anchor="start" font-weight="400">surge clamp</text>
+<path d="M270 150l6 -13 l12 26 l12 -26 l12 26 l12 -26 l12 26 l6 -13" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="306" y="104" font-size="17" fill="#222" text-anchor="middle" font-weight="700">R20</text>
+<text x="306" y="125" font-size="16" fill="#222" text-anchor="middle" font-weight="400">100k</text>
+<path d="M342 150H658" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="400" cy="150" r="5" fill="#222"/>
+<path d="M400 150V178l12 5l-24 10l24 10l-24 10l24 10l-24 10l12 5V266" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M400 266V280M384 280H416M390 287H410M396 294H404" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="424" y="206" font-size="17" fill="#222" text-anchor="start" font-weight="700">R21</text>
+<text x="424" y="227" font-size="16" fill="#222" text-anchor="start" font-weight="400">15k</text>
+<circle cx="520" cy="150" r="5" fill="#222"/>
+<path d="M520 150V202M500 202H540M500 214H540M520 214V266" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M520 266V280M504 280H536M510 287H530M516 294H524" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="548" y="206" font-size="17" fill="#222" text-anchor="start" font-weight="700">C22</text>
+<text x="548" y="227" font-size="16" fill="#222" text-anchor="start" font-weight="400">100 nF</text>
+<text x="400" y="322" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">scales to 13 %</text>
+<text x="548" y="322" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">removes noise</text>
+<path d="M658 150V112M702 150V112M680 150V112M680 150H702" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M650 112H666M672 112H688M694 112H710M650 100H710M680 100V66" stroke="#222" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M674 126L680 114L686 126Z" stroke="#222" stroke-width="1" fill="#222" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="702" cy="150" r="5" fill="#222"/>
+<path d="M666 62H694" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="680" y="53" font-size="16" fill="#222" text-anchor="middle" font-weight="400">5 V of the board</text>
+<text x="680" y="184" font-size="17" fill="#222" text-anchor="middle" font-weight="700">Q2</text>
+<text x="680" y="205" font-size="16" fill="#222" text-anchor="middle" font-weight="400">BSS138</text>
+<text x="680" y="238" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">on only while</text>
+<text x="680" y="259" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">the board has 5 V</text>
+<path d="M702 150H1093" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="850" cy="150" r="5" fill="#222"/>
+<path d="M850 82V104M850 128V150" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M836 128H864L850 104Z" stroke="#222" stroke-width="2.5" fill="#fff" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M836 104H864" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M850 150V196M850 220V266" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M836 220H864L850 196Z" stroke="#222" stroke-width="2.5" fill="#fff" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M836 196H864" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M850 266V280M834 280H866M840 287H860M846 294H854" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M836 82H864" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="850" y="73" font-size="16" fill="#222" text-anchor="middle" font-weight="400">3.3 V</text>
+<text x="880" y="206" font-size="17" fill="#222" text-anchor="start" font-weight="700">D14</text>
+<text x="880" y="227" font-size="16" fill="#222" text-anchor="start" font-weight="400">BAT54S</text>
+<text x="850" y="322" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">keeps the unit's pin in range</text>
+<path d="M945 150V116" stroke="#0b57d0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="945" cy="109" r="7" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="945" y="94" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">DIM</text>
+<circle cx="1100" cy="150" r="7" fill="#fff" stroke="#222" stroke-width="2.5"/>
+<text x="1116" y="104" font-size="18" fill="#222" text-anchor="end" font-weight="700">To the unit</text>
+<text x="1116" y="126" font-size="16" fill="#666" text-anchor="end" font-weight="400">M-Bus 4</text>
+</svg>

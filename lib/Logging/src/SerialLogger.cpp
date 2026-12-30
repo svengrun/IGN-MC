@@ -10,9 +10,11 @@ constexpr uint32_t IDLE_LINE_MS = 200;    // a line without CR/LF is written aft
 constexpr uint32_t SD_WRITE_MS  = 1000;
 // After a card error a new log file is tried this often, up to SD_TRIES times (a full or
 // failing card can hold loop() for seconds, which restarts the TD). Then only once the
-// Setup page is opened (retrySd()) or the unit restarts.
+// Setup page is opened (retrySd()) or the unit restarts. The same, less often, for a card that
+// wasn't ready at the start.
 constexpr uint32_t SD_RETRY_MS = 10000;
 constexpr uint8_t  SD_TRIES    = 5;
+constexpr uint8_t  SD_START_TRIES = 3;
 constexpr const char* PREFIX[4] = {"LS:", "LR:", "RS:", "RR:"};
 }  // namespace
 
@@ -24,7 +26,7 @@ void SerialLogger::begin(Rs232Port& left, Rs232Port& right) {
     _sdOn = _prefs.getBool("sd", false);
     _usbOn = _prefs.getBool("usb", false);
   }
-  if (_sdOn) openSd();
+  if (_sdOn) { openSd(); _sdTries = _sd.full() ? SD_TRIES : 0; }   // the tries count from here
   left.setTap(tap, &_ctx[0]);
   right.setTap(tap, &_ctx[1]);
 }
@@ -52,7 +54,7 @@ void SerialLogger::retrySd() {
 
 // A new file, at the start or after a card error.
 void SerialLogger::openSd() {
-  if (_sdLost) _sdTries++;
+  _sdTries++;
   _sdTryMs = millis();
   char name[sizeof(_file)];
   if (!_sd.openLog(name, sizeof(name))) {
@@ -62,7 +64,7 @@ void SerialLogger::openSd() {
   }
   strcpy(_file, name);
   _sdError = false;
-  if (!_sdLost) return;
+  if (!_sdLost) { _sdTries = 0; return; }
   _sdLost = false;
   record("FW", "SD log interrupted at %.1f s: card error, continued", _sdLostMs / 1000.0f);
 }
@@ -122,7 +124,7 @@ void SerialLogger::emit(Line& l) {
 }
 
 void SerialLogger::toSd(const char* s, size_t n) {
-  if (!_sdOn || (!_sd.logOpen() && !_sdLost)) return;   // lost: the buffer bridges the gap (8 KB)
+  if (!_sdOn) return;                        // no file yet, or lost: the buffer bridges the gap (8 KB)
   if (_sdLen + n > SD_BUF) writeSd();
   if (_sdLen + n <= SD_BUF) {
     memcpy(_sdBuf + _sdLen, s, n);
@@ -133,7 +135,7 @@ void SerialLogger::toSd(const char* s, size_t n) {
 void SerialLogger::writeSd() {
   _lastSdWrite = millis();
   if (!_sdLen) return;
-  if (_sdLost && !_sd.logOpen()) return;     // kept for the next file
+  if ((_sdLost || !_file[0]) && !_sd.logOpen()) return;     // kept for the next file
   const bool ok = _sd.appendLog(_sdBuf, _sdLen) && _sd.syncLog();
   _sdLen = 0;                                // a failed block may be on the card in part: not again
   if (ok) return;
@@ -161,12 +163,12 @@ void SerialLogger::update() {
   for (Line& l : _lines)
     if (l.n && now - l.startMs >= IDLE_LINE_MS) emit(l);
   if (_sdOn && _file[0] && !_sdLost && !_sd.logOpen()) logLost();   // closed by someone else who met the error
-  if (_sdOn && _sdLost && _sdTries < SD_TRIES && now - _sdTryMs >= SD_RETRY_MS) openSd();
+  if (_sdOn && (_sdLost ? _sdTries < SD_TRIES : !_file[0] && _sdTries < SD_START_TRIES) && now - _sdTryMs >= SD_RETRY_MS) openSd();
   if (now - _lastSdWrite >= SD_WRITE_MS) writeSd();
 }
 
 void SerialLogger::console(const char* fmt, ...) {
-  char msg[160];
+  char msg[260];   // the longest: the display options set on the web page
   va_list ap;
   va_start(ap, fmt);
   vsnprintf(msg, sizeof(msg), fmt, ap);
@@ -174,7 +176,7 @@ void SerialLogger::console(const char* fmt, ...) {
   _usb.print(msg);
   _usb.print("\r\n");
   const uint32_t ms = millis();
-  char out[200];
+  char out[290];
   const int len = snprintf(out, sizeof(out), "SYS: %lu.%03lu %s\r\n",
                            (unsigned long)(ms / 1000), (unsigned long)(ms % 1000), msg);
   if (len > 0) toRing(out, (size_t)len < sizeof(out) ? len : sizeof(out) - 1);

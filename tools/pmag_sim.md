@@ -80,8 +80,9 @@ ending. It comes after the reply delay (`delay`, default 10 ms).
 | `/PZ` | prop angle to 0 |
 | `/S+` / `/S-` | target advance one step up / down |
 | `/SM` / `/SA` | manual / automatic advance; only shown on screen |
-| `/W` `/*` `/J` `/F` `/G` `/A` | accepted, no effect (`/W` is logged as "flash write") |
-| `/Z` | stops the stream (watchdog test) |
+| `/W` | stores the settings permanently (see Running and permanent settings) |
+| `/*` `/J` `/F` `/G` `/A` | accepted, no effect |
+| `/Z` | restarts the ignition: permanent settings, stream off (watchdog test) |
 
 **Echo:** like a real P-Mag, every command and request is echoed back as its own line, after
 any reply (`cFC`, then `/c`). `--no-echo` turns this off. Use it to test the firmware's "/W not
@@ -95,6 +96,12 @@ rpm (2 bytes, high first), target advance, byte 3, mode, volts, temperature, coi
 
 `frame` sets how many of these 9 bytes are sent (3..9). The 7-byte short form has no coil
 values.
+
+**Running and permanent settings:** like a real P-Mag, the simulator has `n c m d t l` twice: the
+values it runs on, and the permanent ones. Commands, the screen and the control pipe change the
+running values; only `/W` copies them to the permanent ones. After a power cycle (`power=0`, then
+`power=1`) it runs on the permanent values again. At the start both are the same, `--set` values
+included. The screen shows `/W: 20` behind a value whose permanent one is different.
 
 **Offline:** an offline ignition (`online=0`, or the space key) ignores everything and sends
 nothing.
@@ -134,9 +141,10 @@ raw = (V − 0.5) × 10.
 
 | Key | Meaning | Default | Screen key |
 |---|---|---|---|
-| `online` | 0 = the ignition ignores everything and sends nothing | 1 | space |
+| `power` | 0 = without power: sends nothing, unstored settings are lost. 1 = on again, stream off | 1 | `p` |
+| `online` | 0 = the ignition ignores everything and sends nothing, but keeps its settings | 1 | space |
 | `ramp` | rpm ramp, 0 → 2700 → 0 rpm over 30 s (restarts at 0 when switched on) | 0 | `r` |
-| `jitter` | stream rpm ±20 and coils ±2, per frame | 0 | `j` |
+| `jitter` | stream rpm ±20 and coils ±2, per frame. Without it the coil values never change, so with the rpm at 300 or more IGN-MC shows its coil bars as `--` after about 30 s | 0 | `j` |
 
 ## Fault simulation
 
@@ -146,6 +154,16 @@ its retries, up to 3 sends per setting.
 
 ```bash
 echo drop=2 > /tmp/left.ctl
+```
+
+**Power loss (`power`):** takes the settings back to the permanent ones, as a real P-Mag does.
+
+```bash
+echo power=0 > /tmp/left.ctl
+```
+
+```bash
+echo power=1 > /tmp/left.ctl
 ```
 
 **Slow power-up (`asleep`):** a real P-Mag can ignore everything for 20–45 s after power-up,
@@ -178,6 +196,7 @@ pressed; stream frames aren't logged (several a second), only counted in the top
 | `[` / `]` | change it by ten steps |
 | Enter | type a value |
 | space | online / offline |
+| `p` | power off / on |
 | `r` | rpm ramp on / off: 0 → 2700 → 0 rpm over 30 s, crossing the E-Mag page's 1600 / 2000 rpm bar limits |
 | `j` | jitter on / off: stream rpm ±20, coils ±2, per frame |
 | `q` | quit |
@@ -238,7 +257,6 @@ Compare it with the unit's SD log of the same run to check timing from both ends
   source *Tach pulses* (default): use the generator (`tools/td_bench.py`). The stream rpm
   is shown with *Ignition data*, and below the set rpm with *Hybrid*. It also sets the engine
   lock above 50 rpm.
-- No power loss: values sent without `/W` stay until the simulator quits. A real P-Mag keeps
-  them only until power-off.
-- `/W` stores nothing; settings live only while the simulator runs.
+- The permanent settings live only while the simulator runs.
+- `power=1` answers at once; add `asleep=1` or `asleep=2` for a P-Mag's slow start.
 - The binary stream (`/I2`) isn't simulated.

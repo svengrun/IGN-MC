@@ -1,0 +1,4 @@
+{"type":"DOCHEAD","ticket":24427}||{"docType":"SCH","client":"dc4af36df7d69cec","uuid":"240b9c508235f5e1","updateTime":1797030357100,"version":"1797030357100","editVersion":"4.1.128","user":{"uuid":"0819f05c4eef4c71ace90d822a990e87","username":"LCSC","nickname":"LCSC"}}|
+{"type":"META","ticket":183,"id":"META"}||{"title":"ign-mc_adapter_pcba_revB","source":"","board":"3e4e5d87c113e90e","zIndex":null}|
+{"type":"RULE","ticket":4364,"id":"[\"RULE\",\"TRACK\",\"copperThickness1oz\"]"}||{"ruleState":"DEFAULT","ruleContext":{"unit":"mm","track":{"isOpen":true,"content":[{"layerId":1,"stroDef":0.254,"stroMax":2.54,"stroMin":0.127}]}}}|
+{"type":"RULE","ticket":4365,"id":"[\"RULE\",\"TRACK\",\"copperThickness2oz\"]"}||{"ruleState":"NORMAL","ruleContext":{"unit":"mm","track":{"isOpen":true,"content":[{"layerId":1,"stroDef":0.254,"stroMax":2.54,"stroMin":0.203}]}}}

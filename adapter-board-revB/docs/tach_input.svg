@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 640" width="1160" height="640" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="Tach input circuit: surge clamp, divider, filter, zener clamp and Schmitt trigger">
+<rect width="1160" height="640" fill="#fff"/>
+<circle cx="60" cy="190" r="7" fill="#fff" stroke="#222" stroke-width="2.5"/>
+<path d="M67 190H290" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="44" y="144" font-size="18" fill="#222" text-anchor="start" font-weight="700">Tach line</text>
+<text x="44" y="166" font-size="16" fill="#666" text-anchor="start" font-weight="400">DA-15 pin 7 [4]</text>
+<circle cx="205" cy="190" r="5" fill="#222"/>
+<path d="M205 190V255M205 303V356" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M191 255H219L205 279Z" stroke="#222" stroke-width="2.5" fill="#fff" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M191 303H219L205 279Z" stroke="#222" stroke-width="2.5" fill="#fff" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M185 285L191 279H219L225 273" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M205 356V370M189 370H221M195 377H215M201 384H209" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="177" y="272" font-size="17" fill="#222" text-anchor="end" font-weight="400"><tspan font-weight="700">D15</tspan> <tspan fill="#666">[D16]</tspan></text>
+<text x="177" y="293" font-size="16" fill="#222" text-anchor="end" font-weight="400">surge clamp</text>
+<path d="M290 190l6 -13 l12 26 l12 -26 l12 26 l12 -26 l12 26 l6 -13H760" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="326" y="232" font-size="17" fill="#222" text-anchor="middle" font-weight="400"><tspan font-weight="700">R22</tspan> <tspan fill="#666">[R24]</tspan></text>
+<text x="326" y="253" font-size="16" fill="#222" text-anchor="middle" font-weight="400">33k</text>
+<circle cx="450" cy="190" r="5" fill="#222"/>
+<path d="M450 190V245l13 6l-26 12l26 12l-26 12l26 12l-26 12l13 6V356" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M450 356V370M434 370H466M440 377H460M446 384H454" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="474" y="272" font-size="17" fill="#222" text-anchor="start" font-weight="400"><tspan font-weight="700">R23</tspan> <tspan fill="#666">[R25]</tspan></text>
+<text x="474" y="293" font-size="16" fill="#222" text-anchor="start" font-weight="400">24k</text>
+<circle cx="580" cy="190" r="5" fill="#222"/>
+<path d="M580 190V273M560 273H600M560 285H600M580 285V356" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M580 356V370M564 370H596M570 377H590M576 384H584" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="610" y="272" font-size="17" fill="#222" text-anchor="start" font-weight="400"><tspan font-weight="700">C23</tspan> <tspan fill="#666">[C24]</tspan></text>
+<text x="610" y="293" font-size="16" fill="#222" text-anchor="start" font-weight="400">1 nF</text>
+<circle cx="738" cy="190" r="5" fill="#222"/>
+<path d="M738 190V266M738 292V356" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M723 292H753L738 266Z" stroke="#222" stroke-width="2.5" fill="#fff" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M716 273L723 266H753L760 259" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M738 356V370M722 370H754M728 377H748M734 384H742" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="768" y="272" font-size="17" fill="#222" text-anchor="start" font-weight="400"><tspan font-weight="700">D17</tspan> <tspan fill="#666">[D18]</tspan></text>
+<text x="768" y="293" font-size="16" fill="#222" text-anchor="start" font-weight="400">4.7 V zener</text>
+<path d="M515 190V156" stroke="#0b57d0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="515" cy="149" r="7" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="515" y="134" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">TLA [TRA]</text>
+<path d="M760 190H850" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M850 146V234L922 190Z" stroke="#222" stroke-width="2.5" fill="#fff" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="930" cy="190" r="8" fill="#fff" stroke="#222" stroke-width="2.5"/>
+<path d="M857 199H876V181H889M868 199V181H876" stroke="#222" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M938 190H1093" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="880" y="256" font-size="17" fill="#222" text-anchor="start" font-weight="400"><tspan font-weight="700">U8</tspan> <tspan fill="#666">[U9]</tspan></text>
+<text x="880" y="277" font-size="16" fill="#222" text-anchor="start" font-weight="400">74LVC1G14, runs on 3.3 V</text>
+<path d="M962 190V156" stroke="#0b57d0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="962" cy="149" r="7" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="962" y="134" font-size="16" fill="#0b57d0" text-anchor="middle" font-weight="700">TL [TR]</text>
+<circle cx="1100" cy="190" r="7" fill="#fff" stroke="#222" stroke-width="2.5"/>
+<text x="1116" y="144" font-size="18" fill="#222" text-anchor="end" font-weight="700">To the unit</text>
+<text x="1116" y="166" font-size="16" fill="#666" text-anchor="end" font-weight="400">M-Bus 19 [20]</text>
+<circle cx="380" cy="58" r="14" fill="#0b57d0"/>
+<text x="380" y="64" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">1</text>
+<text x="402" y="64" font-size="17" fill="#0b57d0" text-anchor="start" font-weight="700">Divider</text>
+<circle cx="545" cy="58" r="14" fill="#0b57d0"/>
+<text x="545" y="64" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">2</text>
+<text x="567" y="64" font-size="17" fill="#0b57d0" text-anchor="start" font-weight="700">Filter</text>
+<circle cx="703" cy="58" r="14" fill="#0b57d0"/>
+<text x="703" y="64" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">3</text>
+<text x="725" y="64" font-size="17" fill="#0b57d0" text-anchor="start" font-weight="700">Clamp</text>
+<circle cx="840" cy="58" r="14" fill="#0b57d0"/>
+<text x="840" y="64" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">4</text>
+<text x="862" y="64" font-size="17" fill="#0b57d0" text-anchor="start" font-weight="700">Schmitt trigger, inverts</text>
+<path d="M44 428H1116" stroke="#ccc" stroke-width="1.5"/>
+<text x="44" y="460" font-size="17" fill="#222" text-anchor="start" font-weight="700">The same two pulses at three points (sketch)</text>
+<path d="M92 494V586H344" stroke="#bbb" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="84" y="512" font-size="15" fill="#666" text-anchor="end" font-weight="400">12 V</text>
+<text x="84" y="587" font-size="15" fill="#666" text-anchor="end" font-weight="400">0 V</text>
+<path d="M92 506H134l4 24l3 -9l5 26l3 -8L154 582H179l4 -26l3 9l5 -25l3 8L200 506H244l4 24l3 -9l5 26l3 -8L264 582H289l4 -26l3 9l5 -25l3 8L310 506H344" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="92" y="614" font-size="16" fill="#222" text-anchor="start" font-weight="400">Tach line, noisy edges</text>
+<path d="M458 494V586H710" stroke="#bbb" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="450" y="512" font-size="15" fill="#666" text-anchor="end" font-weight="400">4 to 5 V</text>
+<text x="450" y="587" font-size="15" fill="#666" text-anchor="end" font-weight="400">0 V</text>
+<path d="M458 506H500l6 30l3 -2l5 24l2 -1L520 582H545l6 -28l3 2l5 -24l2 1L566 506H610l6 30l3 -2l5 24l2 -1L630 582H655l6 -28l3 2l5 -24l2 1L676 506H710" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="458" y="614" font-size="16" fill="#222" text-anchor="start" font-weight="400">Pad TLA: scaled and clamped</text>
+<path d="M824 494V586H1076" stroke="#bbb" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="816" y="512" font-size="15" fill="#666" text-anchor="end" font-weight="400">3.3 V</text>
+<text x="816" y="587" font-size="15" fill="#666" text-anchor="end" font-weight="400">0 V</text>
+<path d="M824 582H877V506H923V582H987V506H1033V582H1076" stroke="#0b57d0" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="824" y="614" font-size="16" fill="#222" text-anchor="start" font-weight="400">Pad TL: clean, inverted</text>
+</svg>

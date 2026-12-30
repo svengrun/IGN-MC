@@ -403,7 +403,7 @@ int main() {
     CHECK(r.ok && r.next == 4, "old gain's reading: gain %d, want 4", r.next);
     r = g.take(0, 0, st(5, true), 4);
     CHECK(!r.ok && r.next == 4, "old gain's invalid reading: gain %d, want 4", r.next);
-    // Half wrapped readings from a flight in direct sun (LOG0036, 2026-12-24), not marked: left
+    // Half wrapped readings from a flight in direct sun, not marked: left
     // out, gain down. The ordinary ones around them, and a finger on the sensor, still count.
     struct Seen { uint16_t ch0, ch1; uint8_t status; int gain; bool ok; };
     const Seen SUN[] = {

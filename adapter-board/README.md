@@ -10,11 +10,11 @@ to two Emagair E-Mag / P-Mag ignitions through one DA-15 connector:
 
 These files are the ones used for the first production run (JLCPCB, Oct 2026).
 
-**CoreS3:** the same board works on an M5Stack CoreS3 (not the CoreS3 SE), which has the
+**CoreS3:** the same board works on an M5Stack CoreS3, CoreS3 Lite and CoreS3 SE, which have the
 same M-Bus layout. The signals sit at the same M-Bus positions, so they reach other GPIOs;
 the firmware (`cores3` build) uses the right ones (table below). Tested on a CoreS3 on
 2026-11-24: 5 V supply on aircraft power, bus-voltage sense, both RS-232 ports and both
-tach inputs.
+tach inputs; the same on a CoreS3 SE on the bench on 2026-12-11.
 
 ## Board
 
@@ -75,7 +75,7 @@ reference bodies only (don't print it), and `core2_adapter21.py` /
 
 ### Hand-soldered parts
 - **J1:** NorComp 172-015-213R011 (Digi-Key 37-172-015-213R011-ND). DA-15 female, vertical PCB mount, 4-40 screwlocks.
-- **J2:** Sullins PRPC015DAAN-RC. 2x15 male header, 2.54 mm. It mates with the Core2 M-Bus.
+- **J2:** Sullins PRPC015DAAN-RC (Digi-Key 35-PRPC015DAAN-RC-ND). 2x15 male header, 2.54 mm. It mates with the Core2 M-Bus.
 
 ## DRC: expected findings
 

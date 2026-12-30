@@ -8,6 +8,7 @@ on:
     paths:
       - "docs/**"
       - "tools/build_manual.sh"
+      - "tools/manual_toc.py"
       - "tools/asm_drawings.py"
       - ".github/workflows/manual.yml"
   workflow_dispatch:

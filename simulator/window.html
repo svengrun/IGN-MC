@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 Sven Gruenitz -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IGN-MC Simulator</title>
+<style>
+:root { --bg:#eef0f2; --card:#fff; --ink:#1b1f24; --dim:#5d6670; --line:#d5dae0; --accent:#1f5fae; --bad:#c80000; --warn:#8a5a00; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg:#15181c; --card:#1f2429; --ink:#e8ebee; --dim:#9aa4ae; --line:#363d45; --accent:#7fb2f0; --bad:#ff7a70; --warn:#e6b455; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.4 -apple-system, system-ui, sans-serif; }
+header { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--card); }
+h1 { font-size:17px; margin:0; } h2 { font-size:14px; margin:0 0 8px; }
+.tag { background:#ffcf4d; color:#3a2a00; font-weight:700; border-radius:4px; padding:1px 8px; }
+.dim { color:var(--dim); } .grow { flex:1; }
+main { display:grid; grid-template-columns:376px minmax(300px, 380px) minmax(360px, 1fr); gap:14px; padding:14px 16px; align-items:start; }
+@media (max-width:1150px) { main { grid-template-columns:376px 1fr; } #webcard { grid-column:1 / -1; } }
+@media (max-width:720px) { main { grid-template-columns:minmax(0, 1fr); padding:8px; } }
+.card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:14px; }
+#unit { background:#16181b; border-radius:14px; padding:4.3%; width:350px; max-width:100%; touch-action:none; user-select:none; -webkit-user-select:none; cursor:pointer; }
+#screen { background:#000; }
+canvas { display:block; width:100%; height:auto; }
+#chin { height:38px; }
+button, select, input { font:inherit; color:inherit; }
+button { background:transparent; border:1px solid var(--line); border-radius:6px; padding:5px 10px; cursor:pointer; }
+button:hover { border-color:var(--accent); } button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+@media (prefers-color-scheme: dark) { button.on { color:#10151b; } }
+:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+.row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:6px 0; }
+.sl { display:grid; grid-template-columns:88px 1fr 74px; gap:8px; align-items:center; margin:6px 0; }
+.sl output { text-align:right; font-variant-numeric:tabular-nums; } input[type=range] { width:100%; }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.two label, .chk label { display:block; margin:4px 0; }
+.two table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; } td { padding:2px 0; } td:last-child { text-align:right; }
+.two select { width:100%; }
+iframe { width:100%; height:calc(100vh - 150px); min-height:560px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+#note { min-height:20px; } #msg { color:var(--bad); }
+.ask { position:fixed; inset:0; z-index:9; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,.5); } .ask[hidden] { display:none; }
+.ask .card { width:100%; max-width:400px; margin:0; } .ask p { margin:0 0 14px; } .ask .row { justify-content:flex-end; }
+details { margin-top:8px; } summary { cursor:pointer; } pre { max-height:260px; overflow:auto; font-size:11px; margin:6px 0 0; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>IGN-MC</h1><span class="tag">Simulator</span>
+  <span class="dim">Nothing here is connected to a real ignition or engine.</span>
+  <span class="grow"></span>
+  <span class="dim" id="fw"></span><span id="msg" role="status"></span>
+</header>
+<main>
+  <section>
+    <div class="card">
+      <div id="unit" aria-label="The unit: touch screen">
+        <div id="screen"><canvas id="cv" width="320" height="240"></canvas></div>
+        <div id="chin"></div>
+      </div>
+      <p class="dim" style="margin:8px 0 6px">Click = tap. Drag sideways = swipe.<span id="local" hidden> Everything stays in this browser.</span></p>
+      <div class="row">
+        <button id="unitpw">Unit power</button><button id="restart">Restart unit</button>
+        <button id="shot">Save picture</button><button id="anew" hidden>Start as new</button>
+        <label><input type="checkbox" id="snd" checked> Touch sound</label>
+        <label><input type="checkbox" id="real" checked> Show dimming</label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Try a situation</h2>
+      <div class="row" id="scen"></div>
+      <div id="note" class="dim"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <h2>Engine</h2>
+      <div class="row"><button id="run">Start engine</button><span id="rpmnow"></span></div>
+      <div class="sl"><label for="rpm">Rpm</label><input type="range" id="rpm" min="500" max="2800" step="10"><output></output></div>
+      <div class="sl"><label for="td">Timing diff.</label><input type="range" id="td" min="-15" max="15" step="0.5"><output></output></div>
+      <div class="row">Ignition switch:
+        <button data-mag="1,1">Both</button><button data-mag="1,0">Left</button><button data-mag="0,1">Right</button><button data-mag="0,0">Off</button></div>
+    </div>
+    <div class="card">
+      <h2>Ignitions</h2>
+      <div class="two" id="sides"></div>
+    </div>
+    <div class="card">
+      <h2>Aircraft and surroundings</h2>
+      <div class="sl"><label for="bus">Bus voltage</label><input type="range" id="bus" min="0" max="16" step="0.1"><output></output></div>
+      <div class="sl"><label for="dimmer">Panel dimmer</label><input type="range" id="dimmer" min="0" max="14" step="0.1"><output></output></div>
+      <div class="sl"><label for="lux">Light</label><input type="range" id="lux" min="0" max="1000" step="1"><output></output></div>
+      <div class="chk">
+        <label><input type="checkbox" id="hand"> Hand near the unit</label>
+        <label><input type="checkbox" id="card"> SD card in the slot</label>
+        <label><input type="checkbox" id="full"> SD card full</label>
+        <label><input type="checkbox" id="revb"> Adapter board rev B (off: rev A). Read when the unit starts.</label>
+      </div>
+      <div>Discrete alert output (DA-15 pin 1): <b id="so"></b></div>
+      <details><summary>USB output of the unit</summary><pre id="usb"></pre></details>
+    </div>
+  </section>
+
+  <section id="webcard"><div class="card">
+    <h2>The unit's web page <a id="tab" href="/web" target="_blank" rel="noopener" style="font-weight:400">open in its own tab</a></h2>
+    <div id="weboff" hidden></div>
+    <iframe id="web" title="The unit's web page"></iframe>
+  </div></section>
+</main>
+<div id="ask" class="ask" role="dialog" aria-modal="true" aria-labelledby="askQ" hidden><div class="card"><p id="askQ">Start as new? Settings, SD card and ignitions of this simulator are lost.</p><div class="row"><button id="askNo">Cancel</button><button id="askYes" class="on">Confirm</button></div></div></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const KEYS = "cnmdtl", NAMES = ["Shift", "Max ADV", "Max RPM", "Start delay", "Tach ppr", "LED mode"];
+const LED = ["Kill", "Mode", "Diag", "Sens"];
+// The browser version (web/page.js) answers these itself; else the simulator program does.
+const api = window.SIM ? SIM.fetch : (p, o) => fetch(p, o);
+let S = null, shownFrame = -1, toneN = null, audio = null, webUp = null, webOpen = false, lost = 0;
+
+async function post(path, body) {
+  try {
+    const r = await api(path, { method: "POST", headers: { "X-IGN-MC-SIM": "1" }, body });
+    $("msg").textContent = r.ok ? "" : await r.text();
+    return r.ok;
+  } catch (e) { return false; }   // the unit is restarting
+}
+const set = o => post("/set", Object.entries(o).map(([k, v]) => k + "=" + v).join("\n"));
+
+// --- The unit: picture, touch, sound ---------------------------------------
+const cv = $("cv"), cx = cv.getContext("2d"), img = cx.createImageData(320, 240);
+async function drawFrame() {
+  const b = new Uint8Array(await (await api("/frame")).arrayBuffer());
+  if (b.length !== 153600) return;
+  for (let i = 0, o = 0; i < b.length; i += 2, o += 4) {      // RGB565, high byte first
+    const v = b[i] << 8 | b[i + 1];
+    img.data[o] = (v >> 11) * 255 / 31; img.data[o + 1] = (v >> 5 & 63) * 255 / 63; img.data[o + 2] = (v & 31) * 255 / 31;
+    img.data[o + 3] = 255;
+  }
+  cx.putImageData(img, 0, 0);
+}
+// How bright it looks: the backlight only, no exact match of a real screen.
+function brightness() {
+  if (!$("real").checked) return 1;
+  const f = S.dldo >= 0 ? Math.max(0, (S.dldo - 2.4) / 0.9) : 1;
+  return 0.25 + 0.75 * Math.pow(f, 0.6);
+}
+let down = false, queue = [], sending = false;
+function point(e, d) {
+  const r = $("screen").getBoundingClientRect();
+  queue.push(Math.round((e.clientX - r.left) * 320 / r.width) + " " + Math.round((e.clientY - r.top) * 240 / r.height) + " " + d);
+  flush();
+}
+async function flush() {                    // in order, a few at a time
+  if (sending) return;
+  sending = true;
+  while (queue.length) await post("/touch", queue.splice(0).join("\n"));
+  sending = false;
+}
+$("unit").addEventListener("pointerdown", e => {
+  if (e.button) return;
+  e.preventDefault(); down = true; $("unit").setPointerCapture(e.pointerId);
+  if (!audio && window.AudioContext) audio = new AudioContext();
+  point(e, 1);
+});
+$("unit").addEventListener("pointermove", e => { if (down) point(e, 1); });
+for (const t of ["pointerup", "pointercancel"]) $("unit").addEventListener(t, e => { if (down) { down = false; point(e, 0); } });
+function beep(hz, ms) {
+  if (!audio || !$("snd").checked) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = "square"; o.frequency.value = hz; g.gain.value = 0.04;
+  o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + ms / 1000);
+}
+$("shot").onclick = () => { const a = document.createElement("a"); a.href = cv.toDataURL("image/png"); a.download = "ign-mc-screen.png"; a.click(); };
+$("unitpw").onclick = () => post("/unit", S && S.on ? "off" : "on");
+$("restart").onclick = () => post("/unit", "restart");
+if (window.SIM) { $("tab").hidden = true; $("anew").hidden = $("local").hidden = false; $("anew").onclick = () => sure(true); }
+// A box in this page, not confirm(): browsers inside other apps may not show that.
+function sure(on) { $("ask").hidden = !on; document.querySelector("main").inert = on; $(on ? "askNo" : "anew").focus(); }
+$("askNo").onclick = () => sure(false);
+$("askYes").onclick = () => { sure(false); SIM.reset(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("ask").hidden) sure(false); });
+
+// --- Controls --------------------------------------------------------------
+const lux = v => v <= 0 ? 0 : Math.round(Math.pow(10, v / 200));     // slider 0..1000 = 0..100000 lux
+const SL = {
+  rpm: [s => s.rpmSet, v => v + " rpm"], td: [s => s.td, v => (v > 0 ? "L +" + v : v < 0 ? "R +" + -v : "0") + "°"],
+  bus: [s => s.bus, v => (+v).toFixed(1) + " V"], dimmer: [s => s.dimmer, v => (+v).toFixed(1) + " V"],
+  lux: [s => s.lux > 0 ? Math.log10(s.lux) * 200 : 0, v => lux(v) + " lux"] };
+for (const k in SL) {
+  const el = $(k), out = el.parentElement.querySelector("output");
+  let t = 0;
+  el.oninput = () => { out.textContent = SL[k][1](el.value); el.held = Date.now(); clearTimeout(t); t = setTimeout(() => set({ [k]: k === "lux" ? lux(el.value) : el.value }), 60); };
+  el.show = s => { if (Date.now() - (el.held || 0) > 1000) { el.value = SL[k][0](s); out.textContent = SL[k][1](el.value); } };
+}
+for (const k of ["hand", "card", "full", "revb"]) $(k).onchange = e => set({ [k]: +e.target.checked });
+$("run").onclick = () => set({ run: S.run ? 0 : 1 });
+document.querySelectorAll("[data-mag]").forEach(b => b.onclick = () => { const [l, r] = b.dataset.mag.split(","); set({ "L.ign": l, "R.ign": r }); });
+
+$("sides").innerHTML = ["L", "R"].map((c, i) => `<div><b>${i ? "Right" : "Left"}</b>
+  <label><input type="checkbox" data-k="${c}.power"> Powered</label>
+  <label><input type="checkbox" data-k="${c}.tach"> Tach wire connected</label>
+  <label><input type="checkbox" data-k="${c}.late"> Answers late after power-on</label>
+  <label>Replies lost <select data-k="${c}.loss"><option value="0">none</option><option value="10">10 %</option><option value="30">30 %</option><option value="100">all (wire off)</option></select></label>
+  <table><tbody>${NAMES.map((n, k) => `<tr><td>${n}</td><td data-v="${i}${k}"></td></tr>`).join("")}</tbody></table>
+  <label>Set from outside <select data-x="${c}"><option value="">change a setting…</option>
+    <option value="n=18">Max ADV 25.2° (18)</option><option value="n=20">Max ADV 28.0° (20)</option><option value="n=22">Max ADV 30.8° (22)</option>
+    <option value="c=0">Shift 0</option><option value="c=-3">Shift -4.2° (-3)</option><option value="c=2">Shift +2.8° (2)</option>
+    <option value="m=11">Max RPM 2816</option><option value="m=12">Max RPM 3072</option><option value="t=1">Tach ppr 1</option><option value="t=2">Tach ppr 2</option></select></label></div>`).join("");
+document.querySelectorAll("[data-k]").forEach(e => e.onchange = () => set({ [e.dataset.k]: e.type === "checkbox" ? +e.checked : e.value }));
+document.querySelectorAll("[data-x]").forEach(e => e.onchange = () => { if (e.value) { const [k, v] = e.value.split("="); set({ [e.dataset.x + "." + k]: v }); } e.value = ""; });
+
+// What an ignition runs on; "stored" beside it where its permanent memory differs.
+function text(k, v) { return k === 0 ? (v * 1.4).toFixed(1) + "°" : k === 1 ? (v * 1.4).toFixed(1) + "°" : k === 2 ? v * 256 : k === 5 ? LED[v] : v; }
+
+// --- Situations ------------------------------------------------------------
+const GOOD = { "L.power": 1, "R.power": 1, "L.ign": 1, "R.ign": 1, "L.tach": 1, "R.tach": 1, "L.loss": 0, "R.loss": 0, "L.late": 0, "R.late": 0, td: 0, bus: 13.8 };
+const FLY = { ...GOOD, run: 1 };
+let run = 0;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const SCEN = [
+  ["Everything fine", async () => { say("Cruise at 2400 rpm. Config, Setup and Wi-Fi are locked while the engine turns."); await set({ ...FLY, rpm: 2400 }); }],
+  ["Engine off", async () => { say("Engine stopped, both ignitions powered. All pages are open."); await set({ ...GOOD, run: 0 }); }],
+  ["Mag check", async me => {
+    say("Run-up at 1800 rpm, both on."); await set({ ...FLY, rpm: 1800 });
+    for (const [ms, t, l, r] of [[8000, "Left off: OFF on the left, rpm drops, no alarm.", 0, 1], [6000, "Both on again.", 1, 1],
+      [6000, "Right off.", 1, 0], [6000, "Both on. Mag check done.", 1, 1]]) {
+      await wait(ms);
+      if (me !== run) return;              // another situation was chosen
+      say(t); await set({ "L.ign": l, "R.ign": r });
+    } }],
+  ["Timing alarm", async () => { say("The left fires 9° before the right: CHECK IGNITION after about 2 seconds above 6°."); await set({ ...FLY, rpm: 2300, td: 9 }); }],
+  ["Tach wire lost", async () => { say("The right tach wire came off."); await set({ ...FLY, rpm: 2300, "R.tach": 0 }); }],
+  ["No serial data", async () => { say("The right ignition's serial line is dead: its values turn to -- after 3 seconds."); await set({ ...FLY, rpm: 2300, "R.loss": 100 }); }],
+  ["Settings changed", async () => { say("Engine off, and the left ignition holds another max ADV than before. With a BASE stored, the Config page says so."); await set({ ...GOOD, run: 0, "L.n": S.p[1].ram[1] === 17 ? 19 : 17 }); }],
+  ["Ignitions wake up late", async () => { say("Both were switched off and on, and ignore everything for about 12 seconds."); await set({ ...GOOD, run: 0, "L.power": 0, "R.power": 0 }); await set({ "L.late": 1, "R.late": 1, "L.power": 1, "R.power": 1 }); }],
+];
+const say = t => { $("note").textContent = t; };
+SCEN.forEach(([n, f]) => { const b = document.createElement("button"); b.textContent = n; b.onclick = () => f(++run); $("scen").append(b); });
+
+// --- Refresh ---------------------------------------------------------------
+function show() {
+  $("fw").textContent = "Firmware " + S.fw;
+  $("unitpw").textContent = S.on ? "Switch unit off" : "Switch unit on";
+  $("restart").disabled = !S.on;
+  $("run").textContent = S.run ? "Stop engine" : "Start engine";
+  $("run").disabled = !S.run && !S.p.some(p => p.power && p.ign);
+  $("rpmnow").textContent = S.rpm > 0 ? "turning at " + S.rpm + " rpm" : "stopped";
+  for (const k in SL) $(k).show(S);
+  for (const k of ["hand", "card", "full", "revb"]) $(k).checked = !!S[k];
+  document.querySelectorAll("[data-mag]").forEach(b => b.classList.toggle("on", b.dataset.mag === S.p[0].ign + "," + S.p[1].ign));
+  document.querySelectorAll("[data-k]").forEach(e => {
+    const v = S.p[e.dataset.k[0] === "R" ? 1 : 0][e.dataset.k.slice(2)];
+    if (e.type === "checkbox") e.checked = !!v; else if (document.activeElement !== e) e.value = v;
+  });
+  document.querySelectorAll("[data-v]").forEach(e => {
+    const p = S.p[+e.dataset.v[0]], k = +e.dataset.v[1];
+    e.textContent = text(k, p.ram[k]) + (p.ram[k] !== p.flash[k] ? " (stored " + text(k, p.flash[k]) + ")" : "");
+  });
+  $("so").textContent = S.so ? "ON (warning light lit)" : "off";
+  $("cv").style.filter = "brightness(" + brightness() + ")";
+  const up = S.on && S.wifi > 0;
+  if (up !== webUp) {
+    webUp = up;
+    $("web").hidden = !up; $("weboff").hidden = up;
+    $("weboff").textContent = S.on ? "Wi-Fi is off. Switch it on on the unit's Wi-Fi page (the last one, swipe left; engine stopped)." : "The unit is off.";
+    if (up && !webOpen) { webOpen = true; if (window.SIM) SIM.page($("web")); else $("web").src = "/web"; }
+  }
+  if (toneN === null) toneN = S.tones.length ? S.tones[S.tones.length - 1][0] : 0;
+  for (const [n, hz, ms] of S.tones) if (n > toneN) { toneN = n; beep(hz, ms); }
+  if (!S.tones.length) toneN = 0;
+}
+async function step() {
+  try {
+    S = await (await api("/state")).json();
+    if (lost) { lost = 0; $("msg").textContent = ""; }
+    show();
+    if (S.frame !== shownFrame) { await drawFrame(); shownFrame = S.frame; }
+    if ($("usb").parentElement.open) {
+      const t = await (await api("/usb")).text(), e = $("usb"), end = e.scrollTop + e.clientHeight > e.scrollHeight - 20;
+      if (e.textContent.length !== t.length) { e.textContent = t; if (end) e.scrollTop = e.scrollHeight; }
+    }
+  } catch (e) { if (++lost > 20) $("msg").textContent = "The simulator isn't running."; }
+  setTimeout(step, 60);
+}
+step();
+</script>
+</body>
+</html>

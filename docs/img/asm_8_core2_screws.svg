@@ -13,9 +13,9 @@
 <circle cx="198.8" cy="278.8" r="9.0" fill="none" stroke="#c0392b" stroke-width="2.4" />
 <text x="198.8" y="315.3" font-size="14" text-anchor="middle" font-weight="bold" fill="#c0392b" ><tspan x="198.8" dy="0.0">M3 × 22</tspan></text>
 <text x="135.0" y="343.3" font-size="12" text-anchor="middle" font-weight="bold" fill="#222" ><tspan x="135.0" dy="0.0">Front: which corner gets which</tspan></text>
-<text x="135.0" y="359.3" font-size="11" text-anchor="middle" font-weight="normal" fill="#555" ><tspan x="135.0" dy="0.0">(screen up; at the bottom: the Core2's</tspan><tspan x="135.0" dy="14.3">red buttons or the CoreS3's red circle)</tspan></text>
+<text x="135.0" y="359.3" font-size="11" text-anchor="middle" font-weight="normal" fill="#555" ><tspan x="135.0" dy="0.0">(screen up; below it: the Core2's red buttons,</tspan><tspan x="135.0" dy="14.3">or the CoreS3's camera with its red circle)</tspan></text>
 <rect x="287.0" y="122.0" width="186.0" height="186.0" rx="12.0" fill="#dfe4ea" stroke="#4d5966" stroke-width="1.5" />
-<polygon points="396.2,173.9 363.8,178.4 363.8,251.6 396.2,256.1" fill="#fff" stroke="#4d5966" stroke-width="1.2" stroke-linejoin="round" />
+<polygon points="363.8,173.9 396.2,178.4 396.2,251.6 363.8,256.1" fill="#fff" stroke="#4d5966" stroke-width="1.2" stroke-linejoin="round" />
 <circle cx="380.0" cy="165.0" r="4.9" fill="#fff" stroke="#4d5966" stroke-width="1.2" />
 <circle cx="380.0" cy="265.0" r="4.9" fill="#fff" stroke="#4d5966" stroke-width="1.2" />
 <circle cx="446.0" cy="149.0" r="9.3" fill="#c9d1da" stroke="#4d5966" stroke-width="1.2" />
@@ -26,7 +26,7 @@
 <circle cx="309.1" cy="144.1" r="4.3" fill="#fff" stroke="#8a6a10" stroke-width="1.2" />
 <circle cx="450.9" cy="285.9" r="8.1" fill="#d6a929" stroke="#8a6a10" stroke-width="1.5" />
 <circle cx="450.9" cy="285.9" r="4.3" fill="#fff" stroke="#8a6a10" stroke-width="1.2" />
-<polygon points="392.0,178.1 368.0,182.6 368.0,247.4 392.0,251.9" fill="#bcc3ca" stroke="#59616a" stroke-width="1" stroke-linejoin="round" />
+<polygon points="368.0,178.1 392.0,182.6 392.0,247.4 368.0,251.9" fill="#bcc3ca" stroke="#59616a" stroke-width="1" stroke-linejoin="round" />
 <circle cx="380.0" cy="165.0" r="7.8" fill="#a7afb7" stroke="#59616a" stroke-width="1" />
 <circle cx="380.0" cy="265.0" r="7.8" fill="#a7afb7" stroke="#59616a" stroke-width="1" />
 <circle cx="446.0" cy="149.0" r="8.2" fill="#9aa3ab" stroke="#4f575e" stroke-width="1.4" />

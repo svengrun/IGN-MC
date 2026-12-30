@@ -25,6 +25,20 @@ void BrightnessControl::begin() {
   _manual = constrain(saved, _lowest, MAX_PCT);
   _calc.setOffset(_started ? (int)_prefs.getChar("off", 0) : 0);
   _calc.setHoldEnabled(!_started || _prefs.getUChar("hold", 1));
+  if (_lbAvail && _started) {
+    _lbOn = _prefs.getUChar("lb", 0);
+    _lbOffset = constrain((int)_prefs.getChar("lbo", 0), MIN_OFFSET, MAX_OFFSET);
+    uint8_t b[1 + 3 * DimmerCurve::MAX_POINTS];
+    const size_t len = _prefs.getBytesLength("dim");
+    if (len >= 1 && len <= sizeof(b) && _prefs.getBytes("dim", b, len) == len && len == 1u + 3u * b[0]) {
+      DimmerCurve::Point p[DimmerCurve::MAX_POINTS];
+      const int n = b[0] <= DimmerCurve::MAX_POINTS ? b[0] : 0;
+      for (int i = 0; i < n; i++) p[i] = {(b[1 + 3 * i] | b[2 + 3 * i] << 8) / 1000.0f, b[3 + 3 * i]};
+      char err[96];
+      _curve.set(p, n, err, sizeof(err));
+    }
+    if (!_curve.valid()) _lbOn = false;
+  }
   if (_sensor) _sensor->begin();
   _auto = hasSensor() && _started && _prefs.getUChar("auto", 0);
   // Auto: start from the sensor's first real reading. Right after begin() its data registers
@@ -50,6 +64,7 @@ void BrightnessControl::begin() {
 }
 
 void BrightnessControl::update() {
+  if (_preview >= 0 && millis() - _previewAt >= PREVIEW_MS) endPreview();
   if (!hasSensor()) return;
   const uint32_t now = millis();
   if (_pct < _sPctMin) _sPctMin = _pct;
@@ -82,7 +97,7 @@ void BrightnessControl::update() {
   if (lux > _sLuxMax) _sLuxMax = lux;
   if (!_auto) return;                    // manual: read for the log only
   const int pct = _calc.light(now, lux, _pct);
-  if (pct >= 0) {
+  if (pct >= 0 && !controlled()) {
     _fromSensor = true;
     apply(pct);
     _fromSensor = false;
@@ -109,7 +124,7 @@ void BrightnessControl::setAuto(bool on) {
     _calc.restart();                     // start smoothing from the next reading
     _lastRead = millis() - READ_MS;
     update();
-  } else {
+  } else if (!controlled()) {
     apply(_manual);
   }
 }
@@ -125,7 +140,7 @@ bool BrightnessControl::setLowest(int pct) {
   _lowest = pct;
   if (_started) _prefs.putUChar("min", (uint8_t)pct);
   if (_manual < pct) { _manual = pct; save(); }
-  apply(_auto ? (_calc.lux() >= 0 ? _calc.target() : _pct) : _manual);
+  reapply();
   return true;
 }
 
@@ -133,7 +148,7 @@ bool BrightnessControl::set(int pct) {
   pct = constrain(pct, _lowest, MAX_PCT);
   if (pct == _manual) return false;
   _manual = pct;
-  if (!_auto) apply(pct);
+  if (!_auto && !controlled()) apply(pct);
   return true;
 }
 
@@ -141,14 +156,116 @@ bool BrightnessControl::setOffset(int points) {
   const int before = _calc.offset();
   _calc.setOffset(points);
   if (_calc.offset() == before) return false;
-  if (_auto) apply(_calc.target());
+  if (_auto && !controlled()) apply(_calc.target());
   return true;
+}
+
+int BrightnessControl::baseTarget() const {
+  if (!_auto) return _manual;
+  return _calc.lux() >= 0 ? _calc.target() : _pct;
+}
+
+void BrightnessControl::reapply() {
+  if (_preview >= 0) apply(_preview);
+  else if (_dimActive) { _dimPct = dimTarget(_curve.shownVolts()); apply(_dimPct); }
+  else apply(baseTarget());
+}
+
+void BrightnessControl::dimmer(uint32_t now, float volts, float raw) {
+  _dimV = volts;
+  if (!_lbAvail) return;
+  const bool act = _lbOn && _curve.follow(now, volts, raw);
+  if (act != _dimActive) {
+    _dimActive = act;
+    _dimChanged = true;
+    if (_preview < 0) reapply();   // takes over, or back to Manual / Auto
+    return;
+  }
+  if (!act || _preview >= 0) return;
+  // Small steps of noise left out (on the CoreS3 a new content level redraws the page).
+  const int pct = dimTarget(_curve.shownVolts());
+  if (pct != _dimPct && (abs(pct - _dimPct) >= 2 || pct == dimTarget(0) || pct == dimTarget(DimmerCurve::MAX_VOLTS))) {
+    _dimPct = pct;
+    apply(pct);
+  }
+}
+
+int BrightnessControl::dimTarget(float volts) const {
+  return constrain(_curve.percentAt(volts) + _lbOffset, MIN_PCT, MAX_PCT);
+}
+
+bool BrightnessControl::setLbOffset(int points) {
+  points = constrain(points, MIN_OFFSET, MAX_OFFSET);
+  if (points == _lbOffset) return false;
+  _lbOffset = points;
+  if (_dimActive && _preview < 0) { _dimPct = dimTarget(_curve.shownVolts()); apply(_dimPct); }
+  return true;
+}
+
+bool BrightnessControl::setLightingBus(bool on, char* err, size_t errLen) {
+  if (!_lbAvail) { snprintf(err, errLen, "No lighting bus input on this adapter board"); return false; }
+  if (on && !_curve.valid()) { snprintf(err, errLen, "Calibrate the lighting bus first"); return false; }
+  if (on != _lbOn) {
+    _lbOn = on;
+    if (_started) _prefs.putUChar("lb", on ? 1 : 0);
+    _curve.restart();
+    if (!on && _dimActive) { _dimActive = false; _dimChanged = true; if (_preview < 0) reapply(); }
+  }
+  return true;
+}
+
+bool BrightnessControl::setCurve(const DimmerCurve::Point* pts, int n, bool on, char* err, size_t errLen) {
+  if (!_lbAvail) { snprintf(err, errLen, "No lighting bus input on this adapter board"); return false; }
+  for (int i = 0; i < n; i++)
+    if (pts[i].pct < _lowest) {
+      snprintf(err, errLen, "Brightness %d %% is below the lowest brightness (%d %%)", pts[i].pct, _lowest);
+      return false;
+    }
+  if (!_curve.set(pts, n, err, errLen)) return false;
+  saveCurve();
+  const bool was = _dimActive;
+  _dimActive = false;          // follow() starts over with the new off point
+  if (on != _lbOn) { _lbOn = on; if (_started) _prefs.putUChar("lb", on ? 1 : 0); }
+  if (was) { _dimChanged = true; if (_preview < 0) reapply(); }
+  return true;
+}
+
+void BrightnessControl::saveCurve() {
+  if (!_started) return;
+  uint8_t b[1 + 3 * DimmerCurve::MAX_POINTS];
+  const int n = _curve.count();
+  b[0] = (uint8_t)n;
+  for (int i = 0; i < n; i++) {
+    const uint16_t mv = (uint16_t)(_curve.point(i).volts * 1000.0f + 0.5f);
+    b[1 + 3 * i] = mv & 0xFF;
+    b[2 + 3 * i] = mv >> 8;
+    b[3 + 3 * i] = (uint8_t)_curve.point(i).pct;
+  }
+  _prefs.putBytes("dim", b, 1 + 3 * n);
+}
+
+bool BrightnessControl::preview(int pct) {
+  if (!_lbAvail) return false;
+  pct = constrain(pct, _lowest, MAX_PCT);
+  _previewAt = millis();
+  if (pct == _preview) return true;
+  _preview = pct;
+  apply(pct);
+  return true;
+}
+
+void BrightnessControl::endPreview() {
+  if (_preview < 0) return;
+  _preview = -1;
+  _dimPct = -1;
+  reapply();
 }
 
 void BrightnessControl::save() {
   if (!_started) return;
   _prefs.putUChar("pct", (uint8_t)_manual);
   _prefs.putChar("off", (int8_t)_calc.offset());
+  if (_lbAvail) _prefs.putChar("lbo", (int8_t)_lbOffset);
 }
 
 void BrightnessControl::apply(int pct) {

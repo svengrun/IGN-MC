@@ -103,9 +103,10 @@ RequestCheck::Result RequestCheck::check(const char* d, size_t len, size_t cap, 
   v = header(d, head, "Content-Type:", &n, &count);
   if (count > 1) return Result::Bad;
   if (v && n >= 10 && strncasecmp(v, "multipart/", 10) == 0) {
+    // Exactly in lower case: the server knows no other spelling and would read the whole body.
     static const char FORM[] = "multipart/form-data";
     const size_t f = sizeof(FORM) - 1;
-    if (n < f || strncasecmp(v, FORM, f) != 0 || memcmp(d, "POST ", 5) != 0 || !pathIs(d, head, uploadPath))
+    if (n < f || memcmp(v, FORM, f) != 0 || memcmp(d, "POST ", 5) != 0 || !pathIs(d, head, uploadPath))
       return Result::Bad;
     const size_t part = afterBlankLine(d, len, head);
     if (part) return plainText(d, head, part) && filePart(d, head, part) ? Result::Ready : Result::Bad;

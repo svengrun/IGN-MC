@@ -16,7 +16,7 @@ For each log it writes:
 
 It also prints a summary in the window, which is repeated on the chart page.
 
-You need **Python 3.8 or newer**, the same as for the firmware flasher. Nothing else has to be
+You need **Python 3.8 or newer**. Nothing else has to be
 installed.
 
 ## 1. Getting it
@@ -104,7 +104,8 @@ The **left side** holds the controls:
   | Ignition supply | ignition volts both sides, aircraft bus, tach rpm |
   | Coils | all four coil bars, tach rpm |
   | Tach check | tach rpm and the ignitions' own rpm, both sides, tach glitches |
-  | Aircraft power | bus voltage (with lowest / highest), unit 5 V input, power chip temperature |
+  | Aircraft power | bus voltage (with lowest / highest), unit 5 V input, power chip temperature, lighting bus (adapter rev B) |
+  | Screen | screen brightness (with lowest / highest), light, unusable light readings, proximity sensor, held by a hand (CoreS3 only, not the SE) |
   | Vibration | total RMS, 1x and 2x crank, vibration rpm (CoreS3 only, not the SE) |
 
 - **Values:** tick any value to add it, and untick it to remove it. Values with the same unit share
@@ -191,6 +192,7 @@ Columns starting `L_` are the left ignition and `R_` the right. Each side has th
 | `chip_C` | C | temperature of the unit's power chip (not the P-Mag) |
 | `bus_V` | V | aircraft bus voltage |
 | `bus_V_min`, `bus_V_max` | V | lowest and highest bus voltage in those 10 s (firmware from 2026-11-27 on) |
+| `dim_V` | V | lighting bus (panel dimmer) voltage, adapter rev B only |
 | `loop_ms`, `loop_max_ms` | ms | the unit's main loop: average and longest pass in those 10 s (firmware from 2026-12-19 on). Normal: about 2..3 and 40..70 ms, more in the first 10 s after the start. Over 500 ms the TD starts over |
 
 **Vibration** (`VB` lines, CoreS3 only, not the SE):
@@ -207,10 +209,11 @@ Columns starting `L_` are the left ignition and `R_` the right. Each side has th
 
 | Column | Unit | Meaning |
 |---|---|---|
-| `screen_auto` | 0/1 | 1 = Auto, 0 = Manual |
+| `screen_auto` | 0/1 | 1 = Auto, 0 = Manual or lighting bus |
+| `screen_lbus` | 0/1 | 1 = the lighting bus (panel dimmer) sets the brightness, adapter rev B only |
 | `screen_pct` | % | screen brightness |
 | `screen_pct_min`, `screen_pct_max` | % | lowest and highest in those 10 s |
-| `screen_offset` | points | Auto offset, blank on Manual |
+| `screen_offset` | points | Auto or lighting bus offset, blank on Manual |
 | `light_lux` | lux | latest reading of the light sensor, blank if none was usable |
 | `light_lux_min`, `light_lux_max` | lux | lowest and highest reading in those 10 s |
 | `light_ch0`, `light_ch1` | count | the sensor's raw counts: visible + infrared, and infrared |
@@ -296,3 +299,8 @@ The summary is printed in the window and shown on the chart page. It covers the 
 - The P-Mag temperature is **not calibrated**, and the meaning of stream byte 3 is not known.
   Use both only to see trends.
 - Long logs work: a 96-minute log takes about 1.5 s and gives a chart page of about 2.3 MB.
+
+## 9. License
+
+Free software: GPL-3.0-or-later, text in `LICENSE` in the zip. The source of each release is at
+<https://github.com/svengrun/IGN-MC>, under the tag `fw-<version>`.

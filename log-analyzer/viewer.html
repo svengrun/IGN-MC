@@ -127,7 +127,7 @@ const LOOK = {
   L_adv_deg: ["--left", "", "Left"], R_adv_deg: ["--right", "", "Right"],
   L_volts_V: ["--left", "", "Left ignition"], R_volts_V: ["--right", "", "Right ignition"],
   bus_V: ["--neutral", "", "Aircraft bus"], bus_V_min: ["--neutral", "dot", "Bus lowest (10 s)"],
-  bus_V_max: ["--neutral", "dot", "Bus highest (10 s)"],
+  bus_V_max: ["--neutral", "dot", "Bus highest (10 s)"], dim_V: ["--purple", "dash", "Lighting bus (dimmer)"],
   supply_5V: ["--teal", "", "Unit 5 V"], supply_5V_min: ["--teal", "dot", "5 V lowest (10 s)"],
   supply_5V_max: ["--teal", "dot", "5 V highest (10 s)"], usb_V: ["--purple", "dash", "USB-C"],
   supply_A: ["--teal", "", "5 V current"],
@@ -154,7 +154,7 @@ const PANELS = [
   ["rpm", "Rpm", "rpm", ["L_rpm_tach", "R_rpm_tach", "L_rpm_stream", "R_rpm_stream", "vib_rpm"]],
   ["td", "Timing divergence", "deg", ["td_deg"]],
   ["adv", "Target advance", "deg", ["L_adv_deg", "R_adv_deg"]],
-  ["volt", "Ignition supply and bus", "V", ["L_volts_V", "R_volts_V", "bus_V", "bus_V_min", "bus_V_max"]],
+  ["volt", "Ignition supply and bus", "V", ["L_volts_V", "R_volts_V", "bus_V", "bus_V_min", "bus_V_max", "dim_V"]],
   ["coil", "Coil bars", "0-100", ["L_coil12", "L_coil34", "R_coil12", "R_coil34"]],
   ["temp", "P-Mag temperature, not calibrated", "°C", ["L_temp_C", "R_temp_C"]],
   ["chip", "Unit power chip temperature", "°C", ["chip_C"]],
@@ -173,14 +173,14 @@ const PANELS = [
   ["off", "Ignition switched off", "0/1", ["L_off", "R_off"]],
 ];
 const GAP = { vib_rpm: 15, vib_rms_g: 15, vib_1x_g: 15, vib_2x_g: 15, vib_lost: 15 };
-for (const k of Object.keys(S)) if (/^(supply|usb|chip|bus|loop|screen|light|prox|hand)/.test(k)) GAP[k] = 15;
+for (const k of Object.keys(S)) if (/^(supply|usb|chip|bus|dim|loop|screen|light|prox|hand)/.test(k)) GAP[k] = 15;
 const PRESETS = [
   ["Mag check", ["L_rpm_tach", "R_rpm_tach", "td_deg", "L_adv_deg", "R_adv_deg"]],
   ["Timing", ["td_deg", "L_rpm_tach", "R_rpm_tach"]],
   ["Ignition supply", ["L_volts_V", "R_volts_V", "bus_V", "L_rpm_tach", "R_rpm_tach"]],
   ["Coils", ["L_coil12", "L_coil34", "R_coil12", "R_coil34", "L_rpm_tach", "R_rpm_tach"]],
   ["Tach check", ["L_rpm_tach", "L_rpm_stream", "R_rpm_tach", "R_rpm_stream", "glitches_L", "glitches_R"]],
-  ["Aircraft power", ["bus_V", "bus_V_min", "bus_V_max", "supply_5V", "supply_5V_min", "chip_C"]],
+  ["Aircraft power", ["bus_V", "bus_V_min", "bus_V_max", "supply_5V", "supply_5V_min", "chip_C", "dim_V"]],
   ["Screen", ["screen_pct", "screen_pct_min", "screen_pct_max", "light_lux", "light_invalid", "prox", "hand_hold"]],
   ["Vibration", ["vib_rms_g", "vib_1x_g", "vib_2x_g", "vib_rpm"]],
 ];

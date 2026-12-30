@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 676" width="1160" height="676" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="M-Bus header pinout seen from the DA-15 side, with ground, 5 V, 3.3 V and signal pins marked">
+<rect width="1160" height="676" fill="#fff"/>
+<text x="580" y="32" font-size="20" fill="#222" text-anchor="middle" font-weight="700">M-Bus header, seen from the DA-15 side</text>
+<text x="580" y="56" font-size="15" fill="#666" text-anchor="middle" font-weight="400">pins 1 and 2 are at the end marked 1 / 2 on the board</text>
+<rect x="522" y="76" width="116" height="552" rx="8" fill="#e8f1ea" stroke="#2e7d32" stroke-width="2"/>
+<circle cx="554" cy="100" r="14" fill="#222" stroke="#222" stroke-width="2.5"/>
+<text x="554" y="105" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">1</text>
+<path d="M538 100H506" stroke="#222" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="498" y="106" font-size="16" fill="#222" text-anchor="end" font-weight="400"><tspan font-weight="700" fill="#222">GND</tspan>  ground</text>
+<circle cx="606" cy="100" r="14" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="606" y="105" font-size="14" fill="#0b57d0" text-anchor="middle" font-weight="700">2</text>
+<path d="M622 100H654" stroke="#0b57d0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="662" y="106" font-size="16" fill="#222" text-anchor="start" font-weight="400"><tspan font-weight="700" fill="#0b57d0">VSENSE</tspan>  bus voltage<tspan fill="#666">   G35 / G10</tspan></text>
+<circle cx="554" cy="136" r="14" fill="#222" stroke="#222" stroke-width="2.5"/>
+<text x="554" y="141" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">3</text>
+<path d="M538 136H506" stroke="#222" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="498" y="142" font-size="16" fill="#222" text-anchor="end" font-weight="400"><tspan font-weight="700" fill="#222">GND</tspan>  ground</text>
+<circle cx="606" cy="136" r="14" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="606" y="141" font-size="14" fill="#0b57d0" text-anchor="middle" font-weight="700">4</text>
+<path d="M622 136H654" stroke="#0b57d0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="662" y="142" font-size="16" fill="#222" text-anchor="start" font-weight="400"><tspan font-weight="700" fill="#0b57d0">DIM_ADC</tspan>  dimmer<tspan fill="#666">   G36 / G8</tspan></text>
+<circle cx="554" cy="172" r="14" fill="#222" stroke="#222" stroke-width="2.5"/>
+<text x="554" y="177" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">5</text>
+<path d="M538 172H506" stroke="#222" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="498" y="178" font-size="16" fill="#222" text-anchor="end" font-weight="400"><tspan font-weight="700" fill="#222">GND</tspan>  ground</text>
+<circle cx="606" cy="172" r="14" fill="#fff" stroke="#bbb" stroke-width="2.5"/>
+<text x="606" y="177" font-size="14" fill="#999" text-anchor="middle" font-weight="700">6</text>
+<circle cx="554" cy="208" r="14" fill="#fff" stroke="#bbb" stroke-width="2.5"/>
+<text x="554" y="213" font-size="14" fill="#999" text-anchor="middle" font-weight="700">7</text>
+<circle cx="606" cy="208" r="14" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="606" y="213" font-size="14" fill="#0b57d0" text-anchor="middle" font-weight="700">8</text>
+<path d="M622 208H654" stroke="#0b57d0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="662" y="214" font-size="16" fill="#222" text-anchor="start" font-weight="400"><tspan font-weight="700" fill="#0b57d0">TX_EN</tspan>  RS-232 transmit on<tspan fill="#666">   G25 / G5</tspan></text>
+<circle cx="554" cy="244" r="14" fill="#fff" stroke="#bbb" stroke-width="2.5"/>
+<text x="554" y="249" font-size="14" fill="#999" text-anchor="middle" font-weight="700">9</text>
+<circle cx="606" cy="244" r="14" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="606" y="249" font-size="14" fill="#0b57d0" text-anchor="middle" font-weight="700">10</text>
+<path d="M622 244H654" stroke="#0b57d0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="662" y="250" font-size="16" fill="#222" text-anchor="start" font-weight="400"><tspan font-weight="700" fill="#0b57d0">STATUS_IO</tspan>  alert output, rev B check<tspan fill="#666">   G26 / G9</tspan></text>
+<circle cx="554" cy="280" r="14" fill="#fff" stroke="#bbb" stroke-width="2.5"/>
+<text x="554" y="285" font-size="14" fill="#999" text-anchor="middle" font-weight="700">11</text>
+<circle cx="606" cy="280" r="14" fill="#b45309" stroke="#b45309" stroke-width="2.5"/>
+<text x="606" y="285" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">12</text>
+<path d="M622 280H654" stroke="#b45309" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="662" y="286" font-size="16" fill="#222" text-anchor="start" font-weight="400"><tspan font-weight="700" fill="#b45309">3.3 V</tspan>  from the unit</text>
+<circle cx="554" cy="316" r="14" fill="#fff" stroke="#bbb" stroke-width="2.5"/>
+<text x="554" y="321" font-size="14" fill="#999" text-anchor="middle" font-weight="700">13</text>
+<circle cx="606" cy="316" r="14" fill="#fff" stroke="#bbb" stroke-width="2.5"/>
+<text x="606" y="321" font-size="14" fill="#999" text-anchor="middle" font-weight="700">14</text>
+<circle cx="554" cy="352" r="14" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="554" y="357" font-size="14" fill="#0b57d0" text-anchor="middle" font-weight="700">15</text>
+<path d="M538 352H506" stroke="#0b57d0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="498" y="358" font-size="16" fill="#222" text-anchor="end" font-weight="400"><tspan font-weight="700" fill="#0b57d0">RX_L_TTL</tspan>  RS-232 left, receive<tspan fill="#666">   G13 / G18</tspan></text>
+<circle cx="606" cy="352" r="14" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="606" y="357" font-size="14" fill="#0b57d0" text-anchor="middle" font-weight="700">16</text>
+<path d="M622 352H654" stroke="#0b57d0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="662" y="358" font-size="16" fill="#222" text-anchor="start" font-weight="400"><tspan font-weight="700" fill="#0b57d0">TX_L_TTL</tspan>  RS-232 left, transmit<tspan fill="#666">   G14 / G17</tspan></text>
+<circle cx="554" cy="388" r="14" fill="#fff" stroke="#bbb" stroke-width="2.5"/>
+<text x="554" y="393" font-size="14" fill="#999" text-anchor="middle" font-weight="700">17</text>
+<circle cx="606" cy="388" r="14" fill="#fff" stroke="#bbb" stroke-width="2.5"/>
+<text x="606" y="393" font-size="14" fill="#999" text-anchor="middle" font-weight="700">18</text>
+<circle cx="554" cy="424" r="14" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="554" y="429" font-size="14" fill="#0b57d0" text-anchor="middle" font-weight="700">19</text>
+<path d="M538 424H506" stroke="#0b57d0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="498" y="430" font-size="16" fill="#222" text-anchor="end" font-weight="400"><tspan font-weight="700" fill="#0b57d0">TACH_L</tspan>  tach left<tspan fill="#666">   G32 / G2</tspan></text>
+<circle cx="606" cy="424" r="14" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="606" y="429" font-size="14" fill="#0b57d0" text-anchor="middle" font-weight="700">20</text>
+<path d="M622 424H654" stroke="#0b57d0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="662" y="430" font-size="16" fill="#222" text-anchor="start" font-weight="400"><tspan font-weight="700" fill="#0b57d0">TACH_R</tspan>  tach right<tspan fill="#666">   G33 / G1</tspan></text>
+<circle cx="554" cy="460" r="14" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="554" y="465" font-size="14" fill="#0b57d0" text-anchor="middle" font-weight="700">21</text>
+<path d="M538 460H506" stroke="#0b57d0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="498" y="466" font-size="16" fill="#222" text-anchor="end" font-weight="400"><tspan font-weight="700" fill="#0b57d0">TX_R_TTL</tspan>  RS-232 right, transmit<tspan fill="#666">   G27 / G6</tspan></text>
+<circle cx="606" cy="460" r="14" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="606" y="465" font-size="14" fill="#0b57d0" text-anchor="middle" font-weight="700">22</text>
+<path d="M622 460H654" stroke="#0b57d0" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="662" y="466" font-size="16" fill="#222" text-anchor="start" font-weight="400"><tspan font-weight="700" fill="#0b57d0">RX_R_TTL</tspan>  RS-232 right, receive<tspan fill="#666">   G19 / G7</tspan></text>
+<circle cx="554" cy="496" r="14" fill="#fff" stroke="#bbb" stroke-width="2.5"/>
+<text x="554" y="501" font-size="14" fill="#999" text-anchor="middle" font-weight="700">23</text>
+<circle cx="606" cy="496" r="14" fill="#fff" stroke="#bbb" stroke-width="2.5"/>
+<text x="606" y="501" font-size="14" fill="#999" text-anchor="middle" font-weight="700">24</text>
+<circle cx="554" cy="532" r="14" fill="#fff" stroke="#bbb" stroke-width="2.5"/>
+<text x="554" y="537" font-size="14" fill="#999" text-anchor="middle" font-weight="700">25</text>
+<circle cx="606" cy="532" r="14" fill="#fff" stroke="#bbb" stroke-width="2.5"/>
+<text x="606" y="537" font-size="14" fill="#999" text-anchor="middle" font-weight="700">26</text>
+<circle cx="554" cy="568" r="14" fill="#fff" stroke="#bbb" stroke-width="2.5"/>
+<text x="554" y="573" font-size="14" fill="#999" text-anchor="middle" font-weight="700">27</text>
+<circle cx="606" cy="568" r="14" fill="#c62828" stroke="#c62828" stroke-width="2.5"/>
+<text x="606" y="573" font-size="14" fill="#fff" text-anchor="middle" font-weight="700">28</text>
+<path d="M622 568H654" stroke="#c62828" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+<text x="662" y="574" font-size="16" fill="#222" text-anchor="start" font-weight="400"><tspan font-weight="700" fill="#c62828">5 V</tspan>  to the unit</text>
+<circle cx="554" cy="604" r="14" fill="#fff" stroke="#bbb" stroke-width="2.5"/>
+<text x="554" y="609" font-size="14" fill="#999" text-anchor="middle" font-weight="700">29</text>
+<circle cx="606" cy="604" r="14" fill="#fff" stroke="#bbb" stroke-width="2.5"/>
+<text x="606" y="609" font-size="14" fill="#999" text-anchor="middle" font-weight="700">30</text>
+<circle cx="150" cy="652" r="9" fill="#222" stroke="#222" stroke-width="2.5"/>
+<text x="166" y="657" font-size="15" fill="#222" text-anchor="start" font-weight="400">ground</text>
+<circle cx="270" cy="652" r="9" fill="#c62828" stroke="#c62828" stroke-width="2.5"/>
+<text x="286" y="657" font-size="15" fill="#222" text-anchor="start" font-weight="400">5 V</text>
+<circle cx="365" cy="652" r="9" fill="#b45309" stroke="#b45309" stroke-width="2.5"/>
+<text x="381" y="657" font-size="15" fill="#222" text-anchor="start" font-weight="400">3.3 V</text>
+<circle cx="475" cy="652" r="9" fill="#fff" stroke="#0b57d0" stroke-width="2.5"/>
+<text x="491" y="657" font-size="15" fill="#222" text-anchor="start" font-weight="400">signal, Core2 / CoreS3 pin</text>
+<circle cx="735" cy="652" r="9" fill="#fff" stroke="#bbb" stroke-width="2.5"/>
+<text x="751" y="657" font-size="15" fill="#222" text-anchor="start" font-weight="400">not connected on this board</text>
+</svg>

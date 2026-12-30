@@ -11,7 +11,7 @@
 // sample: about 0.4 s), read in bursts from loop(). If loop() is away longer, the FIFO
 // is flushed and read() reports the gap. begin() checks the rate roughly (100 ms); the real
 // one is counted while reading (SampleRate).
-// Tested on the CoreS3 (2026-11-24): ~780 samples/s, axes +Z out of the screen, +Y up, +X right.
+// Measured on the CoreS3: ~780 samples/s, axes +Z out of the screen, +Y up, +X right.
 // No UI code in here.
 
 #include <stdint.h>

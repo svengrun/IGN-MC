@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
-// One P-Mag tach input (H11L1 optocoupler on the adapter PCBA, inverting).
+// One P-Mag tach input (through the adapter PCBA's input stage, which inverts).
 // Edges are timestamped by MCPWM hardware capture (unit 0, 80 MHz APB clock),
 // so the timing has no interrupt jitter. Both channels share one timer, so
 // the edge times of the two sides are directly comparable (TD). No UI code.

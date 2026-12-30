@@ -12,6 +12,8 @@
 namespace {
 constexpr uint32_t DRAW_EVERY_MS   = 200;
 constexpr uint32_t RESULT_SHOW_MS  = 5000;   // "Written" in the title
+constexpr uint32_t FAIL_SHOW_MS    = 8000;   // why a write failed, in the banner
+constexpr uint32_t ONE_SIDE_MS     = 5000;   // only one ignition answers: said after this
 constexpr float    PROP_LIMIT_DEG  = 2.0f;
 
 using F = ConfigPoller::Field;
@@ -26,32 +28,29 @@ constexpr int HEADER_Y = 28;
 constexpr int ROW_STEP = 46;                // > CELL_H + 2, so cells never touch the divider lines
 constexpr int ROW_Y[] = {62, 62 + ROW_STEP, 62 + 2 * ROW_STEP, 62 + 3 * ROW_STEP};
 
-// Stored check (not as last written): a banner over the title row until closed
-// (once per power-up), and the written value under the reading in the cell.
-// Banner buttons: Close (a tap anywhere else on the banner too) and Accept (two
-// taps: the values read now become the reference, after a deliberate change).
+// The banner over the title row, and its button.
 constexpr Rect BANNER     = {0, 0, 320, 40};
-constexpr Rect HIT_BANNER = {0, 0, 320, 44};        // larger than drawn (touches land low), down to the cells
-constexpr Rect BTN_CLOSE  = {168, 5, 70, 30};
-constexpr Rect BTN_ACCEPT = {244, 5, 70, 30};
-constexpr Rect HIT_ACCEPT = {241, 0, 79, 44};       // to the right edge (touches read x = 319 there)
-constexpr uint32_t ARM_MS = 3000;                   // second Accept tap within this
-const uint16_t BANNER_BG = 0xC800;                  // #C80000: pure red (#B71C1C looked pale on the Core2)
-const uint16_t TAG_BG    = 0xC800;
-const uint16_t BOX_RED   = TFT_RED;
+constexpr Rect BUTTON     = {186, 5, 128, 30};
+constexpr Rect HIT_BUTTON = {178, 0, 142, 44};      // larger than drawn (touches land low), to the right
+                                                    // edge (touches read x = 319 there), down to the cells
+constexpr uint32_t ARM_MS = 3000;                   // second tap within this
+const uint16_t RED_BG  = 0xC800;                    // #C80000: pure red (#B71C1C looked pale on the Core2)
+const uint16_t BLUE_BG = 0x2A73;
+const uint16_t BOX_RED = TFT_RED;
 constexpr int BOX_OUT = 4;                          // red box: 2 px wide, 2 px outside the cell
-constexpr int TAG_X = 66, TAG_MAX_W = 74;
-constexpr uint8_t HIDDEN = (1 << ConfigPoller::DELAY) | (1 << ConfigPoller::PPR) | (1 << ConfigPoller::LED);
+constexpr int TITLE_W = 136;
 
 using Widgets::text;
 }  // namespace
 
 void ConfigPage::onEnter() {
-  _banner = false;                 // shown again by update() if still unseen
+  _banner = Banner();
+  _armedAt = 0;
+  _enterMs = millis();
+  _refused = "";
   for (auto& row : _cells)
     for (Cell& c : row) c = Cell();
   _title = -1;
-  _tagShown = false;
   drawStatic();
   _poller.start();
   _lastDraw = 0;
@@ -67,127 +66,198 @@ void ConfigPage::repaint() {
       c.frame = frame;
     }
   _title = -1;
-  _tagShown = false;
   drawStatic();
-  if (_banner) drawBanner();
+  if (_banner.line[0][0]) drawBanner();
   _lastDraw = 0;
+}
+
+bool ConfigPage::Banner::operator==(const Banner& o) const {
+  return !strcmp(line[0], o.line[0]) && !strcmp(line[1], o.line[1]) && bg == o.bg && action == o.action && sides == o.sides;
+}
+
+// What of these sides isn't BASE, for the banner's second line. Fields without a row by name.
+void ConfigPage::differing(char* out, size_t len, uint8_t sides) const {
+  static constexpr F HIDDEN[] = {ConfigPoller::DELAY, ConfigPoller::PPR, ConfigPoller::LED};
+  uint8_t any = 0;
+  int boxes = 0, count = 0, side = 0;
+  F field = HIDDEN[0];
+  for (int i = 0; i < 2; i++) {
+    if (!(sides >> i & 1)) continue;
+    const uint8_t m = _base.diffMask(i);
+    any |= m;
+    for (F f : FIELD) if (f != ConfigPoller::PROP) boxes += m >> f & 1;
+    for (F f : HIDDEN) if (m >> f & 1) { count++; side = i; field = f; }
+  }
+  BaseConfig::Values v;
+  if (count == 1 && _base.readValues(side, v)) {
+    char now[8], base[8];
+    BaseConfig::valueText(now, sizeof(now), field, v);
+    BaseConfig::valueText(base, sizeof(base), field, _base.base());
+    snprintf(out, len, "%s %s, BASE %s", field == ConfigPoller::LED ? "LED" : BaseConfig::fieldName(field), now, base);
+  } else if (count) {
+    snprintf(out, len, "Not BASE:%s%s%s", any >> ConfigPoller::DELAY & 1 ? " delay" : "",
+             any >> ConfigPoller::PPR & 1 ? " ppr" : "", any >> ConfigPoller::LED & 1 ? " LED" : "");
+  } else {
+    snprintf(out, len, boxes == 1 ? "See the red box" : "See the red boxes");
+  }
+}
+
+void ConfigPage::failed(Banner& b) const {
+  if (_refused[0] && millis() - _refusedMs < FAIL_SHOW_MS) {
+    snprintf(b.line[0], sizeof(b.line[0]), "Not done");
+    snprintf(b.line[1], sizeof(b.line[1]), "%s", _refused);
+    return;
+  }
+  if (_poller.writeState() != ConfigPoller::WriteState::Failed || millis() - _poller.writeEndMs() >= FAIL_SHOW_MS) return;
+  snprintf(b.line[0], sizeof(b.line[0]), "%s", _poller.restoring() ? "Not back on BASE" : "Write failed");
+  // "Left start delay not confirmed: left not stored, ...": the first part, as short as it goes
+  snprintf(b.line[1], sizeof(b.line[1]), "%s", _poller.writeMessage());
+  if (char* p = strpbrk(b.line[1], ":(")) *p = 0;
+  if (char* p = strstr(b.line[1], " not confirmed")) strcpy(p, " not taken");   // fits beside the button
+}
+
+void ConfigPage::wanted(Banner& b) const {
+  if (_poller.writing()) return;                   // the title shows it
+  auto lines = [&](const char* a, const char* c) {
+    snprintf(b.line[0], sizeof(b.line[0]), "%s", a);
+    snprintf(b.line[1], sizeof(b.line[1]), "%s", c);
+  };
+  if (!_base.have()) {
+    b.bg = BLUE_BG;
+    b.fg = TFT_WHITE;
+    const bool l = _poller.complete(0), r = _poller.complete(1);
+    const bool one = !_poller.fitted(0) || !_poller.fitted(1);
+    if (_base.sidesEqual()) {
+      lines("No BASE stored", "Take these values?");
+      b.action = Action::StoreBase;
+    } else if ((l && r) || (one && (l || r))) {
+      lines("No BASE stored", _base.canTake(0) || _base.canTake(1) ? "Sides differ: choose on the web page"
+                                                                  : "These values can't be BASE");
+    } else if (!one && l != r && _poller.live(0) != _poller.live(1) && millis() - _enterMs > ONE_SIDE_MS) {
+      lines("No BASE stored", _poller.live(0) ? "Only left answers: use the web page" : "Only right answers: use the web page");
+    } else {
+      lines("No BASE stored", "Reading the ignitions");
+    }
+    return;
+  }
+  b.fg = TFT_WHITE;
+  b.bg = RED_BG;
+  if (const uint8_t sides = _base.toWrite()) {
+    b.action = Action::WriteBase;
+    b.sides = sides;
+    if (!_base.diffMask(0) && !_base.diffMask(1)) {   // runs BASE, but its last write wasn't finished
+      lines(sides == 3 ? "BASE not stored" : sides == 2 ? "Right: not stored" : "Left: not stored", "Last write failed");
+      return;
+    }
+    lines(sides == 3 ? "Both not on BASE" : sides == 2 ? "Right not on BASE" : "Left not on BASE", "");
+    differing(b.line[1], sizeof(b.line[1]), sides);
+    return;
+  }
+  const BaseConfig::Set l = _base.run(0), r = _base.run(1), U = PresetSwitch::UNKNOWN, B = PresetSwitch::BASE;
+  if ((l == U || l == B) && (r == U || r == B)) { b = Banner(); return; }
+  b.action = Action::BackToBase;
+  if (l != U && r != U && l != r) {
+    lines("Sides differ", "");
+    snprintf(b.line[1], sizeof(b.line[1]), "Left %s, right %s", _base.name(l), _base.name(r));
+    M5.Display.setFont(&fonts::Font2);
+    M5.Display.setTextSize(1);
+    if (M5.Display.textWidth(b.line[1]) > BUTTON.x - 10)
+      snprintf(b.line[1], sizeof(b.line[1]), "L %s, R %s", _base.name(l), _base.name(r));
+    return;
+  }
+  b.bg = TFT_YELLOW;
+  b.fg = TFT_BLACK;
+  snprintf(b.line[0], sizeof(b.line[0]), "%s %s", l == r ? "Running" : l != U ? "Left runs" : "Right runs", _base.name(l != U ? l : r));
 }
 
 void ConfigPage::update() {
   if (millis() - _lastDraw < DRAW_EVERY_MS) return;
   _lastDraw = millis();
-  const uint8_t unseen = (_stored.unseen(0) ? 1 : 0) | (_stored.unseen(1) ? 2 : 0);
-  if (_banner) {
-    if (!unseen) closeBanner();                    // e.g. written from the web page meanwhile
-    else if (unseen != _bannerSides) { _bannerSides = unseen; drawBanner(); }
-  } else if (unseen) {
-    _banner = true;
-    _bannerSides = unseen;
-    drawBanner();
+  if (_fitted != (_poller.fitted(0) | _poller.fitted(1) << 1)) {   // changed on the web page
+    drawStatic();
+    if (_banner.line[0][0]) drawBanner();
   }
-  if (_banner && _armedAt && millis() - _armedAt >= ARM_MS) {   // second tap didn't come
+  Banner b;
+  wanted(b);
+  if (b.action != Action::None) failed(b);
+  if (!(b == _banner)) {
+    _banner = b;
+    _armedAt = 0;
+    if (b.line[0][0]) drawBanner();
+    else {                                         // the title row again
+      M5.Display.fillRect(BANNER.x, BANNER.y, BANNER.w, BANNER.h, TFT_BLACK);
+      _title = -1;
+      drawStatic();
+    }
+  } else if (_armedAt && millis() - _armedAt >= ARM_MS) {   // second tap didn't come
     _armedAt = 0;
     drawBanner();
   }
-  if (!_banner) {
-    drawTitle();
-    drawTag();
-  }
+  if (!_banner.line[0][0]) drawTitle();
   drawCells();
 }
 
 void ConfigPage::onTap(int x, int y) {
-  if (!_banner) return;
-  if (x >= HIT_ACCEPT.x && y >= HIT_ACCEPT.y && y < HIT_ACCEPT.y + HIT_ACCEPT.h) {
-    if (!_armedAt) {                               // first tap: ask again
-      Feedback::click();
-      _armedAt = millis();
-      if (!_armedAt) _armedAt = 1;
-      drawBanner();
-      return;
-    }
-    _armedAt = 0;
-    // All or nothing: every banner side needs fresh values, or none is accepted.
-    bool ok = true;
-    for (int i = 0; i < 2; i++)
-      if ((_bannerSides & (1 << i)) && (!_poller.writable(i) || _poller.toStore(i))) ok = false;
-    for (int i = 0; ok && i < 2; i++)
-      if (_bannerSides & (1 << i)) ok = _stored.accept(i, 0) && ok;
-    if (ok) Feedback::click(); else Feedback::refuse();   // e.g. a side not read recently
-    if (ok) closeBanner(); else drawBanner();
+  if (_banner.action == Action::None || x < HIT_BUTTON.x || y >= HIT_BUTTON.y + HIT_BUTTON.h) return;
+  if (!_armedAt) {                                 // first tap: ask again
+    Feedback::click();
+    _armedAt = millis() | 1;
+    drawBanner();
     return;
   }
-  if (!Feedback::hit(HIT_BANNER, x, y)) return;
-  for (int i = 0; i < 2; i++)
-    if (_bannerSides & (1 << i)) _stored.markSeen(i);
-  closeBanner();
-}
-
-void ConfigPage::closeBanner() {
-  _banner = false;
   _armedAt = 0;
-  M5.Display.fillRect(BANNER.x, BANNER.y, BANNER.w, BANNER.h, TFT_BLACK);
-  _title = -1;
-  _tagShown = false;
-  drawStatic();                    // the LEFT / RIGHT headers
+  bool ok = false;
+  const char* why = "";
+  switch (_banner.action) {
+    case Action::StoreBase:  ok = _base.sidesEqual() && _base.take(_poller.fitted(0) ? 0 : 1, &why); break;
+    case Action::WriteBase:                        // only what the banner said
+      why = "Changed: look again";
+      ok = _base.toWrite() == _banner.sides && _base.write(_banner.sides, &why);
+      break;
+    case Action::BackToBase: ok = _base.backToBase(&why); break;
+    default: break;
+  }
+  if (ok) Feedback::click(); else Feedback::refuse();
+  _refused = ok ? "" : why;
+  _refusedMs = millis();
+  drawBanner();
+  _lastDraw = 0;                                   // the change at once
 }
 
 void ConfigPage::drawBanner() {
-  M5.Display.fillRect(BANNER.x, BANNER.y, BANNER.w, BANNER.h, BANNER_BG);
-  const char* who = _bannerSides == 3 ? "Left + right" : _bannerSides == 2 ? "Right" : "Left";
-  bool acc = true;                                 // all of them accepted values, not written
-  for (int i = 0; i < 2; i++)
-    if ((_bannerSides & (1 << i)) && !_stored.accepted(i)) acc = false;
-  text(&fonts::FreeSansBold9pt7b, who, 8, 13, middle_left, TFT_WHITE, BANNER_BG);
-  text(&fonts::Font2, acc ? "not as accepted" : "not as written", 8, 30, middle_left,
-       M5.Display.color565(255, 224, 224), BANNER_BG);
-  auto button = [](const Rect& r, const char* label, uint16_t fg, uint16_t bg) {
-    M5.Display.fillRoundRect(r.x, r.y, r.w, r.h, 4, bg);
-    M5.Display.drawRoundRect(r.x, r.y, r.w, r.h, 4, TFT_WHITE);
-    text(&fonts::Font2, label, r.x + r.w / 2, r.y + r.h / 2, middle_center, fg, bg);
-  };
-  button(BTN_CLOSE, "Close", TFT_WHITE, BANNER_BG);
-  if (_armedAt) button(BTN_ACCEPT, "Sure?", TFT_BLACK, TFT_YELLOW);
-  else          button(BTN_ACCEPT, "Accept", TFT_WHITE, BANNER_BG);
-}
-
-// Red tag next to the title: differing fields this page doesn't show.
-void ConfigPage::drawTag() {
-  char tag[28] = "";
-  if (_title == 0) {
-    uint8_t hidden = 0;
-    const char* sides = "";
-    const bool l = _stored.result(0) == StoredCheck::Result::Differs && (_stored.diffMask(0) & HIDDEN);
-    const bool r = _stored.result(1) == StoredCheck::Result::Differs && (_stored.diffMask(1) & HIDDEN);
-    if (l) hidden |= _stored.diffMask(0) & HIDDEN;
-    if (r) hidden |= _stored.diffMask(1) & HIDDEN;
-    sides = l && r ? "L+R" : l ? "L" : r ? "R" : "";
-    if (hidden) {
-      char names[20] = "";
-      int count = 0;
-      if (hidden & (1 << ConfigPoller::DELAY)) { strcat(names, "delay"); count++; }
-      if (hidden & (1 << ConfigPoller::PPR))   { strcat(names, count ? ",ppr" : "ppr"); count++; }
-      if (hidden & (1 << ConfigPoller::LED))   { strcat(names, count ? ",LED" : "LED"); count++; }
-      snprintf(tag, sizeof(tag), "%s: %s", sides, names);
-      M5.Display.setFont(&fonts::Font2);
-      if (M5.Display.textWidth(tag) + 8 > TAG_MAX_W) snprintf(tag, sizeof(tag), "%s: +%d", sides, count);
-    }
+  const Banner& b = _banner;
+  const bool sure = _armedAt != 0;
+  const int w = b.action == Action::None ? Layout::SCREEN_W - 12 : BUTTON.x - 10;
+  M5.Display.fillRect(BANNER.x, BANNER.y, BANNER.w, BANNER.h, b.bg);
+  const char* one = b.line[0];
+  const char* two = b.line[1];
+  M5.Display.setFont(&fonts::FreeSansBold9pt7b);
+  const bool wide = M5.Display.textWidth(one) > w;
+  text(wide ? (const lgfx::IFont*)&fonts::Font2 : &fonts::FreeSansBold9pt7b, one, 6, two[0] ? 13 : 20, middle_left, b.fg, b.bg);
+  if (two[0]) {                                    // never under the button
+    char fit[sizeof(b.line[1])];
+    snprintf(fit, sizeof(fit), "%s", two);
+    M5.Display.setFont(&fonts::Font2);
+    M5.Display.setTextSize(1);
+    for (size_t n = strlen(fit); n && M5.Display.textWidth(fit) > w; ) fit[--n] = 0;
+    text(&fonts::Font2, fit, 6, 30, middle_left, b.fg, b.bg);
   }
-  if (_tagShown && strcmp(tag, _tag) == 0) return;
-  _tagShown = true;
-  M5.Display.fillRect(TAG_X, HEADER_Y - 10, TAG_MAX_W, 20, TFT_BLACK);
-  strcpy(_tag, tag);
-  if (!tag[0]) return;
-  M5.Display.setFont(&fonts::Font2);
-  const int w = M5.Display.textWidth(tag) + 8;
-  M5.Display.fillRoundRect(TAG_X, HEADER_Y - 9, w, 18, 3, TAG_BG);
-  text(&fonts::Font2, tag, TAG_X + w / 2, HEADER_Y, middle_center, TFT_WHITE, TAG_BG);
+  if (b.action == Action::None) return;
+  const uint16_t bg = !sure ? BLUE_BG : b.bg == TFT_YELLOW ? (uint16_t)TFT_BLACK : (uint16_t)TFT_YELLOW;
+  const uint16_t fg = !sure ? (uint16_t)TFT_WHITE : b.bg == TFT_YELLOW ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_BLACK;
+  M5.Display.fillRoundRect(BUTTON.x, BUTTON.y, BUTTON.w, BUTTON.h, 5, bg);
+  if (b.bg != TFT_YELLOW) M5.Display.drawRoundRect(BUTTON.x, BUTTON.y, BUTTON.w, BUTTON.h, 5, TFT_WHITE);
+  text(&fonts::FreeSans9pt7b, sure ? "Sure?" : b.action == Action::StoreBase ? "Store as BASE"
+       : b.action == Action::WriteBase ? "Write BASE" : "Back to BASE",
+       BUTTON.x + BUTTON.w / 2, BUTTON.y + BUTTON.h / 2, middle_center, fg, bg);
 }
 
-// Red when both sides have a value and they differ. Prop angle: more than
+// Red when both sides have a value and they differ: the settings only without a BASE (else
+// they are compared with that). Prop angle: more than
 // 2 deg apart the short way around the circle, so 359 and 1 are 2 deg apart.
 bool ConfigPage::mismatch(int row) const {
   const F f = FIELD[row];
+  if (row != PROP && _base.have()) return false;
   if (!_poller.live(0) || !_poller.live(1) || !_poller.have(0, f) || !_poller.have(1, f)) return false;
   if (row == SHIFT)   // in steps: 0x00 and 0xFF both mean 0
     return Emag::shiftSteps(_poller.raw(0, f)) != Emag::shiftSteps(_poller.raw(1, f));
@@ -199,30 +269,31 @@ bool ConfigPage::mismatch(int row) const {
 }
 
 void ConfigPage::drawStatic() {
-  text(&fonts::FreeSansBold9pt7b, "LEFT", COL_X[0], HEADER_Y, middle_center, TFT_WHITE, TFT_BLACK);
-  text(&fonts::FreeSansBold9pt7b, "RIGHT", COL_X[1], HEADER_Y, middle_center, TFT_WHITE, TFT_BLACK);
+  _fitted = _poller.fitted(0) | _poller.fitted(1) << 1;
+  text(&fonts::FreeSansBold9pt7b, "LEFT", COL_X[0], HEADER_Y, middle_center, _fitted & 1 ? TFT_WHITE : TFT_DARKGREY, TFT_BLACK);
+  text(&fonts::FreeSansBold9pt7b, "RIGHT", COL_X[1], HEADER_Y, middle_center, _fitted & 2 ? TFT_WHITE : TFT_DARKGREY, TFT_BLACK);
   for (int r = 0; r < ROWS; r++) {
     text(&fonts::FreeSans9pt7b, LABEL[r], LABEL_X, ROW_Y[r], middle_left, TFT_WHITE, TFT_BLACK);
     if (r) M5.Display.drawFastHLine(LABEL_X, ROW_Y[r] - ROW_STEP / 2, Layout::SCREEN_W - 2 * LABEL_X, TFT_DARKGREY);
   }
 }
 
-// "Config", or the state of a write from the web page.
+// "Config", or the state of a write. A failed one stays until the next.
 void ConfigPage::drawTitle() {
   using W = ConfigPoller::WriteState;
   const W w = _poller.writeState();
   int state = 0;
   if (w == W::Writing) state = 1;
   else if (w == W::Done && millis() - _poller.writeEndMs() < RESULT_SHOW_MS) state = 2;
-  else if (_poller.incomplete()) state = 3;   // stays until written again (no tag meanwhile: same place)
+  else if (w == W::Failed) state = 3;
   if (state == _title) return;
   _title = state;
-  static constexpr const char* TEXT[] = {"Config", "Writing", "Written", "Write failed"};
+  const char* const TEXT[] = {"Config", _poller.restoring() ? "Going back" : "Writing",
+                              !_poller.restoring() ? "Written" : _poller.absent() == 1 ? "Right on BASE" : _poller.absent() == 2 ? "Left on BASE" : "On BASE",
+                              "Write failed"};
   static constexpr uint16_t COLOR[] = {TFT_WHITE, TFT_YELLOW, TFT_GREEN, TFT_RED};
-  M5.Display.fillRect(LABEL_X, HEADER_Y - 10, TAG_X + TAG_MAX_W - LABEL_X, 20, TFT_BLACK);   // title and tag
+  M5.Display.fillRect(LABEL_X, HEADER_Y - 10, TITLE_W, 20, TFT_BLACK);
   text(&fonts::FreeSansBold9pt7b, TEXT[state], LABEL_X, HEADER_Y, middle_left, COLOR[state], TFT_BLACK);
-  _tag[0] = 0;                     // drawTag() draws it again; without one it leaves the place alone
-  _tagShown = true;
 }
 
 void ConfigPage::drawCells() {
@@ -235,33 +306,31 @@ void ConfigPage::drawCells() {
         drawCell(row, side, "--", false, "");
         continue;
       }
-      // Not as last written (the check at power-up): "written X" under the value until the next write.
+      // Not BASE: what BASE has, under the value. Both on the same preset: its values yellow.
       char sub[20] = "";
-      if (row != PROP && _stored.result(side) == StoredCheck::Result::Differs &&
-          ((_stored.diffMask(side) >> f) & 1)) {
-        const StoredCheck::Values& w = _stored.written(side);
-        const char* as = _stored.accepted(side) ? "accepted" : "written";
-        if (row == SHIFT)        snprintf(sub, sizeof(sub), "%s %.1f", as, Emag::stepsToDeg(w.shift));
-        else if (row == MAX_ADV) snprintf(sub, sizeof(sub), "%s %.1f", as, Emag::stepsToDeg(w.maxAdv));
-        else                     snprintf(sub, sizeof(sub), "%s %u", as, Emag::rpmLimit(w.maxRpm));
+      const uint8_t v = _poller.raw(side, f);
+      const bool differs = row != PROP && _base.have() && (_base.diffMask(side) >> f & 1);
+      const bool off = differs && _banner.bg == TFT_YELLOW;
+      if (differs && !off) {
+        char base[8];
+        BaseConfig::valueText(base, sizeof(base), f, _base.base());
+        snprintf(sub, sizeof(sub), "BASE %s", base);
       }
-      uint8_t v = _poller.raw(side, f);
       switch (row) {
         case SHIFT:   snprintf(buf, sizeof(buf), "%.1f", Emag::stepsToDeg(Emag::shiftSteps(v))); break;
         case MAX_ADV: snprintf(buf, sizeof(buf), "%.1f", Emag::stepsToDeg(v)); break;
         case MAX_RPM: snprintf(buf, sizeof(buf), "%u", Emag::rpmLimit(v)); break;
         default:      snprintf(buf, sizeof(buf), "%.1f", Emag::propAngleDeg(v)); break;
       }
-      drawCell(row, side, buf, red, sub);
+      drawCell(row, side, buf, red, sub, off);
     }
   }
 }
 
-// sub = "written X" (stored check) or "". With it the value moves up and the
-// written value goes under it; on a black cell also a red box around it.
-void ConfigPage::drawCell(int row, int side, const char* s, bool red, const char* sub) {
+// sub = "BASE X" or "". With it the value moves up and sub goes under it; on a black cell also a red box around it.
+void ConfigPage::drawCell(int row, int side, const char* s, bool red, const char* sub, bool off) {
   Cell& c = _cells[row][side];
-  if (c.drawn && c.red == red && strcmp(c.sub, sub) == 0 && strcmp(c.text, s) == 0) return;
+  if (c.drawn && c.red == red && c.off == off && strcmp(c.sub, sub) == 0 && strcmp(c.text, s) == 0) return;
   const bool boxed = sub[0] != 0, frame = boxed && !red;
   const bool refill = !c.drawn || c.red != red || boxed || c.sub[0];
   // Draw the box on every fresh draw of a boxed cell; erase it (black) only where one is
@@ -270,6 +339,7 @@ void ConfigPage::drawCell(int row, int side, const char* s, bool red, const char
   const bool reframe = frame ? (!c.drawn || !c.frame) : c.frame;
   c.drawn = true;
   c.red = red;
+  c.off = off;
   c.frame = frame;
   strncpy(c.text, s, sizeof(c.text) - 1);
   strncpy(c.sub, sub, sizeof(c.sub) - 1);
@@ -285,7 +355,7 @@ void ConfigPage::drawCell(int row, int side, const char* s, bool red, const char
   if (reframe && !frame && _cells[row][1 - side].frame)
     _cells[row][1 - side].drawn = false;   // the erase cut its box: draw that cell again
   if (!boxed) {
-    text(&fonts::FreeSans12pt7b, s, x, y, middle_center, TFT_WHITE, bg, CELL_W - 8);
+    text(&fonts::FreeSans12pt7b, s, x, y, middle_center, off && !red ? (uint16_t)TFT_YELLOW : (uint16_t)TFT_WHITE, bg, CELL_W - 8);
     return;
   }
   text(&fonts::FreeSans12pt7b, s, x, y - 7, middle_center, red ? (uint16_t)TFT_WHITE : (uint16_t)TFT_RED, bg);

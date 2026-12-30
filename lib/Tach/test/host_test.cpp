@@ -26,6 +26,7 @@ struct Scenario {
   std::function<bool(double)> rightOff = [](double) { return false; };
   std::function<bool(double)> leftOff = [](double) { return false; };
   std::function<uint8_t(double)> offMask = [](double) { return (uint8_t)0; };  // setSideOff
+  std::function<bool(double)> switching = [](double) { return false; };
   uint32_t tickBase = 12345;
   uint8_t ppr = 2;
 };
@@ -63,6 +64,7 @@ static void run(const Scenario& s, double seconds,
     }
     const uint8_t off = s.offMask(now);
     calc.setSideOff(off & 1, off & 2, (uint32_t)(now * 1000));
+    calc.setSwitching(s.switching(now), (uint32_t)(now * 1000));
     calc.update((uint32_t)(now * 1000));
     check(now, calc);
   }
@@ -285,6 +287,18 @@ int main() {
       at15 = c.state();
     });
     CHECK(at11 == State::Ok && at15 == State::Alarm, "fault after off: %d then %d", (int)at11, (int)at15);
+  }
+
+  // Timing switch (3.5 s, the sides apart for 3 s): no alarm; a divergence that stays does
+  // alarm, 5 s + 2 s after it.
+  for (const bool stays : {false, true}) {
+    Scenario s;
+    s.rpm = [](double) { return 2400.0; };
+    s.offset = [=](double t) { return t > 4.5 && (stays || t < 7.5) ? 12.0 : 0.0; };
+    s.switching = [](double t) { return t > 4 && t < 7.8; };
+    double alarmAt = 0;
+    run(s, 18.0, [&](double t, const TdCalc& c) { if (!alarmAt && c.state() == State::Alarm) alarmAt = t; });
+    CHECK(stays ? alarmAt > 14.5 && alarmAt < 15.2 : alarmAt == 0, "timing switch (%d): alarm at %.1f", stays, alarmAt);
   }
 
   // Hold (Hybrid below the switchover): not armed while held, settles and arms after release.

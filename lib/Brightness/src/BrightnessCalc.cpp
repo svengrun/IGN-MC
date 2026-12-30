@@ -7,8 +7,8 @@
 
 namespace {
 constexpr float LOG_SUN = 4.204f;   // log10(16000 lux) -> MAX_PCT; log10(1 lux) = 0 -> MIN_PCT
-// Knee (2026-11-24, CoreS3 with BacklightMap): the user chose +19 at 20 lux (12 -> ~46 cd/m²) and
-// kept the dark end (1.3 cd/m² at 1 lux): 20 lux -> 56 %, log-linear on both sides of it.
+// Knee: a straight line was too dark in dim light (12 cd/m² at 20 lux) but right at 1 lux
+// (1.3 cd/m²). So 20 lux -> 56 % (~46 cd/m²), log-linear on both sides of it.
 constexpr float LOG_KNEE = 1.301f;  // log10(20 lux)
 constexpr int   KNEE_PCT = 56;
 
