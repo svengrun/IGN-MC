@@ -18,10 +18,10 @@ nav#TOC > ul { padding-left: 0; }
 nav#TOC a { color: #222; text-decoration: none; }
 /* Page numbers in the contents: put in by tools/build_manual.sh */
 nav#TOC li > a { display: flex; }
-nav#TOC .toc-page { margin-left: auto; color: #777; }
+nav#TOC .toc-page { margin-left: auto; padding-left: 8pt; color: #777; }
 nav#TOC > ul > li { margin-top: 3pt; }
 nav#TOC > ul > li > a { font-weight: bold; }
-main a[href^="#"], p a, li a, td a { color: #1f6fb4; text-decoration: none; }
+main a[href^="#"], p a, li a, td a, th a { color: #1f6fb4; text-decoration: none; }
 h1 { font-size: 17pt; border-bottom: 2px solid #1f6fb4; padding-bottom: 3pt; margin-top: 0; page-break-before: always; }
 h2 { font-size: 13pt; margin-top: 16pt; color: #1f6fb4; }
 h3 { font-size: 11pt; margin-top: 12pt; }
@@ -36,7 +36,6 @@ table { border-collapse: collapse; width: 100%; margin: 8pt 0; page-break-inside
 p:has(+ table), p:has(+ .pair), p:has(+ figure) { break-after: avoid; page-break-after: avoid; }
 th, td { border: 1px solid #ccc; padding: 4pt 6pt; text-align: left; vertical-align: top; }
 th { background: #eef2f6; }
-th a { color: #000; }
 figure { margin: 10pt 0; text-align: center; page-break-inside: avoid; }
 figure img { max-width: 100%; max-height: 85mm; }
 img[src$=".png"] { border: 1px solid #999; width: 82mm; image-rendering: pixelated; }
@@ -65,6 +64,9 @@ table.pair { width: auto; margin: 10pt auto; border: none; page-break-inside: av
 table.pair td, table.pair td:first-child { border: none; width: 82mm; padding: 0 3mm; text-align: center;
   vertical-align: top; font-size: 9pt; color: #555; }
 table.pair img[src$=".png"] { width: 82mm; margin-bottom: 3pt; }
+/* A little smaller, so sections 4.7 and 6.3 don't run a few lines onto another page */
+table.pair img[src*="img/coil_"], table.pair img[src*="img/screen_timing"] { width: 70mm; }
+figure img[src$="screen_setup.png"], figure img[src$="screen_wifi.png"] { width: 60mm; }
 table.pair img[src*="img/web_"] { width: 82mm; max-width: none; max-height: none; }
 /* Three side by side */
 table.triple { width: auto; margin: 10pt auto; border: none; page-break-inside: avoid; }
