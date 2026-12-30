@@ -3,7 +3,7 @@
   @bottom-left { content: "IGN-MC"; font: 8pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: #777; }
   @bottom-right { content: counter(page); font: 8pt "Helvetica Neue", Helvetica, Arial, sans-serif; color: #777; } }
 @page :first { @bottom-left { content: none; } @bottom-right { content: none; } }
-html { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 10.5pt; color: #222; }
+html { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 10.5pt; color: #000; }
 body { max-width: 180mm; margin: 0 auto; line-height: 1.45; background: #fff; }
 header#title-block-header { text-align: center; margin: 14mm 0 8mm; }
 h1.title { font-size: 26pt; margin-bottom: 4pt; }
@@ -36,6 +36,7 @@ table { border-collapse: collapse; width: 100%; margin: 8pt 0; page-break-inside
 p:has(+ table), p:has(+ .pair), p:has(+ figure) { break-after: avoid; page-break-after: avoid; }
 th, td { border: 1px solid #ccc; padding: 4pt 6pt; text-align: left; vertical-align: top; }
 th { background: #eef2f6; }
+th a { color: #000; }
 figure { margin: 10pt 0; text-align: center; page-break-inside: avoid; }
 figure img { max-width: 100%; max-height: 85mm; }
 img[src$=".png"] { border: 1px solid #999; width: 82mm; image-rendering: pixelated; }
