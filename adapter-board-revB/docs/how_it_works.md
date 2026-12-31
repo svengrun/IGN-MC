@@ -278,9 +278,9 @@ battery line. A clip that slips from 28 puts 5 V on them and can damage the unit
 ## Finding a fault
 
 Work from the outside in: harness first, then resistances without power, then voltages without a unit, then with a unit. Where the pads and
-parts are: [test pads](#test-pads) and the placement pictures of the [DA-15 side](../assembly/preview_bottom.jpg) and the
-[unit side](../assembly/preview_top.jpg). The pictures show the layout of 2026-12-30; the pink marks on the parts
-and the small yellow dots are not on the real board. On boards of the first run a few parts sit up to 0.8 mm further over, many labels are in
+parts are: [test pads](#test-pads) and the placement pictures of the [DA-15 side](../assembly/preview_bottom.svg) and the
+[unit side](../assembly/preview_top.svg). The pictures show the layout of 2026-12-30; the pink dots
+(pin 1, or the stripe of a diode) are not on the real board. On boards of the first run a few parts sit up to 0.8 mm further over, many labels are in
 other places and U6 has none; the parts and the pads to touch are the same.
 
 - **All resistances and voltages are measured to ground**, unless the text says otherwise: black lead on M-Bus pin 1, 3 or 5,

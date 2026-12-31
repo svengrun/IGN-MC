@@ -43,6 +43,7 @@ Whoever passes on that file has to pass on these notices and license texts, and 
 | Files | From |
 |---|---|
 | Symbols, footprints and 3D models of the parts, in the EasyEDA sources and in the boards' STEP files | EasyEDA's part library, under its own terms |
+| Part shapes in `adapter-board-revB/assembly/preview_*.svg` | JLCEDA/EasyEDA Official Library, https://lceda.cn/ and https://easyeda.com, under its own terms |
 
 ## Used but not bundled
 

@@ -75,7 +75,7 @@ polyfuse and TVS. Rev A harnesses work on rev B without changes.
 | `fabrication/` | [`IGN-MC_adapter_revB_gerber.zip`](fabrication/IGN-MC_adapter_revB_gerber.zip) | Gerbers and drill files (EasyEDA Pro 4.1). Upload as is to JLCPCB or another fab. |
 | `assembly/` | [`IGN-MC_adapter_revB_BOM.csv`](assembly/IGN-MC_adapter_revB_BOM.csv) | Parts list with LCSC numbers, ready to upload to JLCPCB. J1 and J2 are not in it (hand soldered, see below). |
 | `assembly/` | [`IGN-MC_adapter_revB_CPL.csv`](assembly/IGN-MC_adapter_revB_CPL.csv) | Pick-and-place, **with the rotation corrections already applied** (see [below](#if-you-export-the-placement-file-yourself)). |
-| `assembly/` | [`preview_top.jpg`](assembly/preview_top.jpg), [`preview_bottom.jpg`](assembly/preview_bottom.jpg) | JLCPCB placement previews, unit side and DA-15 side. Use them to check part rotations. The pink marks on the parts and the small yellow dots come from JLCPCB's viewer. |
+| `assembly/` | [`preview_top.svg`](assembly/preview_top.svg), [`preview_bottom.svg`](assembly/preview_bottom.svg) | Drawings of the assembled board, unit side and DA-15 side. Use them to check part rotations. |
 | `schematic/` | [`IGN-MC_adapter_revB_schematic.pdf`](schematic/IGN-MC_adapter_revB_schematic.pdf) | Schematic, one page, with design notes. |
 | `source/` | `IGN-MC adapter PCBA rev B/` | EasyEDA Pro project in the folder format (`.eprj3`, one JSON-line file per document, readable in a diff). Same circuit as the first run (51 nets); eleven parts have moved slightly since, see [Changes since the first run](#changes-since-the-first-run). The schematic was tidied after the order (one ground symbol moved, unconnected import leftovers removed, a note added). See [EasyEDA project](#easyeda-project). |
 | `3d/` | [`IGN-MC_adapter_revB_board.step`](3d/IGN-MC_adapter_revB_board.step) | Board with all part models, for enclosure design (18.7 MB). |
@@ -150,10 +150,13 @@ Compare JLCPCB's preview with these pictures. Click one to enlarge it.
 
 | Top (unit side) | Bottom (DA-15 side) |
 |---|---|
-| [<img src="assembly/preview_top.jpg" width="380" alt="Placement, unit side">](assembly/preview_top.jpg) | [<img src="assembly/preview_bottom.jpg" width="380" alt="Placement, DA-15 side">](assembly/preview_bottom.jpg) |
+| [<img src="assembly/preview_top.svg" width="380" alt="Placement, unit side">](assembly/preview_top.svg) | [<img src="assembly/preview_bottom.svg" width="380" alt="Placement, DA-15 side">](assembly/preview_bottom.svg) |
+
+Part shapes: JLCEDA/EasyEDA Official Library ([lceda.cn](https://lceda.cn/), [easyeda.com](https://easyeda.com)).
 
 - **These 15 parts must be the right way round:** U1, U2, U3, U6, U7, U8, U9, Q1, Q2, D2, D4, D12, D14, D17 and D18.
-  The pink dots must be in the same places as in the pictures. All other parts can sit either way round.
+  The pink dots in the pictures mark pin 1, or the stripe on D2, D12, D17 and D18. JLCPCB's preview must have its dots at the same pins.
+  It also puts dots on other parts. Ignore those: these parts can sit either way round. The large dot between Q1 and U7 belongs to Q1.
 - **Every leg must be on a pad.** If a part leaves one of its pads empty, it is turned the wrong way.
 - **These stay empty:** R26, R27, R28, J1, J2 and the test pads.
 
