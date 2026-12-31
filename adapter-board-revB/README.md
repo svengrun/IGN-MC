@@ -13,9 +13,10 @@ rev A and fits the same panel adapter and harness:
 - a dimmer input that reads the panel lighting bus
 - a bus-voltage sense line for the Core2 / CoreS3
 
-These files are the ones used for the first rev B production run (JLCPCB, Dec 2026, 5 boards).
+The first rev B production run was made in December 2026 (JLCPCB, 5 boards). Since then eleven parts have moved slightly to
+give more room between them (see [Ordering](#ordering-jlcpcb)); the circuit is the same.
 
-**Status:** first board bench-tested with a CoreS3 and a Core2 on 2026-12-23 / 24, including a 90-minute run.
+**Status:** no board has been built with the new spacing yet. First board of the first run bench-tested with a CoreS3 and a Core2 on 2026-12-23 / 24, including a 90-minute run.
 Boards 2 to 4 passed the automatic function test ([`tools/revb_board.py`](../tools/revb_board.md)) on 2026-12-24. Values below are design values, except in [Measured](#measured-first-board).
 
 ## What you need
@@ -60,7 +61,7 @@ polyfuse and TVS. Rev A harnesses work on rev B without changes.
 | Copper | 1 oz outer |
 | Finish | ENIG |
 | Colour | green mask, white silkscreen |
-| Vias | 0.3 mm hole, epoxy filled and capped, covered by the solder mask |
+| Vias | 0.3 mm hole, covered by the solder mask (tented). First run: also epoxy filled and capped |
 | Holes | 4 x M2 (mounting tabs), 2 x M3 (Core2 screws) |
 | Assembly | 77 SMT parts on both sides (34 top, 43 bottom) |
 | Hand soldered | J1 (DA-15), J2 (M-Bus header) |
@@ -72,12 +73,12 @@ polyfuse and TVS. Rev A harnesses work on rev B without changes.
 | Folder | File | Use |
 |---|---|---|
 | `fabrication/` | `IGN-MC_adapter_revB_gerber.zip` | Gerbers and drill files (EasyEDA Pro 4.1). Upload as is to JLCPCB or another fab. |
-| `assembly/` | `IGN-MC_adapter_revB_BOM.csv` | Parts list with LCSC numbers, as uploaded to JLCPCB. J1 and J2 are not in it (hand soldered, see below). |
+| `assembly/` | `IGN-MC_adapter_revB_BOM.csv` | Parts list with LCSC numbers, ready to upload to JLCPCB. J1 and J2 are not in it (hand soldered, see below). |
 | `assembly/` | `IGN-MC_adapter_revB_CPL.csv` | Pick-and-place, **with the rotation corrections already applied** (see [Ordering](#ordering-jlcpcb)). |
-| `assembly/` | `preview_top.jpg`, `preview_bottom.jpg` | JLCPCB placement previews, unit side and DA-15 side. Use them to check part rotations. |
+| `assembly/` | `preview_top.jpg`, `preview_bottom.jpg` | JLCPCB placement previews, unit side and DA-15 side. Use them to check part rotations. The pink marks on the parts and the small yellow dots come from JLCPCB's viewer. |
 | `schematic/` | `IGN-MC_adapter_revB_schematic.pdf` | Schematic, one page, with design notes. |
-| `source/` | `IGN-MC adapter PCBA rev B/` | EasyEDA Pro project in the folder format (`.eprj3`, one JSON-line file per document, readable in a diff). Same circuit and layout as ordered (51 nets); the schematic was tidied after the order (one ground symbol moved, unconnected import leftovers removed, a note added). See [EasyEDA project](#easyeda-project). |
-| `3d/` | `IGN-MC_adapter_revB_board.step` | Board with all part models, for enclosure design (18.6 MB). |
+| `source/` | `IGN-MC adapter PCBA rev B/` | EasyEDA Pro project in the folder format (`.eprj3`, one JSON-line file per document, readable in a diff). Same circuit as the first run (51 nets); eleven parts have moved slightly since, see [Ordering](#ordering-jlcpcb). The schematic was tidied after the order (one ground symbol moved, unconnected import leftovers removed, a note added). See [EasyEDA project](#easyeda-project). |
+| `3d/` | `IGN-MC_adapter_revB_board.step` | Board with all part models, for enclosure design (18.7 MB). |
 | `docs/` | `how_it_works.md` | How every circuit works, what to measure on a good board, fault finding and repair. |
 | `docs/` | `circuit_*.svg`, `tach_input.svg`, `mbus_pinout.svg`, `load_test.svg` | Drawings used in that guide. |
 | `docs/` | `part_directions_revB.png` | Pin 1 and diode stripes, for repairs. |
@@ -111,10 +112,22 @@ polyfuse and TVS. Rev A harnesses work on rev B without changes.
    In JLCPCB's viewer the gold pads come from the Gerbers and are always right; the pink dot is
    the model's pin 1; a wrong rotation shows as a pad with no leg on it.
 
-**Part substitution:** L1 was specified as a Sunlord WPN4020H100MT (3.5 A saturation), which
-JLCPCB had no stock of. The first run used the SXN SMNR4020-10UH (C135263, 1.6 A), which is
-what the BOM lists. Normal operation is the same; the WPN4020H only adds margin during
-a short on the 5 V side.
+**Changed after the first run (2026-12-30):** JLCPCB refused a later order because parts around D11 were less than
+0.2 mm apart. Eleven parts on the DA-15 side moved, and their tracks with them:
+
+- F2 0.82 mm, D12 0.41 mm and D11 0.36 mm
+- D15, D18, R23, R24, R25, R30, C23 and C24 by 0.05 to 0.22 mm
+
+Test pad TP9 moved 0.14 mm to stay clear of D18, and one track goes around F2. Fitted parts are now at least 0.3 mm apart, or 0.2 mm if both parts
+are at their largest size. Many silkscreen labels moved so that they are readable and next to their own part, and U6 now
+has one. The board pictures in this folder show the new layout; a board of the first run looks slightly different. The circuit is unchanged; in the parts list only L1 is
+different (below). Always use the Gerbers and the CPL from the same version
+of this folder.
+
+**L1:** the BOM lists the Sunlord WPN4020H100MT (C98364, 3.5 A saturation), the part the board was
+designed for. JLCPCB had no stock of it for the first run, which used the SXN SMNR4020-10UH (C135263,
+1.6 A) instead. Both fit the same pads and normal operation is the same; the WPN4020H only adds margin
+during a short on the 5 V side.
 
 ### Hand-soldered parts
 How to solder them, and which side is which: [`docs/assembly.md`](../docs/assembly.md), section 3.
@@ -199,7 +212,8 @@ normal bus, not from a failed buck and a load dump at the same time.
 
 ## Measured (first board)
 
-Compared with rev A in the [test report](docs/IGN-MC-adapter-revA-revB-report.pdf).
+Compared with rev A in the [test report](docs/IGN-MC-adapter-revA-revB-report.pdf). All values are from boards of the first run: part
+positions before 2026-12-30, and the other coil at L1 (see [Ordering](#ordering-jlcpcb)).
 
 | | Measured | Design |
 |---|---|---|
@@ -235,9 +249,10 @@ the files in this folder.
 
 DRC findings that are expected and need no action:
 - **PCB, 6 clearance errors:** "Device to Prohibited Region" for the mounting holes H1–H6, as on rev A.
-- **PCB, 2 pad gaps** inside the TPS259470A footprint (0.19 mm against the 0.2 mm rule): the part's own 0.45 mm pitch, within JLCPCB's limits.
+- **PCB, 1 netlist error** ("PCB and schematic netlist does not match", rule Import Changes): the connections are the same. EasyEDA also
+  counts differences in part properties.
 
-The schematic and PCB netlists match. Still, check what "Update PCB from Schematic" would
+All connections in the schematic and on the PCB match. Still, check what "Update PCB from Schematic" would
 change before applying it.
 
 ## Firmware

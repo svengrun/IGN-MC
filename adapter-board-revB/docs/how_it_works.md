@@ -18,7 +18,8 @@ helps to find a fault and repair it. Pinout, parts list, ordering and limits are
 - [Repair](#repair)
 
 **About the numbers:** values are calculated from the parts' datasheets and tolerances
-([calculation](../calc/revb_calc_output.md)) unless they are marked *measured*. Measured values come from one board.
+([calculation](../calc/revb_calc_output.md)) unless they are marked *measured*. Measured values come from one board
+of the first production run.
 Voltages at a point are to ground (DA-15 pin 13); a drop is across the part.
 Names in `CAPITALS` are the names of the connections in the [schematic](../schematic/IGN-MC_adapter_revB_schematic.pdf). In the circuit drawings, blue circles are test pads.
 
@@ -278,7 +279,9 @@ battery line. A clip that slips from 28 puts 5 V on them and can damage the unit
 
 Work from the outside in: harness first, then resistances without power, then voltages without a unit, then with a unit. Where the pads and
 parts are: [test pads](#test-pads) and the placement pictures of the [DA-15 side](../assembly/preview_bottom.jpg) and the
-[unit side](../assembly/preview_top.jpg).
+[unit side](../assembly/preview_top.jpg). The pictures show the layout of 2026-12-30; the pink marks on the parts
+and the small yellow dots are not on the real board. On boards of the first run a few parts sit up to 0.8 mm further over, many labels are in
+other places and U6 has none; the parts and the pads to touch are the same.
 
 - **All resistances and voltages are measured to ground**, unless the text says otherwise: black lead on M-Bus pin 1, 3 or 5,
   DA-15 pin 13 or the **GND** pad (TP3), red lead on the point in the table. With a bench supply on DA-15 pin 13, its
@@ -548,7 +551,7 @@ The [parts list](../assembly/IGN-MC_adapter_revB_BOM.csv) has the exact numbers.
 | D5 to D8 | PESD15VL1BA: 15 V, two-way, SOD-323 |
 | D13, D15, D16 | PESD24VL1BA: 24 V, two-way, SOD-323 |
 | D17, D18 | 4.7 V zener, SOD-123, the same type on both sides |
-| L1 | 10 µH, at least 1.6 A saturation, 4 x 4 mm |
+| L1 | 10 µH, shielded, 4 x 4 mm, at least 1.6 A saturation. The part in the list has 3.5 A, which leaves more margin during a short on the 5 V |
 | U8, U9 | 74LVC1G14 in the same package, the same maker on both sides |
 | U7 | 74**AHCT**1G125. The plain AHC type may not switch on with 3.3 V |
 | U1, U2, U3, U6, Q1, Q2 | exact part. Similar numbers can behave differently |
