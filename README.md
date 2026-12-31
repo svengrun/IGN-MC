@@ -125,7 +125,7 @@ connectors. Each release also has it as a PDF.
 
 **What you need:**
 - the adapter board, ordered with its SMT parts fitted (J1 and J2 are
-  soldered by hand);
+  soldered by hand); [how to order rev B, step by step](adapter-board-revB/README.md#ordering-jlcpcb);
 - the printed frame (`mech/`);
 - an M5Stack Core2 v1.3, CoreS3, CoreS3 Lite or CoreS3 SE;
 - the DA-15 connector, the pin header, inserts, screws and rods;

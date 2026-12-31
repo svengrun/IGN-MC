@@ -14,7 +14,7 @@ rev A and fits the same panel adapter and harness:
 - a bus-voltage sense line for the Core2 / CoreS3
 
 The first rev B production run was made in December 2026 (JLCPCB, 5 boards). Since then eleven parts have moved slightly to
-give more room between them (see [Ordering](#ordering-jlcpcb)); the circuit is the same.
+give more room between them (see [Changes since the first run](#changes-since-the-first-run)); the circuit is the same.
 
 **Status:** no board has been built with the new spacing yet. First board of the first run bench-tested with a CoreS3 and a Core2 on 2026-12-23 / 24, including a 90-minute run.
 Boards 2 to 4 passed the automatic function test ([`tools/revb_board.py`](../tools/revb_board.md)) on 2026-12-24. Values below are design values, except in [Measured](#measured-first-board).
@@ -23,7 +23,7 @@ Boards 2 to 4 passed the automatic function test ([`tools/revb_board.py`](../too
 
 | To | Use |
 |---|---|
-| order the board | the Gerber zip, BOM and CPL, with the settings in [Ordering](#ordering-jlcpcb) |
+| order the board | the three files and the steps in [Ordering](#ordering-jlcpcb) |
 | finish it | J1 and J2, [soldered by hand](#hand-soldered-parts) |
 | check it with a multimeter | [Assembly guide](../docs/assembly.md), step 4 |
 | understand or repair it | [How the board works](docs/how_it_works.md): every circuit explained, with fault finding and repair |
@@ -72,62 +72,132 @@ polyfuse and TVS. Rev A harnesses work on rev B without changes.
 
 | Folder | File | Use |
 |---|---|---|
-| `fabrication/` | `IGN-MC_adapter_revB_gerber.zip` | Gerbers and drill files (EasyEDA Pro 4.1). Upload as is to JLCPCB or another fab. |
-| `assembly/` | `IGN-MC_adapter_revB_BOM.csv` | Parts list with LCSC numbers, ready to upload to JLCPCB. J1 and J2 are not in it (hand soldered, see below). |
-| `assembly/` | `IGN-MC_adapter_revB_CPL.csv` | Pick-and-place, **with the rotation corrections already applied** (see [Ordering](#ordering-jlcpcb)). |
-| `assembly/` | `preview_top.jpg`, `preview_bottom.jpg` | JLCPCB placement previews, unit side and DA-15 side. Use them to check part rotations. The pink marks on the parts and the small yellow dots come from JLCPCB's viewer. |
-| `schematic/` | `IGN-MC_adapter_revB_schematic.pdf` | Schematic, one page, with design notes. |
-| `source/` | `IGN-MC adapter PCBA rev B/` | EasyEDA Pro project in the folder format (`.eprj3`, one JSON-line file per document, readable in a diff). Same circuit as the first run (51 nets); eleven parts have moved slightly since, see [Ordering](#ordering-jlcpcb). The schematic was tidied after the order (one ground symbol moved, unconnected import leftovers removed, a note added). See [EasyEDA project](#easyeda-project). |
-| `3d/` | `IGN-MC_adapter_revB_board.step` | Board with all part models, for enclosure design (18.7 MB). |
-| `docs/` | `how_it_works.md` | How every circuit works, what to measure on a good board, fault finding and repair. |
-| `docs/` | `circuit_*.svg`, `tach_input.svg`, `mbus_pinout.svg`, `load_test.svg` | Drawings used in that guide. |
-| `docs/` | `part_directions_revB.png` | Pin 1 and diode stripes, for repairs. |
-| `docs/` | `da15_pinout_revB.png`, `block_diagram_revB.png` | DA-15 pinout and block diagram. |
-| `docs/` | `IGN-MC-adapter-revA-revB-report.pdf` | Test report: rev A and rev B compared on the bench. |
-| `docs/` | `test_pads_revB.png` | Where the test pads and the unpopulated parts are. |
-| `docs/` | `measuring_points_revB.png` | Which pad to touch on parts without a test pad. |
-| `docs/` | `board_test_wiring.svg` | Bench wiring for the [board test](../tools/revb_board.md). |
-| `calc/` | `revb_calc.py`, `revb_calc_output.md` | Design calculations (switch-off points, 5 V rail and eFuse limits, strap, dimmer, tach thresholds) at typical and worst-case tolerances. Python 3, no packages needed: `python3 revb_calc.py`. |
+| `fabrication/` | [`IGN-MC_adapter_revB_gerber.zip`](fabrication/IGN-MC_adapter_revB_gerber.zip) | Gerbers and drill files (EasyEDA Pro 4.1). Upload as is to JLCPCB or another fab. |
+| `assembly/` | [`IGN-MC_adapter_revB_BOM.csv`](assembly/IGN-MC_adapter_revB_BOM.csv) | Parts list with LCSC numbers, ready to upload to JLCPCB. J1 and J2 are not in it (hand soldered, see below). |
+| `assembly/` | [`IGN-MC_adapter_revB_CPL.csv`](assembly/IGN-MC_adapter_revB_CPL.csv) | Pick-and-place, **with the rotation corrections already applied** (see [below](#if-you-export-the-placement-file-yourself)). |
+| `assembly/` | [`preview_top.jpg`](assembly/preview_top.jpg), [`preview_bottom.jpg`](assembly/preview_bottom.jpg) | JLCPCB placement previews, unit side and DA-15 side. Use them to check part rotations. The pink marks on the parts and the small yellow dots come from JLCPCB's viewer. |
+| `schematic/` | [`IGN-MC_adapter_revB_schematic.pdf`](schematic/IGN-MC_adapter_revB_schematic.pdf) | Schematic, one page, with design notes. |
+| `source/` | `IGN-MC adapter PCBA rev B/` | EasyEDA Pro project in the folder format (`.eprj3`, one JSON-line file per document, readable in a diff). Same circuit as the first run (51 nets); eleven parts have moved slightly since, see [Changes since the first run](#changes-since-the-first-run). The schematic was tidied after the order (one ground symbol moved, unconnected import leftovers removed, a note added). See [EasyEDA project](#easyeda-project). |
+| `3d/` | [`IGN-MC_adapter_revB_board.step`](3d/IGN-MC_adapter_revB_board.step) | Board with all part models, for enclosure design (18.7 MB). |
+| `docs/` | [`how_it_works.md`](docs/how_it_works.md) | How every circuit works, what to measure on a good board, fault finding and repair. |
+| `docs/` | `circuit_*.svg`, [`tach_input.svg`](docs/tach_input.svg), [`mbus_pinout.svg`](docs/mbus_pinout.svg), [`load_test.svg`](docs/load_test.svg) | Drawings used in that guide. |
+| `docs/` | [`part_directions_revB.png`](docs/part_directions_revB.png) | Pin 1 and diode stripes, for repairs. |
+| `docs/` | [`da15_pinout_revB.png`](docs/da15_pinout_revB.png), [`block_diagram_revB.png`](docs/block_diagram_revB.png) | DA-15 pinout and block diagram. |
+| `docs/` | [`IGN-MC-adapter-revA-revB-report.pdf`](docs/IGN-MC-adapter-revA-revB-report.pdf) | Test report: rev A and rev B compared on the bench. |
+| `docs/` | [`test_pads_revB.png`](docs/test_pads_revB.png) | Where the test pads and the unpopulated parts are. |
+| `docs/` | [`measuring_points_revB.png`](docs/measuring_points_revB.png) | Which pad to touch on parts without a test pad. |
+| `docs/` | [`board_test_wiring.svg`](docs/board_test_wiring.svg) | Bench wiring for the [board test](../tools/revb_board.md). |
+| `calc/` | [`revb_calc.py`](calc/revb_calc.py), [`revb_calc_output.md`](calc/revb_calc_output.md) | Design calculations (switch-off points, 5 V rail and eFuse limits, strap, dimmer, tach thresholds) at typical and worst-case tolerances. Python 3, no packages needed: `python3 revb_calc.py`. |
 
 ## Ordering (JLCPCB)
 
-1. Upload the Gerber zip. The first run used: 2 layers, FR-4, 1.6 mm, 1 oz, ENIG, green
-   mask, white silkscreen, vias epoxy filled and capped. Plain tented vias should work as well and cost less.
-2. Turn on PCB Assembly for **both sides** (Standard PCBA), then upload the BOM and CPL.
-   Turn on "Confirm Parts Placement".
-3. JLCPCB warns that J1, J2, TP1–TP15, H1–H6 and R26–R28 won't be assembled. That is expected.
-4. Check the placement preview. The CPL here already carries the corrections below, so all
-   parts should come up right. **A CPL exported fresh from the EasyEDA project brings the old
-   angles back:** then correct these by hand in JLCPCB's placement step:
+You need these three files. Upload them as they are:
 
-   | Side | Part | Rotation in a fresh export → correct | Correct orientation (bottom parts seen from below) |
-   |---|---|---|---|
-   | Top | U2, U3 (TSSOP-16) | 0 → 270 | pin 1 top left, by the silk triangle |
-   | Top | D4 (BAT54S) | 0 → 180 | pin 1 by the triangle |
-   | Bottom | U8, U9 (SOT-753) | 180 → 0 | pin 1 bottom right, on the 3-leg side |
-   | Bottom | Q2 (BSS138) | 0 → 180 | pin 1 top left, next to the 5V pad |
-   | Bottom | U1 (AP63200) | 270 → 90 | pin 1 (FB) top right, by the triangle |
-   | Bottom | D17 (BZT52C4V7) | 0 → 180 | cathode on the right |
+| | File | Upload it in |
+|---|---|---|
+| 1 | [**Gerbers**: `IGN-MC_adapter_revB_gerber.zip`](fabrication/IGN-MC_adapter_revB_gerber.zip) (don't unzip) | step 1 |
+| 2 | [**Parts list (BOM)**: `IGN-MC_adapter_revB_BOM.csv`](assembly/IGN-MC_adapter_revB_BOM.csv) | step 4 |
+| 3 | [**Placement file (CPL)**: `IGN-MC_adapter_revB_CPL.csv`](assembly/IGN-MC_adapter_revB_CPL.csv) | step 4 |
 
-   In JLCPCB's viewer the gold pads come from the Gerbers and are always right; the pink dot is
-   the model's pin 1; a wrong rotation shows as a pad with no leg on it.
+To download one, click its name, then the download button (arrow pointing down) at the top right of the file. Download all three at the same time:
+they only fit together if they come from the same version of this folder.
 
-**Changed after the first run (2026-12-30):** JLCPCB refused a later order because parts around D11 were less than
-0.2 mm apart. Eleven parts on the DA-15 side moved, and their tracks with them:
+JLCPCB doesn't fit the two connectors. Order [J1 and J2](#hand-soldered-parts) separately and solder them yourself.
 
-- F2 0.82 mm, D12 0.41 mm and D11 0.36 mm
-- D15, D18, R23, R24, R25, R30, C23 and C24 by 0.05 to 0.22 mm
+### Step 1: Upload the Gerbers
+On [jlcpcb.com](https://jlcpcb.com), start a quote and upload the Gerber zip. It should say "Detected 2 layer board of 50×50mm".
 
-Test pad TP9 moved 0.14 mm to stay clear of D18, and one track goes around F2. Fitted parts are now at least 0.3 mm apart, or 0.2 mm if both parts
-are at their largest size. Many silkscreen labels moved so that they are readable and next to their own part, and U6 now
-has one. The board pictures in this folder show the new layout; a board of the first run looks slightly different. The circuit is unchanged; in the parts list only L1 is
-different (below). Always use the Gerbers and the CPL from the same version
-of this folder.
+### Step 2: Board settings
+Choose the quantity you want, set these, and leave everything else as it is:
 
-**L1:** the BOM lists the Sunlord WPN4020H100MT (C98364, 3.5 A saturation), the part the board was
-designed for. JLCPCB had no stock of it for the first run, which used the SXN SMNR4020-10UH (C135263,
-1.6 A) instead. Both fit the same pads and normal operation is the same; the WPN4020H only adds margin
-during a short on the 5 V side.
+| Setting | Choose | Why |
+|---|---|---|
+| Base Material, Layers | FR-4, 2 | |
+| PCB Thickness | 1.6mm | the frame is made for it |
+| PCB Color, Silkscreen | Green, White | any colour works |
+| Surface Finish | **ENIG** | U6 has very fine pins and needs flat pads |
+| Outer Copper Weight | 1 oz | |
+| Via Covering | Tented | filled vias aren't needed and cost more |
+| Min via hole size/diameter | 0.3mm | |
+| Mark on PCB | Remove Mark | no order number on the board |
+| Confirm Production file | Yes (optional) | you see the final board files before they are made |
+
+### Step 3: Assembly settings
+Turn on **PCB Assembly**, then set:
+
+| Setting | Choose | Why |
+|---|---|---|
+| PCBA Type | Standard | |
+| Assembly Side | **Both Sides** | 34 parts on top, 43 on the bottom |
+| Edge Rails/Fiducials | Added by JLCPCB | |
+| Confirm Parts Placement | **Yes** | you see the placement before the boards are built |
+| Parts Selection | By Customer | |
+| Depanel boards & edge rail before delivery | **Yes** | JLCPCB removes the rails for you |
+| Solder Paste | High temp. | |
+| Conformal Coating | No | it would get in the way when you solder J1 and J2 |
+
+The message that the board size changes to 70 × 70 mm is normal: that is the board with its rails.
+
+### Step 4: Upload the parts list and the placement file
+- It should say **37 parts detected, 37 parts confirmed**: 37 lines, 77 parts on each board.
+- The warning that J1, J2, TP1–TP15, H1–H6 and R26–R28 won't be assembled is expected.
+- **L1 not in stock?** Search for C135263 (SXN SMNR4020-10UH) and use that. It fits the same pads, and the first run was built with it.
+  Normal operation is the same; the coil in the list only adds margin during a short on the 5 V side.
+- **Another part not in stock?** Take a replacement only if package, pinout and ratings are the same.
+
+### Step 5: Check the placement
+Compare JLCPCB's preview with these pictures. Click one to enlarge it.
+
+| Top (unit side) | Bottom (DA-15 side) |
+|---|---|
+| [<img src="assembly/preview_top.jpg" width="380" alt="Placement, unit side">](assembly/preview_top.jpg) | [<img src="assembly/preview_bottom.jpg" width="380" alt="Placement, DA-15 side">](assembly/preview_bottom.jpg) |
+
+- **These 15 parts must be the right way round:** U1, U2, U3, U6, U7, U8, U9, Q1, Q2, D2, D4, D12, D14, D17 and D18.
+  The pink dots must be in the same places as in the pictures. All other parts can sit either way round.
+- **Every leg must be on a pad.** If a part leaves one of its pads empty, it is turned the wrong way.
+- **These stay empty:** R26, R27, R28, J1, J2 and the test pads.
+
+If a part is wrong, check first that all three files are from the same version. If they are, turn the part in the preview.
+
+### Step 6: Order, then approve
+1. Check that both sides, the quantity and "Confirm Parts Placement" are still right, then order.
+2. JLCPCB prepares the files and puts them in your order for approval. **Look there again:** it waits for you. Check the placement
+   as in step 5, because JLCPCB may have changed something.
+
+### Step 7: When the boards arrive
+1. Try one in the printed frame. If an edge is rough where the rail was, sand it lightly.
+2. Solder J1 and J2 and check the board with a multimeter before you connect power: [assembly guide](../docs/assembly.md).
+
+**Another manufacturer?** The Gerbers and the parts list (LCSC numbers) can be used there too. The angles in the placement file are made for
+JLCPCB's part library, so check every part in step 5 with extra care.
+
+### If you export the placement file yourself
+
+Only needed if you change the design. A CPL exported fresh from the EasyEDA project has the wrong angle for eight parts at JLCPCB.
+The file in this folder is already corrected.
+
+| Side | Part | Rotation in a fresh export → correct | Correct orientation (bottom parts seen from below) |
+|---|---|---|---|
+| Top | U2, U3 (TSSOP-16) | 0 → 270 | pin 1 top left, by the silk triangle |
+| Top | D4 (BAT54S) | 0 → 180 | pin 1 by the triangle |
+| Bottom | U8, U9 (SOT-753) | 180 → 0 | pin 1 bottom right, on the 3-leg side |
+| Bottom | Q2 (BSS138) | 0 → 180 | pin 1 top left, next to the 5V pad |
+| Bottom | U1 (AP63200) | 270 → 90 | pin 1 (FB) top right, by the triangle |
+| Bottom | D17 (BZT52C4V7) | 0 → 180 | cathode on the right |
+
+### Changes since the first run
+
+The files were updated on 2026-12-30. JLCPCB had refused a later order because parts around D11 were less than 0.2 mm apart.
+**If JLCPCB tells you the same, you have the old files:** download all three again.
+
+- **Part positions:** eleven parts on the DA-15 side moved, and their tracks with them: F2 by 0.82 mm, D12 0.41 mm, D11 0.36 mm, and D15, D18, R23, R24,
+  R25, R30, C23 and C24 by 0.05 to 0.22 mm. Test pad TP9 moved 0.14 mm. Fitted parts are now at least 0.3 mm apart, or 0.2 mm if both
+  are at their largest size.
+- **Silkscreen:** many labels moved next to their own part, and U6 now has one.
+- **L1:** the list names the Sunlord WPN4020H100MT (C98364, 3.5 A saturation), the part the board was designed for. JLCPCB had none
+  for the first run, which used the SXN SMNR4020-10UH (C135263, 1.6 A).
+
+The circuit is unchanged. The pictures in this folder show the new layout; a board of the first run looks slightly different.
 
 ### Hand-soldered parts
 How to solder them, and which side is which: [`docs/assembly.md`](../docs/assembly.md), section 3.
@@ -213,7 +283,7 @@ normal bus, not from a failed buck and a load dump at the same time.
 ## Measured (first board)
 
 Compared with rev A in the [test report](docs/IGN-MC-adapter-revA-revB-report.pdf). All values are from boards of the first run: part
-positions before 2026-12-30, and the other coil at L1 (see [Ordering](#ordering-jlcpcb)).
+positions before 2026-12-30, and the other coil at L1 (see [Changes since the first run](#changes-since-the-first-run)).
 
 | | Measured | Design |
 |---|---|---|
