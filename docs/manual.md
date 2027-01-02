@@ -10,7 +10,7 @@ The dashes under a table header set the column widths in the PDF.
 
 # 1. Overview and safety
 
-> **Not certified for use in aircraft.** IGN-MC is an experimental project.
+> **WARNING: not certified for use in aircraft.** IGN-MC is an experimental project.
 > It is not made, endorsed or supported by the maker of the ignitions.
 > It does not replace the instruments and checks your aircraft requires.
 > Use it at your own risk.
@@ -38,6 +38,11 @@ ignitions. It connects to their serial ports and tach outputs.
 
 ## 1.2 Words used in this manual
 
+Two labels mark what matters for safety:
+
+- **WARNING:** ignoring it can put the engine, the aircraft or you at risk.
+- **CAUTION:** ignoring it can damage the unit or lose its settings.
+
 | Word | Meaning |
 |-----|--------------------|
 | **TD** | Timing divergence: the difference between the left and right ignition's timing, in crank degrees |
@@ -62,37 +67,39 @@ ignitions. It connects to their serial ports and tach outputs.
 - **Nothing is sent to the ignitions during the startup check.** The transmitters are switched
   off in hardware until then.
 
-**Without tach wires** the unit has only the ignitions' data to notice a running engine, and that
-arrives only on the E-Mag and Timing pages. An engine started while another page is
+**Without tach wires** the unit has only the ignitions' data to notice a running engine. That
+data arrives only on the E-Mag and Timing pages, so an engine started while another page is
 open isn't noticed. Set such a unit to the RPM source *Ignition data*
 ([7.4](#74-rpm-source)), again after a factory reset too.
 
-Change settings, update the firmware and reset the unit only on the ground, with the engine
-stopped.
+> **WARNING:** Change settings, update the firmware and reset the unit only on the ground, with
+> the engine stopped.
 
 # 2. Quick start
 
 For a unit that is assembled and has its firmware. Building it and the first
 firmware install are in the assembly guide (`IGN-MC-assembly.pdf` in each release).
 
-1. **Wire it** ([3.4](#34-wiring)). Ground comes only from the P-Mags, and the
-   +12 V needs its own 1 A fuse.
-2. **Time the P-Mags to TDC** if that isn't done yet. Pause IGN-MC first
-   ([3.6](#36-timing-the-p-mags-to-tdc)).
-3. **Switch on, engine stopped.** The unit opens the **Config** page. Both columns fill
-   with values; after power-on a P-Mag can take up to 45 seconds to answer.
-4. **Check the timing settings.** The factory settings are too aggressive for most
-   engines: read [5.2](#52-choosing-the-timing) before the first flight.
-5. **Store BASE.** If both sides are set as you want, tap **Store as BASE** in the blue
-   banner, twice. To change settings first, use the web page
-   ([5.4](#54-changing-settings)).
-6. **Switch on logging:** swipe to **Setup** and tick **Log to SD card**. It is off on a
-   new unit.
-7. **First engine run:** do a mag check and see that left and right are wired correctly
-   ([3.7](#37-checking-left-and-right)).
+> **WARNING:** Read [5.2](#52-choosing-the-timing) before the first flight. The factory timing
+> settings of the P-Mags are too aggressive for most engines.
 
 Only one ignition, or no tach wires? Set that on the web page before step 5
 ([7.3](#73-configuration)).
+
+1. **Wire the unit** ([3.4](#34-wiring)). Ground comes only from the P-Mags, and the
+   +12 V needs its own 1 A fuse.
+2. **Time the P-Mags to TDC** if that isn't done yet
+   ([3.6](#36-timing-the-p-mags-to-tdc)).
+3. **Switch on, engine stopped.** The unit opens the **Config** page. Wait until both columns
+   show values, up to 45 seconds.
+4. **Check the timing settings** ([5.2](#52-choosing-the-timing)). To change them, use the web
+   page ([5.4](#54-changing-settings)).
+5. **Store BASE.** If both sides are set as you want, tap **Store as BASE** in the blue
+   banner, twice.
+6. **Switch on logging.** Swipe to **Setup** and tick **Log to SD card**. It is off on a
+   new unit.
+7. **Do a mag check on the first engine run.** It shows whether left and right are wired
+   correctly ([3.7](#37-checking-left-and-right)).
 
 # 3. Installation
 
@@ -165,6 +172,8 @@ easy drop-in replacement.
 
 ## 3.4 Wiring
 
+> **CAUTION:** Connect the unit only to a 12 V aircraft system. It is not made for 24/28 V.
+
 ![Wiring overview](img/wiring.svg)
 
 | P-Mag pin | Signal on the P-Mag | IGN-MC pin, left P-Mag | IGN-MC pin, right P-Mag |
@@ -185,8 +194,8 @@ easy drop-in replacement.
 
 **Variations:**
 
-- **Only one P-Mag or E-Mag:** wire it as left or right, leave the other side's pins open,
-  and set **P-Mags / E-Mags fitted** on the web page ([7.3](#73-configuration)).
+- **Only one P-Mag or E-Mag:** wire it as left or right and leave the other side's pins open.
+  Then set **P-Mags / E-Mags fitted** on the web page ([7.3](#73-configuration)).
 - **No tach wires:** pins 7 and 4 can stay open. Set the RPM source to *Ignition data*
   ([7.4](#74-rpm-source)). There is no TD then.
 
@@ -194,12 +203,14 @@ easy drop-in replacement.
 output with about 5 mA. If the engine monitor's rpm drops out or reads low since IGN-MC is
 installed, usually at idle:
 
-1. Fit a **470 Ω resistor** in each tach wire to IGN-MC (pins 7 and 4), after the split to the
-   engine monitor. Not higher: with 1 kΩ, IGN-MC itself missed pulses below about 1300 rpm.
-   At least one Dynon installation needed it; a Garmin one didn't.
+1. Fit a **470 Ω resistor** in each tach wire to IGN-MC (pins 7 and 4). Put it after the split
+   to the engine monitor.
 2. If IGN-MC still misses pulses at idle, set the RPM source to *Hybrid*
    ([7.4](#74-rpm-source)).
 3. If the engine monitor still does, see [Appendix C](#appendix-c-tach-booster-adapter-rev-a).
+
+Don't use more than 470 Ω: with 1 kΩ, IGN-MC itself missed pulses below about 1300 rpm.
+At least one Dynon installation needed the resistors; a Garmin one didn't.
 
 **Adapter rev B** needs no resistor: remove it when you change from rev A. Its inputs draw about
 0.2 mA and switch on above about 4.1 V and off below about 2.9 V.
@@ -256,10 +267,11 @@ After any of these the settings are kept, and logging goes on in a new file.
 Follow the procedure in the P-Mag manual, but **pause IGN-MC first**. A P-Mag leaves its
 setup mode as soon as IGN-MC talks to it, and then TDC can't be set.
 
-1. Switch the unit on and touch the screen while it says "Touch to pause startup". It shows
-   **Startup paused** and sends nothing.
-2. Time both ignitions.
-3. Touch the screen again to go on.
+1. Switch the unit on.
+2. Touch the screen while it says "Touch to pause startup". It shows **Startup paused** and
+   sends nothing.
+3. Time both ignitions.
+4. Touch the screen again to go on.
 
 ## 3.7 Checking left and right
 
@@ -275,7 +287,8 @@ engine running at your mag check rpm, on the E-Mag page:
 | **TD  LEFT OFF**, but the bar grows to the **right** | The two tach wires (pins 7 and 4) are probably swapped |
 | **TD  RIGHT OFF** | The serial wires are swapped: pins 15 and 8 belong to the left ignition, 6 and 14 to the right |
 
-3. Switch it on again and repeat with the right ignition: everything is mirrored.
+3. Switch the left ignition on again.
+4. Repeat with the **right** ignition: everything is mirrored.
 
 This works because a switched-off P-Mag's tach pulses come about 15–18° early, as seen on
 two aircraft. There is no bar without tach wires, or below the set rpm with the RPM
@@ -300,7 +313,7 @@ starts there.
 
 **If CHECK IGNITION shows:** the two ignitions' timing has differed by more than 6° for 2 seconds.
 Follow your aircraft's procedures for an ignition problem. The E-Mag page helps to see
-which side it is: **OFF** or `--` on one side, a coil bar in the red, or a red tag.
+which side it is. Look for **OFF** or `--` on one side, a coil bar in the red, or a red tag.
 
 ## 4.2 Startup
 
@@ -356,6 +369,9 @@ A click confirms a touch. A low tone means that it can't be used now.
 | **OFF** (yellow) | The ignition reports that it is switched off. Its coil bars are then empty |
 | `--` (yellow) across empty coil bars | The ignition has stopped updating its coil values ([4.6](#46-coil-bars)) |
 
+> **WARNING:** Don't take off with a red **Max RPM** tag. An ignition with its max RPM set too low
+> stops firing at high rpm. Stop the engine and check the Config page.
+
 **A tag between the two advance values** tells how the ignitions are set:
 
 | Tag | Meaning |
@@ -365,7 +381,7 @@ A click confirms a touch. A low tone means that it can't be used now.
 | Switching | A switch to another timing set is running |
 | Red **L/R differ** | One ignition runs a preset and the other doesn't, or they run different presets: a switch didn't finish |
 | Red **Timing** | Max ADV or ADV shift of an ignition isn't as in BASE, nor as in a preset |
-| Red **Max RPM** | An ignition has another max RPM than BASE. Set too low, it stops firing at high rpm. On the ground: don't take off, stop the engine and check the Config page |
+| Red **Max RPM** | An ignition has another max RPM than BASE. Don't take off: see the warning above |
 | Red **Tach PPR** | An ignition sends another number of tach pulses. The unit's tach rpm and TD can be wrong |
 | Red **Not stored** | The last write of BASE wasn't finished |
 | Red **Not read** | An ignition hasn't been read since BASE was stored, or it doesn't answer and may still run a preset |
@@ -373,18 +389,19 @@ A click confirms a touch. A low tone means that it can't be used now.
 
 If several are wrong, the tag names them all, for example **Timing+RPM**.
 
-**When this is compared:** with a BASE stored, the unit reads timing, max RPM and tach PPR of each
-ignition once after this page starts to get data, and again when an ignition's data comes back after a
-gap. That ignition's values stand still for 1 to 2 seconds meanwhile, longer if an answer is lost. A
-change made by another device while the data keeps coming shows only at the next comparison. Start delay
+**When this is compared:** only with a BASE stored. Once this page starts to get data, the unit reads
+timing, max RPM and tach PPR of each ignition once. It reads them again when an ignition's data comes
+back after a gap. That ignition's values stand still for 1 to 2 seconds meanwhile, longer if an
+answer is lost. A change made by another device while the data keeps coming shows only at the next
+comparison. Start delay
 and LED mode don't matter while the engine runs: they are compared on the Config page only.
 
 **A red tag with ">" can be tapped,** also on the advance values below it. It opens the page where you
 can put it right: the Timing page with the engine running, the Config page with the engine stopped.
 Without ">" there is nothing to do about it until the engine is stopped.
 
-**About the volts:** at low rpm the ignition runs from the aircraft bus, at higher rpm from its own
-generator, and the reading rises to about 15–19 V. Somewhere between about 2000 and 2600 rpm it can
+**About the volts:** at low rpm the ignition runs from the aircraft bus. At higher rpm it runs from
+its own generator, and the reading rises to about 15–19 V. Somewhere between about 2000 and 2600 rpm it can
 suddenly drop to 7–10 V. That comes from the ignition and doesn't mean its supply has
 failed.
 
@@ -411,9 +428,9 @@ ticks mark ±6°.
 "TD  settling" shows for a second before the first reading.
 
 **Mag check.** The tach pulses of a switched-off ignition come about 15–18° earlier
-than those of the running one, so the bar swings that far to its side. The ignition also reports
-that it is off, and the line then reads **TD  LEFT OFF**, **RIGHT OFF** or **BOTH OFF**: yellow, and
-red above 2100 rpm. **CHECK IGNITION** is held back until the reading is under 4° again, at most
+than those of the running one. The bar swings that far to its side. The ignition also reports
+that it is off, and the line then reads **TD  LEFT OFF**, **RIGHT OFF** or **BOTH OFF**. It is
+yellow, and red above 2100 rpm. **CHECK IGNITION** is held back until the reading is under 4° again, at most
 5 seconds after the side is back on. If that report doesn't arrive, **CHECK
 IGNITION** can show during a mag check.
 
@@ -430,8 +447,8 @@ open one (broken or unplugged) reads low.
 **Use them for trends.** Compare at the same rpm each time, for example in the run-up. A
 bar outside the green band isn't necessarily a problem; a sudden change is.
 
-**Empty bars with a yellow `--`** mean that the ignition has repeated exactly the same coil values
-for about 30 seconds with the engine running: it has stopped updating them. Some P-Mags do this
+**Empty bars with a yellow `--`** mean that the ignition has stopped updating its coil values. It
+has repeated exactly the same ones for about 30 seconds with the engine running. Some P-Mags do this
 after a mag check, until the engine is shut down. The bars then say nothing about the coils on
 that side. They come back as soon as a value changes. Why it happens isn't known.
 
@@ -500,6 +517,9 @@ sides are more than 2° apart.
 
 ## 5.2 Choosing the timing
 
+> **WARNING:** Check ADV shift and max ADV before the first flight. Most Lycoming engines specify
+> 20° or 25° BTDC magneto timing. The P-Mag's factory settings give 7–12° more at full power.
+
 **With IGN-MC connected, a P-Mag runs on its curve B.** A P-Mag has two timing curves. Curve A is
 fixed and needs a jumper between P-Mag pins 2 and 3; IGN-MC's serial lines use those
 pins. Curve B is the one that can be set. Both follow the same table for rpm and
@@ -514,9 +534,8 @@ manifold pressure, and curve B adds its own ADV shift and max ADV.
 | Advance at full power | About 32° BTDC |
 | Advance at lower power | Up to 40.6° BTDC |
 
-Most Lycoming engines specify 20° or 25° BTDC magneto timing, so this is 7–12° more at full
-power. **For most engines, adjusting ADV shift and max ADV is strongly recommended.** Start from
-the timing your engine manufacturer specifies, stay conservative, change in small steps and
+**For most engines, adjusting ADV shift and max ADV is strongly recommended.** Start from
+the timing your engine manufacturer specifies and stay conservative. Change it in small steps and
 watch the CHTs.
 
 Examples used by owners. They are not recommendations for your engine; use them at your own
@@ -527,15 +546,19 @@ risk:
 | IO-390 and other angle-valve engines, 20° BTDC on the data plate | −7.0° or −4.2° | 28.0° |
 | IO-360 and other engines, 25° BTDC on the data plate | −1.4° | 33.6° |
 
-**P-Mags timed past TDC.** Timed to TDC, the values shown are real degrees BTDC. If
-you time them a few degrees past TDC instead (for example for a light composite prop), the
-real advance is that much less than shown. Timed 3° past TDC, a max ADV of 35.0° fires at most
+**P-Mags timed past TDC.** Timed to TDC, the values shown are real degrees BTDC. Some
+owners time them a few degrees past TDC instead, for example for a light composite prop. The
+real advance is then that much less than shown. Timed 3° past TDC, a max ADV of 35.0° fires at most
 32° BTDC.
 
 ## 5.3 BASE: the settings both ignitions should have
 
 BASE is one set of all six settings, kept on the unit. Whenever the Config page is open, the unit
 compares both ignitions with it. If everything matches, the page shows nothing special.
+
+> **WARNING:** Don't tap **Write BASE** on a unit that was moved to another aircraft. It would write
+> the old aircraft's settings. First follow "After moving the unit to another aircraft" at the end of
+> this section.
 
 <table class="pair">
 <tr>
@@ -562,7 +585,7 @@ seconds.
 | Red: **Sides differ** | The ignitions run different sets | **Back to BASE** |
 | Red: **Write failed**, **Not back on BASE**, **Not done** | The last tap didn't work; the second line says why | Try again |
 
-Nothing is blocked if you start the engine anyway, but the E-Mag page then shows a red tag if the
+Nothing is blocked if you start the engine anyway. The E-Mag page then shows a red tag if the
 timing, max RPM or tach PPR is wrong. Start delay, PPR, LED mode and the ignitions' firmware version are only on the web page.
 
 **When settings change without IGN-MC:**
@@ -573,17 +596,25 @@ timing, max RPM or tach PPR is wrong. Start delay, PPR, LED mode and the ignitio
 | A P-Mag was replaced or serviced | **Write BASE** |
 | An ignition was removed or added | Set **P-Mags / E-Mags fitted** ([7.3](#73-configuration)) |
 | Firmware updated from a version without BASE | **Store as BASE** once |
-| **The unit was moved to another aircraft** | **Don't tap Write BASE:** it would write the old aircraft's settings. First take this aircraft's values on the web page with **Use left as BASE** (or right), then change or remove the old timing presets. Tap **Write BASE** only after that, if the unit still reports an unfinished write |
+
+**After moving the unit to another aircraft:**
+
+1. On the web page, take this aircraft's values with **Use left as BASE** (or right).
+2. Change or remove the old timing presets.
+3. If the unit still reports an unfinished write, tap **Write BASE** now.
 
 ## 5.4 Changing settings
 
-1. Stop the engine and open the **Config** page on the unit. The ignitions need power; the
-   ignition switches can stay off.
-2. Open the web page ([7.1](#71-opening-it)). The Settings card then says "The device shows its Config
+The ignitions need power; the ignition switches can stay off.
+
+1. Stop the engine.
+2. Open the **Config** page on the unit.
+3. Open the web page ([7.1](#71-opening-it)). The Settings card then says "The device shows its Config
    page: settings can be changed."
-3. Change the values in the **BASE** column. Then tap **Save and write BASE** and confirm.
-4. Wait for **Written and read back**.
-5. The first time, also check that the values were stored ([5.5](#55-checking-that-they-were-stored)).
+4. Change the values in the **BASE** column.
+5. Tap **Save and write BASE** and confirm.
+6. Wait for **Written and read back**.
+7. The first time, also check that the values were stored ([5.5](#55-checking-that-they-were-stored)).
 
 <table class="pair">
 <tr>
@@ -597,10 +628,11 @@ right ignition one after the other. Every value is read back, and sent up to thr
 needed. Only when all six match does the ignition get the command to store them, and it has to
 confirm that.
 
+> **WARNING:** If a write stops, tap **Write BASE** before you fly. Values that were sent but not
+> stored are lost at the ignition's next power-off.
+
 **If a write stops,** the message says what was stored, for example "left stored, right not
 stored". The unit remembers it, also after a restart, and offers **Write BASE** until it is done.
-Do that before you fly: values that were sent but not stored are lost at the ignition's next
-power-off.
 
 **An ignition that doesn't answer** isn't written. The web page says so before you confirm,
 and it can be written later.
@@ -613,34 +645,36 @@ left** puts it right; **Use left as BASE** takes its values as the new BASE inst
 The Config page shows what an ignition runs now, not what it has stored. Only a power-off
 shows that:
 
-1. Open the Config page and cut the power of both P-Mags with the breaker or power
-   switch. **The ignition switch isn't enough:** a P-Mag that is only switched off keeps its
-   values. Both sides must show `--`.
-2. Switch the power on again. Wait until both sides show values (up to 45 seconds), then another
-   15 seconds.
-3. No banner? Then the settings were stored.
+1. Open the Config page.
+2. Cut the power of both P-Mags with the breaker or power switch. Both sides must show `--`.
+3. Switch the power on again.
+4. Wait until both sides show values (up to 45 seconds), then another 15 seconds.
+5. Look for a banner. If there is none, the settings were stored.
+
+**The ignition switch isn't enough:** a P-Mag that is only switched off keeps its values.
 
 ## 5.6 Timing presets
 
-Optional: one or two more timing sets next to BASE, for example SAFE and LEAN, that you can
-switch to on the unit in flight ([4.7](#47-timing-page-switching-presets)). A preset has its own
+Optional: one or two more timing sets next to BASE, for example SAFE and LEAN. You can
+switch to them on the unit in flight ([4.7](#47-timing-page-switching-presets)). A preset has its own
 max ADV and ADV shift, at most 5.6° from BASE each, and is the same for both ignitions.
 
 **A preset is temporary.** Switching to one changes only the P-Mags' working memory; nothing is
 stored permanently. After a power cycle, the P-Mags run their stored settings again, normally
 BASE. The ignition switch alone isn't a power cycle: the P-Mags need to lose their power.
 
-> **Use only presets that are safe for your engine, including a go-around at full power.**
+> **WARNING:** Use only presets that are safe for your engine, including a go-around at full power.
 > If the unit fails, the P-Mags stay on the preset until they lose power.
 
 ![Web page: timing presets](img/web_presets.png)
 
 To set them up, with BASE stored and the Config page open on the unit:
 
-1. On the web page, tick **Use** and give the preset a name (up to 8 letters, digits, spaces and
-   hyphens).
-2. Pick its values and a button colour.
-3. Tick **Allow switching on the device** and tap **Save**.
+1. On the web page, tick **Use**.
+2. Give the preset a name: up to 8 letters, digits, spaces and hyphens.
+3. Pick its values and a button colour.
+4. Tick **Allow switching on the device**.
+5. Tap **Save**.
 
 You can try a preset on the ground first: the Timing page works with the engine stopped too.
 
@@ -669,7 +703,7 @@ brightness**, 15 % on a new unit (the small mark on the slider). You can change 
 
 **Auto (CoreS3 and CoreS3 Lite):** the screen follows the light in the cockpit. The slider
 then sets an **offset**, from −50 to +50, that keeps the screen brighter or darker than
-the automatic level: +10 is about twice as bright, −10 about half. The light sensor is in the
+the automatic level. An offset of +10 is about twice as bright, −10 about half. The light sensor is in the
 bezel below the screen; keep it uncovered.
 
 **Hold while hand is near** (on by default): when you reach for the screen, your hand's shadow
@@ -678,6 +712,9 @@ doesn't dim it. In very strong sun the sensor may not notice a hand.
 More about the brightness levels: [Appendix B](#appendix-b-screen-brightness-in-numbers).
 
 ### Adapter rev B: lighting bus
+
+> **WARNING:** At night, use Auto if your unit has it. On Manual the screen may turn very bright when
+> the lighting bus loses its power.
 
 Wired, calibrated and switched on ([7.5](#75-lighting-bus-calibration-adapter-rev-b)), the panel
 dimmer sets the brightness, and an amber **LIGHTING BUS** label shows. The slider then
@@ -688,9 +725,9 @@ Manual or Auto, whichever is chosen here. So the screen never stays dark in dayl
 with a broken wire or with a dead lighting bus. Manual, Auto and the lighting bus each keep
 their own setting.
 
-When the lighting bus loses its power, for example with the main power switched off and the unit
-running on backup power, the screen keeps its brightness for about 1 second and then goes
-to Manual or Auto. **At night, use Auto if your unit has it:** on Manual the screen may turn very bright then.
+The lighting bus can also lose its power, for example with the main power switched off and the unit
+running on backup power. The screen then keeps its brightness for about 1 second and goes to
+Manual or Auto.
 
 ## 6.2 Setup
 
@@ -726,17 +763,18 @@ Wi-Fi stays on with the engine running.
 
 ## 7.1 Opening it
 
-1. On the unit, swipe to **Wi-Fi** and tap **AP**.
-2. Join the unit's network with your phone, tablet or computer: scan the QR code, or type
+1. On the unit, swipe to **Wi-Fi**.
+2. Tap **AP**.
+3. Join the unit's network with your phone, tablet or computer. Scan the QR code, or type
    the password.
-3. Open the address shown on the unit in a browser, for example `192.168.4.1`.
+4. Open the address shown on the unit in a browser, for example `192.168.4.1`.
 
 It needs no internet connection.
 
 **Security.** The web page has no password, so use Client mode only on a network you trust, and
 switch Wi-Fi off when you don't need it. Anyone who can open the page can read the live log and
-change the display options at any time, and with the engine stopped download logs and change the
-Wi-Fi network. But:
+change the display options at any time. With the engine stopped they can also download logs and
+change the Wi-Fi network. But:
 
 - ignition settings and presets change only while the unit shows its Config page;
 - firmware and a factory reset need a tap on the unit itself.
@@ -759,9 +797,9 @@ Wi-Fi network. But:
 The settings are read only while the unit shows its Config page. On other pages they read `--`;
 ADV shift and max ADV stay as last known.
 
-**Vibration** shows the last second in g RMS: the total, the part at crank speed (1x: prop and crank
-balance) and at twice crank speed (2x: firing). 1x and 2x need a steady engine above 300
-rpm. The numbers depend on how the unit is mounted, so compare them only with your own earlier
+**Vibration** shows the last second in g RMS: the total, and the parts at crank speed (1x) and at
+twice crank speed (2x). 1x is prop and crank balance, 2x is firing. Both need a steady engine above
+300 rpm. The numbers depend on how the unit is mounted. Compare them only with your own earlier
 readings, for example before and after balancing the prop.
 
 **Log:** the coloured buttons hide or show types of lines, and the search field shows only lines
@@ -790,7 +828,7 @@ to AP on its Wi-Fi page.
 | **Voltage row** | *Always*, *Only below* an rpm you set, or *Never* |
 | **RPM source** | *Tach pulses*, *Hybrid* or *Ignition data* ([7.4](#74-rpm-source)) |
 | **Lowest brightness** | 15 %, or 5 to 50 % |
-| **Discrete alert output** (**Adapter rev B**) | *TD alarm*: on with CHECK IGNITION. *TD alarm or not on BASE*: also on after 2 s of a red tag on the E-Mag page, or with an ignition not on BASE on the Config page. *Never (off)*. **Test 5 s** checks the light |
+| **Discrete alert output** (**Adapter rev B**) | *TD alarm*: on with CHECK IGNITION. *TD alarm or not on BASE*: also on after 2 s of a red tag on the E-Mag page. On the Config page, also on with an ignition not on BASE. *Never (off)*. **Test 5 s** checks the light |
 
 <table class="pair">
 <tr>
@@ -825,13 +863,16 @@ Best done in the dark, with the panel lights on. The unit's screen follows the s
 web page, so judge the brightness on the unit.
 
 1. Tap **Calibrate**.
-2. Turn the dimmer to the dimmest position you still use. Drag the slider until the unit's screen
-   looks right, then tap **Save off point**. It must be at least 1.0 V.
-3. Turn the dimmer brighter, set the slider, tap **Save point**. Repeat up to the
-   brightest position, 2 to 10 points in all.
-4. Tap **Done**. This saves the calibration and switches the lighting bus on.
+2. Turn the dimmer to the dimmest position you still use. It must give at least 1.0 V.
+3. Drag the slider until the unit's screen looks right.
+4. Tap **Save off point**.
+5. Turn the dimmer brighter and wait a moment.
+6. Set the slider again.
+7. Tap **Save point**.
+8. Repeat steps 5 to 7 up to the brightest position, 2 to 10 points in all.
+9. Tap **Done**. This saves the calibration and switches the lighting bus on.
 
-Wait a moment after turning the dimmer before you save. A point within 0.2 V of an
+A point within 0.2 V of an
 earlier one replaces it. **Cancel** keeps the old calibration.
 
 ![Web page: lighting bus](img/web_lighting_bus.png)
@@ -843,11 +884,13 @@ At the end of the Configuration card, engine stopped only. It sets the unit back
 settings, the log files and the firmware are not changed. Wi-Fi is only reset if you tick **Also
 reset Wi-Fi**.
 
-1. If a timing preset runs, go back to BASE first. After the reset the unit no longer
-   recognises a preset, and its values could be stored as BASE.
-2. Tap **Reset to factory defaults…** and confirm on the web page.
-3. On the unit, tap **Reset** within 2 minutes, then again within 3 seconds.
-4. Afterwards: store BASE, and switch **Log to SD card** on again.
+> **WARNING:** If a timing preset runs, go back to BASE before the reset. After it the unit no longer
+> recognises a preset, and the preset's values could be stored as BASE.
+
+1. Tap **Reset to factory defaults…** and confirm on the web page.
+2. On the unit, tap **Reset** within 2 minutes, then again within 3 seconds.
+3. Store BASE again.
+4. Switch **Log to SD card** on again.
 
 # 8. Firmware update
 
@@ -857,14 +900,14 @@ New versions come as `.m5fw` files with each release: `ign-mc-<version>.m5fw` fo
 `ign-mc-cores3-<version>.m5fw` for all CoreS3 types. A file for the other board is refused.
 The engine must be stopped.
 
+> **CAUTION:** Keep the power on until 15 seconds after the restart. Before that the new firmware
+> counts as failed, and the unit goes back to the old one.
+
 | Way | How |
 |---|------------------|
 | **SD card** | Copy the file to the card's root folder. On the **Setup** page pick it, tap **Install selected**, then **Install** |
 | **Web page** | In the **Firmware** card choose the file and tap **Install**. Then tap **Install** on the unit within 2 minutes |
 | **USB** | For the first install, or from a computer: unzip `IGN-MC-flasher-<version>.zip` (Core2) or `IGN-MC-flasher-cores3-<version>.zip` (CoreS3) and follow its `README.md` |
-
-**Keep the power on until 15 seconds after the restart.** Before that the new firmware
-counts as failed, and the unit goes back to the old one.
 
 <table class="triple">
 <tr>
@@ -876,9 +919,9 @@ counts as failed, and the unit goes back to the old one.
 
 ## 8.2 If something goes wrong
 
-The firmware that runs is never overwritten: a new one goes into a second slot. If the new
-one is damaged, isn't IGN-MC firmware, crashes or loses power in its first 15 seconds, the unit
-keeps or restarts the old one.
+The firmware that runs is never overwritten: a new one goes into a second slot. The unit
+keeps or restarts the old one if the new one is damaged or isn't IGN-MC firmware. It does the same
+if the new one crashes or loses power in its first 15 seconds.
 
 An older version than the one running asks a second time ("Install OLDER firmware?").
 
@@ -899,24 +942,25 @@ To get them, use **Log files** on the web page with the engine stopped, or take 
 
 ![Web page: log files](img/web_log_files.png)
 
-The ignitions' data is in the log while the E-Mag, Timing or Config page is open, and with the
-engine running on the Brightness page too. What each line means: [Appendix A](#appendix-a-log-lines).
+The ignitions' data is in the log while the E-Mag, Timing or Config page is open. With the
+engine running it is there on the Brightness page too. What each line means: [Appendix A](#appendix-a-log-lines).
 
 ## 9.2 Log analyzer
 
 Turns log files into charts and spreadsheets on your computer. It needs Python 3.8 or newer and
 works offline.
 
-1. Download `IGN-MC-log-analyzer-<version>.zip` from the release and unzip it. Use the same
-   version as the firmware, or a newer one.
-2. Put your log files, or the zip from the web page, into the same folder.
-3. Double-click **Analyze logs (Mac).command** or **Analyze logs (Windows).bat**. On a Mac the first
+1. Download `IGN-MC-log-analyzer-<version>.zip` from the release. Use the same version as the
+   firmware, or a newer one.
+2. Unzip it.
+3. Put your log files, or the zip from the web page, into the same folder.
+4. Double-click **Analyze logs (Mac).command** or **Analyze logs (Windows).bat**. On a Mac the first
    time: right-click, Open, Open.
 
 ![Log analyzer: mag check view (sample data)](img/log_analyzer.png)
 
-You get the charts in the browser (`.html`), all values as a spreadsheet (`.csv`), the ignitions'
-settings, and a summary with each mag check, TD alarms and voltages. The P-Mag temperature is
+You get the charts in the browser (`.html`), all values as a spreadsheet (`.csv`) and the ignitions'
+settings. A summary lists each mag check, TD alarms and voltages. The P-Mag temperature is
 not calibrated: use it for trends only. All options are in the zip's `README.md`.
 
 # 10. Troubleshooting
@@ -1083,7 +1127,7 @@ Each line starts with its type and the seconds since power-on.
 | `LS:` `LR:` | Sent to / received from the left ignition |
 | `RS:` `RR:` | Sent to / received from the right ignition |
 | `TD:` | Tach rpm and TD, every second with the engine running and at each change of state. Example: `TD: 123.456 L1800 R1805 TD +1.2 Ok G0/0`. + = left leads. `G` = tach pulses dropped as glitches, left / right. ` off L`, ` off R` or ` off LR` at the end: that ignition is switched off |
-| `PW:` | Power, every 10 s: the unit's 5 V and the aircraft bus, both with their lowest and highest value, and the chip temperature; `dim` = lighting bus (**Adapter rev B**); `loop` = how long the unit's main loop takes, normally well under 100 ms. The first one after power-on says why the unit started |
+| `PW:` | Power, every 10 s: the unit's 5 V and the aircraft bus, both with their lowest and highest value. Then the chip temperature. `dim` = lighting bus (**Adapter rev B**). `loop` = how long the unit's main loop takes, normally well under 100 ms. The first one after power-on says why the unit started |
 | `CF:` | Settings: BASE, what each ignition runs, whether max RPM and tach PPR are as BASE, and how each write or timing switch ended |
 | `IG:` | An ignition stopped updating its coil values, or updates them again. Example: `IG: 534.100 Right coil data frozen since 504.0 s (raw 28 2A)`; the bars show twice the raw value |
 | `FW:` | Firmware version at each start, updates, adapter board, factory resets, gaps in the SD log |
@@ -1127,15 +1171,15 @@ Auto follows the light within about 3 seconds and leaves out small changes. Belo
 see that as a quick change of shade.
 
 **Lighting bus (Adapter rev B):** it lets go once the dimmer has been 0.3 V below the off point for
-1 second, and the screen keeps its brightness meanwhile. It takes over again once the voltage is
+1 second. The screen keeps its brightness meanwhile. It takes over again once the voltage is
 back above the off point and steady, after 1 second at most. Turning the dimmer down shows about
 0.3 seconds late. Between calibration points the brightness changes in a straight line.
 
 # Appendix C: tach booster (Adapter rev A)
 
 Most installations don't need this, and **Adapter rev B** never does. It is an idea for a P-Mag
-whose tach output is too weak for IGN-MC rev A and an engine monitor together, when the 470 Ω
-resistors ([3.4](#34-wiring)) don't help. One transistor per P-Mag repeats the pulses and takes the
+whose tach output is too weak for IGN-MC rev A and an engine monitor together. Try the 470 Ω
+resistors first ([3.4](#34-wiring)). One transistor per P-Mag repeats the pulses and takes the
 current from the aircraft power.
 
 ![Tach booster schematic](img/tach_booster.svg)

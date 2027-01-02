@@ -34,6 +34,8 @@ table { border-collapse: collapse; width: 100%; margin: 8pt 0; page-break-inside
 .longtable thead { display: table-header-group; }
 /* A lead-in paragraph stays on the same page as the table or figures after it */
 p:has(+ table), p:has(+ .pair), p:has(+ figure) { break-after: avoid; page-break-after: avoid; }
+/* No list starts with one lone step at the end of a page */
+p:has(+ ol), p:has(+ ul), li:first-child { break-after: avoid; page-break-after: avoid; }
 th, td { border: 1px solid #ccc; padding: 4pt 6pt; text-align: left; vertical-align: top; }
 th { background: #eef2f6; }
 figure { margin: 10pt 0; text-align: center; page-break-inside: avoid; }
@@ -45,7 +47,9 @@ pre, pre code { white-space: pre-wrap; }
 td img[src*="td_"] { width: 62mm; border: none; display: block; }
 td:first-child:has(img[src*="td_"]) { width: 66mm; }
 figcaption { font-size: 9pt; color: #666; margin-top: 3pt; }
-blockquote { border-left: 4px solid #c0392b; background: #fbeaea; margin: 10pt 0; padding: 6pt 10pt; }
+blockquote { border-left: 4px solid #c0392b; background: #fbeaea; margin: 10pt 0; padding: 6pt 10pt;
+  page-break-inside: avoid; page-break-after: avoid; }
+blockquote p { margin: 0; }
 code { font-family: Menlo, Consolas, monospace; font-size: 9pt; background: #f3f3f3; padding: 0 2pt; }
 pre { background: #f3f3f3; padding: 6pt; overflow-x: auto; }
 pre code { padding: 0; }
@@ -73,4 +77,6 @@ table.triple { width: auto; margin: 10pt auto; border: none; page-break-inside: 
 table.triple td { border: none; width: 56mm; padding: 0 2mm; text-align: center; font-size: 9pt; color: #555; }
 table.triple img[src$=".png"] { width: 56mm; margin-bottom: 3pt; }
 img[src*="img/web_log_files"] { max-height: 74mm; }
+/* So section 5.6 doesn't run a few lines onto another page */
+img[src*="img/web_presets"] { max-height: 76mm; }
 img[src*="img/web_lighting_bus"] { max-height: 95mm; }
